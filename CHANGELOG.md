@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.14.0] - 2026-12-02
+
+### 🚀 Features
+
+- Dist-check and sbom in every language layer (rhiza#1847) (#240)
+
 ## [1.13.0] - 2026-12-02
 
 > ⚠️ **Upgrade note.** Three changes make gates fail where they used to pass -- the gate working, not a
