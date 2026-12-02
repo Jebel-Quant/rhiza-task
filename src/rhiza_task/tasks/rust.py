@@ -13,21 +13,34 @@ toolchain, so the provisioning half of the make recipe has no analogue: what is 
 
 from __future__ import annotations
 
+import json
 import os
+import shutil
 from pathlib import Path
+from typing import Any
 
 from ..config import Config
-from ..spec import Failed, Guard, Measured, have, task
-from ..uv import tool
+from ..spec import Failed, Guard, Measured, Skip, have, task
+from ..uv import capture, tool
+from .dist import DIST_FOLDER
 from .quality import install_hooks
-from .reports import cobertura_files
+from .reports import cobertura_files, cyclonedx_documents
 
-CARGO_TOOLS = ("cargo-nextest", "cargo-llvm-cov", "cargo-deny", "cargo-machete")
+CARGO_TOOLS = ("cargo-nextest", "cargo-llvm-cov", "cargo-deny", "cargo-machete", "cargo-cyclonedx")
 """The cargo subcommands the gates need, in rust.mk's order.
 
 A named tuple rather than a literal in the recipe, for the reason
 :data:`~rhiza_task.tasks.python.PYTEST_WITHS` is one: what a gate provisions is part of
-its contract, and this is the only place CI can assert on it.
+its contract, and this is the only place CI can assert on it. ``cargo-cyclonedx`` is the
+one the gates do not use: ``sbom`` does, at release time, and installing it with the rest
+costs one prebuilt binary rather than a second provisioning path.
+"""
+
+SBOM_STEM = "sbom.cdx"
+"""What ``cargo cyclonedx --override-filename`` is given; it appends ``.json`` itself.
+
+The same name the Python layer's SBOM has, so the release workflow attaches one path in
+every layer -- the root package's, in a workspace with one.
 """
 
 MANIFEST = Guard(file="Cargo.toml", reason="no Cargo.toml")
@@ -276,6 +289,97 @@ def deps(cfg: Config) -> None:
 
 
 @task(
+    "dist-check",
+    "package each publishable crate into dist/, and check its licence metadata",
+    section="Rust",
+    layer="rust",
+    needs=("install",),
+    guards=(MANIFEST,),
+)
+def dist_check(cfg: Config) -> Measured:
+    """Package every publishable crate and leave the ``.crate`` files in ``dist/``.
+
+    The Rust half of the release contract the Python layer's ``dist-check`` set (#1847):
+    build here, check what was built, and leave ``dist/`` holding exactly what passed, so
+    the release uploads -- and, when it publishes, publishes -- the files this validated.
+
+    ``cargo package`` is the build, and it is a check in its own right: it compiles the
+    crate *from the packaged tarball*, which catches a file the build needs that
+    ``include``/``exclude`` left out. On top of it, a crate must declare ``license`` or
+    ``license-file`` -- crates.io refuses one that does neither, and that refusal would
+    otherwise arrive as the last step of a release that already tagged.
+
+    A crate with ``publish = false`` is skipped: it is not released, and packaging it
+    would fail on a path dependency for no gain. ``--locked`` only when ``Cargo.lock`` is
+    committed, because a library without one is legitimate and ``--locked`` would refuse
+    to create it.
+
+    Args:
+        cfg: The resolved config.
+
+    Returns:
+        How many crates were packaged.
+
+    Raises:
+        Skip: When every package sets ``publish = false``.
+        Failed: When metadata cannot be read, a crate has no licence, or a package that
+            should have been written is missing.
+    """
+    metadata = _metadata(cfg)
+    packages = _publishable(metadata)
+
+    dist = cfg.root / DIST_FOLDER
+    dist.mkdir(parents=True, exist_ok=True)
+    for stale in dist.glob("*.crate"):
+        stale.unlink()
+    locked = ["--locked"] if (cfg.root / "Cargo.lock").is_file() else []
+    selected = [arg for p in packages for arg in ("-p", p["name"])]
+    tool("cargo", "package", *locked, *selected, *cfg.cargo_flags, cwd=cfg.root)
+
+    built = Path(metadata["target_directory"]) / "package"
+    missing = []
+    for p in packages:
+        crate = built / f"{p['name']}-{p['version']}.crate"
+        if crate.is_file():
+            shutil.copy2(crate, dist / crate.name)
+            print(f"[INFO] {crate.name}: license {p.get('license') or p.get('license_file')}")
+        else:
+            missing.append(crate.name)
+    if missing:
+        raise Failed(1, f"cargo package did not write {', '.join(missing)}")
+    return Measured(len(packages), "crate")
+
+
+@task(
+    "sbom",
+    "write a CycloneDX SBOM of each package's dependency graph",
+    section="Rust",
+    layer="rust",
+    needs=("install", "cargo-tools"),
+    guards=(MANIFEST,),
+)
+def sbom(cfg: Config) -> Measured:
+    """Run cargo-cyclonedx, writing ``sbom.cdx.json`` next to each package's manifest.
+
+    Stale documents are removed first, so the count is of what this run wrote.
+
+    Args:
+        cfg: The resolved config.
+
+    Returns:
+        How many CycloneDX documents were written.
+
+    Raises:
+        Failed: When metadata cannot be read.
+    """
+    targets = [Path(p["manifest_path"]).parent / f"{SBOM_STEM}.json" for p in _metadata(cfg)["packages"]]
+    for target in targets:
+        target.unlink(missing_ok=True)
+    tool("cargo", "cyclonedx", "--format", "json", "--override-filename", SBOM_STEM, cwd=cfg.root)
+    return cyclonedx_documents(targets)
+
+
+@task(
     "all",
     "run every gate, as CI does",
     section="Rust",
@@ -288,6 +392,50 @@ def all_(cfg: Config) -> None:
     Args:
         cfg: Unused; the prerequisites do the work.
     """
+
+
+def _publishable(metadata: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return the packages a release ships, refusing any crates.io would refuse.
+
+    Args:
+        metadata: ``cargo metadata`` output.
+
+    Returns:
+        Every package not marked ``publish = false`` (cargo reports that as ``[]``).
+
+    Raises:
+        Skip: When there is none.
+        Failed: When one declares neither ``license`` nor ``license-file``.
+    """
+    packages = [p for p in metadata["packages"] if p.get("publish") != []]
+    if not packages:
+        raise Skip("every package sets publish = false: nothing is released")
+    unlicensed = [p["name"] for p in packages if not p.get("license") and not p.get("license_file")]
+    if unlicensed:
+        raise Failed(1, f"no license or license-file in: {', '.join(unlicensed)} -- crates.io refuses such a crate")
+    return packages
+
+
+def _metadata(cfg: Config) -> dict[str, Any]:
+    """Return ``cargo metadata --no-deps`` for the workspace.
+
+    Args:
+        cfg: The resolved config.
+
+    Returns:
+        The decoded metadata: ``packages`` and ``target_directory`` are what is read.
+
+    Raises:
+        Failed: When cargo printed nothing, or something that is not metadata.
+    """
+    text = capture("cargo", "metadata", "--no-deps", "--format-version", "1", cwd=cfg.root)
+    try:
+        metadata = json.loads(text)
+    except ValueError:
+        metadata = None
+    if not isinstance(metadata, dict) or "packages" not in metadata:
+        raise Failed(1, "cargo metadata failed; cannot tell which crates to package")
+    return metadata
 
 
 def _cargo_bin() -> Path:

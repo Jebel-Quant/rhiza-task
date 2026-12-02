@@ -18,7 +18,9 @@ here is one attribute per element -- a count, never a tree.
 
 from __future__ import annotations
 
+import json
 import re
+from collections.abc import Iterable
 from pathlib import Path
 
 from ..spec import Measured
@@ -87,3 +89,39 @@ def junit_tests(report: Path) -> Measured | None:
     """
     text = _read(report)
     return None if text is None else Measured(sum(int(n) for n in JUNIT_TESTS.findall(text)), "test")
+
+
+def cyclonedx_documents(paths: Iterable[Path]) -> Measured:
+    """Return how many of *paths* are CycloneDX JSON documents the ``sbom`` task wrote.
+
+    The count is of **documents**, not of components, and that is deliberate: a project
+    with no dependencies has an SBOM with no components, which is a true answer rather
+    than a gate that measured nothing. What *is* measuring nothing is a generator that
+    exited 0 and wrote no file, or wrote something that is not an SBOM -- both count zero.
+
+    Args:
+        paths: Where the generator was asked to write.
+
+    Returns:
+        The count of readable JSON documents declaring ``"bomFormat": "CycloneDX"``.
+
+    Examples:
+        >>> import tempfile
+        >>> from pathlib import Path
+        >>> with tempfile.TemporaryDirectory() as tmp:
+        ...     good, bad = Path(tmp) / "a.json", Path(tmp) / "b.json"
+        ...     _ = good.write_text('{"bomFormat": "CycloneDX", "components": []}')
+        ...     _ = bad.write_text("not json")
+        ...     print(cyclonedx_documents([good, bad, Path(tmp) / "absent.json"]))
+        1 SBOM
+    """
+    count = 0
+    for path in paths:
+        text = _read(path)
+        try:
+            document = json.loads(text) if text is not None else None
+        except ValueError:
+            document = None
+        if isinstance(document, dict) and document.get("bomFormat") == "CycloneDX":
+            count += 1
+    return Measured(count, "SBOM")

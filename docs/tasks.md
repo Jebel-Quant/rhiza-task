@@ -43,6 +43,7 @@ special cases.
 | `license` | `install` | scan for copyleft licences |
 | `docs-coverage` | `install` | check docstring coverage with interrogate |
 | `dist-check` | `setup` | build the sdist and wheel, and check their version and licence metadata |
+| `sbom` | `install` | write a CycloneDX SBOM of the synced environment |
 | `all` | `fmt deps test docs-coverage security license typecheck rhiza-test` | run every gate, as CI does |
 
 `test` and `coverage` share one argument builder, so the two cannot drift: both write
@@ -130,6 +131,30 @@ first, so a release job can publish that folder without rebuilding. A project wi
     is a release question rather than a "is this commit green" one, so CI names it as its
     own step.
 
+### The release contract: `dist-check` and `sbom` in every layer
+
+A release workflow runs `dist-check --strict` and `sbom --strict` without knowing the
+language, exactly as CI runs `test`. Each layer answers both names:
+
+| | `dist-check` | `sbom` |
+|---|---|---|
+| Python | `uv build`, then the checks above; sdist and wheels in `dist/` | `cyclonedx-py environment` over `.venv` |
+| Rust | `cargo package -p` each crate not marked `publish = false`; `.crate` files in `dist/` | `cargo cyclonedx`, one document per package |
+| Go | `go mod verify` and `go build ./...`; nothing in `dist/` — the module proxy serves the tag | `cyclonedx-gomod mod` |
+
+Every layer writes its SBOM to `sbom.cdx.json` (in Rust, next to each package's manifest),
+so a release attaches one path whatever the language. Both tasks report a count, so
+`--strict` fails a release that built or described nothing:
+
+- Rust's `dist-check` counts the crates it packaged, and fails before packaging when a
+  crate declares neither `license` nor `license-file` — crates.io refuses such a crate,
+  and finding that out at publish time is after the tag. `--locked` is passed only when
+  `Cargo.lock` is committed.
+- Go's counts the packages `go list ./...` reports.
+- `sbom` counts the CycloneDX **documents** written, not their components: a project with
+  no dependencies has an empty component list, which is a true answer, not a gate that
+  measured nothing.
+
 ## Rust
 
 | task | needs | does |
@@ -143,6 +168,8 @@ first, so a release job can publish that folder without rebuilding. A project wi
 | `deps` | `install cargo-tools` | report unused dependencies |
 | `license` | `install cargo-tools` | run the licence compliance scan |
 | `docs-coverage` | `install` | fail on any undocumented public item |
+| `dist-check` | `install` | package each publishable crate into dist/, and check its licence metadata |
+| `sbom` | `install cargo-tools` | write a CycloneDX SBOM of each package's dependency graph |
 | `all` | `fmt test docs-coverage security deps license typecheck rhiza-test` | run every gate, as CI does |
 
 ## Go
@@ -158,6 +185,8 @@ first, so a release job can publish that folder without rebuilding. A project wi
 | `deps` | `install` | report dependency drift |
 | `license` | `install go-tools` | run the licence compliance scan |
 | `docs-coverage` | `install go-tools` | fail on any undocumented exported item |
+| `dist-check` | `install` | verify the module's dependencies and build every package |
+| `sbom` | `install go-tools` | write a CycloneDX SBOM of the module's dependency graph |
 | `all` | `fmt test docs-coverage security deps license typecheck rhiza-test` | run every gate, as CI does |
 
 Go has no coverage-floor flag, so `coverage` pipes a profile through `gocover-cobertura`

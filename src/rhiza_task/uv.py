@@ -157,6 +157,7 @@ def uvx(
     cwd: Path,
     withs: Sequence[str] = (),
     python: str | None = None,
+    from_: str | None = None,
     check: bool = True,
     env: Mapping[str, str] | None = None,
 ) -> int:
@@ -171,6 +172,8 @@ def uvx(
         python: Interpreter for the tool itself. Usually omitted -- prek and the other
             language-neutral tools provision their own toolchains, which is why
             quality.mk was able to drop its ``-p ${PYTHON_VERSION}``.
+        from_: The package providing *tool*, when the command is not named after it --
+            ``cyclonedx-py`` ships in ``cyclonedx-bom``. Becomes ``--from``.
         check: Raise on non-zero rather than returning the status.
         env: Extra environment variables.
 
@@ -185,6 +188,8 @@ def uvx(
         argv += ["-p", python]
     for w in withs:
         argv += ["--with", w]
+    if from_:
+        argv += ["--from", from_]
     argv += [tool, *args]
     code = _run(argv, cwd, env)
     if check and code:
