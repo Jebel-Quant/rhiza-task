@@ -521,8 +521,19 @@ Because it is first-class, `--strict` can promote every skip to a failure — wh
 consumer's CI asserts that a gate actually measured something rather than quietly finding
 nothing to do.
 
-A guard only sees a gate's *inputs*, so it cannot catch a gate that ran and measured
-nothing. A gate whose tool reports a count prints it on its summary line, and a count of
+That only holds where "nothing to do" is decided by a guard, because `--strict` can reject
+a skip but not a success. So the gates that scan `source_folder` as Python — `typecheck`,
+`security`, `docs-coverage`, `complexity`, `coverage` and `semgrep` — need a `*.py`
+somewhere below it, not just the folder existing. Before that, an empty scaffold or a
+`source_folder` pointing at the wrong tree ran each tool against nothing and reported `ok`.
+Now it reports:
+
+```text
+ skipped  typecheck  no *.py below 'src'
+```
+
+A guard still only sees a gate's *inputs*, so it cannot catch a gate that ran over Python
+and measured none of it. A gate whose tool reports a count prints it on its summary line, and a count of
 zero is a skip — `--strict` fails it the same way:
 
 ```text
@@ -539,8 +550,8 @@ zero is a skip — `--strict` fails it the same way:
 
 Every other gate reports no count, because its tool writes no report saying how much it
 read — among them `typecheck`, `security`, `docs-coverage`, `semgrep`, and the Rust and Go
-`test`. For those, `--strict` relies on the guard alone. A
-count read from a tool's terminal output would break the first time the tool reworded it,
+`test`. For those, `--strict` relies on the guard alone — for the Python static gates, the
+`*.py` guard above. A count read from a tool's terminal output would break the first time the tool reworded it,
 and a count from a glob this package ran itself would only repeat what the guard checked.
 
 ## `all` is not everything
