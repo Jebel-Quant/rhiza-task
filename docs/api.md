@@ -10,7 +10,7 @@ the reasoning for each design decision lives.
 
 | module | reach for it when |
 |---|---|
-| [`spec`](#spec) | writing a task: `@task`, `Guard`, `Skip`, `Failed` |
+| [`spec`](#spec) | writing a task: `@task`, `Guard`, `Skip`, `Failed`, `Measured` |
 | [`uv`](#uv) | writing a task body: the ways to reach a tool |
 | [`config`](#config) | reading a resolved setting, or adding one |
 | [`runner`](#runner) | understanding prerequisite order and outcomes |

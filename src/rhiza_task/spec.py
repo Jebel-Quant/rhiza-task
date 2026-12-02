@@ -30,10 +30,50 @@ import shutil
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle: config imports nothing from here
     from .config import Config
+
+
+@dataclass(frozen=True)
+class Measured:
+    """What a gate measured: a count of something, as the tool itself reported it.
+
+    A task body may return one; returning None, as most do, means "no count to report"
+    rather than "measured nothing". The runner prints it on the gate's summary line and
+    turns a count of **zero** into a :class:`Skip` -- so ``--strict`` fails a gate that ran
+    and measured nothing, which a guard alone cannot see once its precondition is met (#236).
+
+    The count should come from what the tool wrote -- a report file, not a glob this
+    package ran beforehand -- because the question is what was *measured*, and a file the
+    tool was handed but ignored is exactly the case being caught.
+
+    Attributes:
+        count: How many.
+        noun: What, in the singular -- ``"test"``, ``"file"``.
+
+    Examples:
+        >>> str(Measured(42, "file"))
+        '42 files'
+        >>> str(Measured(1, "test"))
+        '1 test'
+    """
+
+    count: int
+    noun: str
+
+    def __str__(self) -> str:
+        """Return the count with its noun, pluralised.
+
+        Returns:
+            e.g. ``42 files``.
+        """
+        return f"{self.count} {self.noun}{'' if self.count == 1 else 's'}"
+
+
+Body = TypeVar("Body", bound="Callable[[Config], Measured | None]")
+"""A task body. Generic so :func:`task` hands back the function with its own signature."""
 
 
 class Skip(Exception):  # noqa: N818 - an outcome, not an error; see runner.py
@@ -226,8 +266,8 @@ class Task:
         help: One line, shown by ``rhiza-task list``. Replaces the ``##`` convention that
             rhiza.mk parsed with awk.
         section: Help grouping. Replaces ``##@``.
-        run: The task body. Takes a config, returns nothing, raises :class:`Failed` or
-            :class:`Skip`.
+        run: The task body. Takes a config, raises :class:`Failed` or :class:`Skip`, and
+            returns a :class:`Measured` when the tool reported a count, else None.
         needs: Tasks to run first. The runner dedupes within one invocation, which is what
             make gave for free and the reason ``install`` can be named by eleven tasks
             without being run eleven times.
@@ -244,7 +284,7 @@ class Task:
     name: str
     help: str
     section: str
-    run: Callable[[Config], None]
+    run: Callable[[Config], Measured | None]
     needs: tuple[str, ...] = ()
     guards: tuple[Guard, ...] = ()
     hidden: bool = False
@@ -280,7 +320,7 @@ def task(
     hidden: bool = False,
     layer: str | None = None,
     applies: Callable[[Config], bool] | None = None,
-) -> Callable[[Callable[[Config], None]], Callable[[Config], None]]:
+) -> Callable[[Body], Body]:
     """Register a task and return the function unchanged.
 
     Returning the undecorated function keeps every task body directly unit-testable
@@ -300,7 +340,7 @@ def task(
         The decorator.
     """
 
-    def decorate(fn: Callable[[Config], None]) -> Callable[[Config], None]:
+    def decorate(fn: Body) -> Body:
         """Add the task to the registry.
 
         Args:

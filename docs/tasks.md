@@ -532,6 +532,28 @@ Now it reports:
  skipped  typecheck  no *.py below 'src'
 ```
 
+A guard still only sees a gate's *inputs*, so it cannot catch a gate that ran over Python
+and measured none of it. A gate whose tool reports a count prints it on its summary line, and a count of
+zero is a skip — `--strict` fails it the same way:
+
+```text
+      ok  test        412 tests
+      ok  complexity  22 files
+ skipped  coverage    measured 0 files
+```
+
+| gate | counts | read from |
+|---|---|---|
+| `test` (Python) | tests that ran | `_tests/junit.xml`, pytest's `--junitxml` |
+| `coverage` (all three layers) | source files covered | `_tests/coverage.xml`, the Cobertura report |
+| `complexity` | files radon scored | radon's `--json` report |
+
+Every other gate reports no count, because its tool writes no report saying how much it
+read — among them `typecheck`, `security`, `docs-coverage`, `semgrep`, and the Rust and Go
+`test`. For those, `--strict` relies on the guard alone — for the Python static gates, the
+`*.py` guard above. A count read from a tool's terminal output would break the first time the tool reworded it,
+and a count from a glob this package ran itself would only repeat what the guard checked.
+
 ## `all` is not everything
 
 `all` is the aggregate CI runs, and two registered tasks sit outside it on purpose, so a

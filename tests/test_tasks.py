@@ -17,7 +17,7 @@ import pytest
 
 from rhiza_task.config import Config
 from rhiza_task.runner import Status, run
-from rhiza_task.spec import Failed, Skip, lookup
+from rhiza_task.spec import Failed, Measured, Skip, lookup
 from rhiza_task.tasks import book as book_tasks
 from rhiza_task.tasks import extras, python, quality
 
@@ -2324,3 +2324,125 @@ class TestSourceFolderGuards:
         (cfg.path("source_folder") / "pkg").mkdir()
         (cfg.path("source_folder") / "pkg" / "mod.py").touch()
         quality.PYTHON_SOURCE.check(cfg.root, cfg.folders)
+
+
+COBERTURA = '<coverage><class name="a" filename="src/a.py"/><class name="b" filename="src/b.py"/></coverage>'
+"""Two source files, shaped as coverage.py, cargo-llvm-cov and gocover-cobertura write them."""
+
+
+def writes_report(monkeypatch: pytest.MonkeyPatch, recorder: Recorder, report: Path, text: str) -> None:
+    """Make ``python.uv_run`` record the call and then write *report*, as the tool would.
+
+    Args:
+        monkeypatch: pytest's patcher.
+        recorder: The uv recorder, which still records the vector.
+        report: The file the tool writes.
+        text: Its contents.
+    """
+    recorded = recorder.make("uv_run")
+
+    def fake(*args: str, **kwargs: object) -> int:
+        """Record the vector, then write the report.
+
+        Args:
+            *args: The tool name and its arguments.
+            **kwargs: The keyword arguments.
+
+        Returns:
+            The recorder's canned exit status.
+        """
+        code = recorded(*args, **kwargs)
+        report.parent.mkdir(parents=True, exist_ok=True)
+        report.write_text(text)
+        return code
+
+    monkeypatch.setattr(python, "uv_run", fake)
+
+
+class TestMeasuredCounts:
+    """Each gate whose tool reports a count returns it, read from the tool's own report (#236)."""
+
+    def test_test_asks_pytest_for_a_junit_report(self, cfg: Config, recorder: Recorder) -> None:
+        """``--junitxml`` is the one pytest report that says how many tests ran.
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+        """
+        python.test(cfg)
+        assert "--junitxml=_tests/junit.xml" in recorder.find("pytest").flags
+
+    def test_test_returns_the_tests_junit_counted(
+        self, cfg: Config, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The count is pytest's own, read back after a passing run.
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+            monkeypatch: pytest's patcher.
+        """
+        junit = '<testsuites><testsuite name="pytest" tests="7"></testsuite></testsuites>'
+        writes_report(monkeypatch, recorder, cfg.root / "_tests" / "junit.xml", junit)
+        assert python.test(cfg) == Measured(7, "test")
+
+    def test_test_reports_no_count_when_pytest_wrote_no_report(self, cfg: Config, recorder: Recorder) -> None:
+        """No report is no count -- not zero, which the runner would act on.
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+        """
+        assert python.test(cfg) is None
+
+    def test_coverage_returns_the_files_cobertura_lists(
+        self, cfg: Config, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Distinct ``filename`` attributes, so a file split over two classes counts once.
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+            monkeypatch: pytest's patcher.
+        """
+        writes_report(monkeypatch, recorder, cfg.root / "_tests" / "coverage.xml", COBERTURA)
+        assert python.coverage(cfg) == Measured(2, "file")
+
+    def test_coverage_never_counts_a_stale_report(self, cfg: Config, recorder: Recorder) -> None:
+        """A report an earlier run left is removed before the run, not read as this one's.
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder, standing in for a pytest that wrote nothing.
+        """
+        (cfg.root / "_tests").mkdir()
+        (cfg.root / "_tests" / "coverage.xml").write_text(COBERTURA)
+        assert python.coverage(cfg) is None
+
+    def test_complexity_counts_the_files_radon_scored(self, cfg: Config, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A file radon could not parse is reported as an error dict, and is not counted.
+
+        Args:
+            cfg: The resolved config.
+            monkeypatch: pytest's patcher.
+        """
+        payload = {"src/a.py": [], "src/b.py": [], "src/broken.py": {"error": "invalid syntax"}}
+        TestComplexity._radon(monkeypatch, payload)
+        assert python.complexity(cfg) == Measured(2, "file")
+
+    def test_a_tool_that_measured_nothing_fails_under_strict(
+        self, repo: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """End to end: a passing pytest that ran no tests is ``FAILED`` under ``--strict``.
+
+        Args:
+            repo: The throwaway repository.
+            recorder: The uv recorder.
+            monkeypatch: pytest's patcher.
+        """
+        junit = '<testsuites><testsuite name="pytest" tests="0"></testsuite></testsuites>'
+        writes_report(monkeypatch, recorder, repo / "_tests" / "junit.xml", junit)
+        state = run(["test"], Config.load(root=repo, strict=True))
+        (result,) = (r for r in state.results if r.name == "test")
+        assert result.status is Status.FAILED
+        assert result.detail == "skipped under --strict: measured 0 tests"

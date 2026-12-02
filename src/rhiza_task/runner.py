@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from .config import Config
-from .spec import Failed, Skip, lookup
+from .spec import Failed, Measured, Skip, Task, lookup
 
 
 class Status(StrEnum):
@@ -47,12 +47,32 @@ class Result:
         code: The failing process's own exit status, carried from
             :class:`~rhiza_task.spec.Failed` so :meth:`Run.exit_code` can propagate it.
             0 for every outcome that is not a failure.
+        measured: What an :attr:`Status.OK` gate reported measuring, when its tool gives a
+            count. None for every other outcome, and for a gate with no count to give.
     """
 
     name: str
     status: Status
     detail: str = ""
     code: int = 0
+    measured: Measured | None = None
+
+    @property
+    def summary(self) -> str:
+        """Return the trailing text of this result's summary line.
+
+        Returns:
+            The detail when there is one, else the measured count, else empty.
+
+        Examples:
+            >>> Result("test", Status.OK, measured=Measured(412, "test")).summary
+            '412 tests'
+            >>> Result("fmt", Status.SKIPPED, "no .pre-commit-config.yaml").summary
+            'no .pre-commit-config.yaml'
+            >>> Result("typecheck", Status.OK).summary
+            ''
+        """
+        return self.detail or (str(self.measured) if self.measured else "")
 
 
 @dataclass
@@ -160,11 +180,13 @@ def run(names: list[str], cfg: Config) -> Run:
     return run_state
 
 
-# radon scores this function C (12), which is one branch per *outcome* a task can have:
-# already seen, unknown, blocked by a prerequisite, skipped, skipped under --strict,
-# failed, ok. Each writes exactly one line of the run summary, so the branch count is the
-# size of :class:`Status` plus the two early returns -- flat dispatch over a closed set,
-# and deliberate. Splitting it would put the outcomes in two places.
+# This function ranks C, and that is one branch per *outcome* a task can have: already
+# seen, unknown, blocked by a prerequisite, skipped, skipped under --strict, failed, ok.
+# Each writes exactly one line of the run summary, so the branch count is the size of
+# :class:`Status` plus the two early returns -- flat dispatch over a closed set, and
+# deliberate. Splitting it would put the outcomes in two places. What happens *before* an
+# outcome is decided -- guards, the body, a zero count -- is :func:`_measure`'s, which is
+# why the guard loop moved there rather than a zero-count branch being added here.
 def _run_one(name: str, cfg: Config, state: Run) -> None:
     """Run one task after its prerequisites, recording the outcome.
 
@@ -188,9 +210,7 @@ def _run_one(name: str, cfg: Config, state: Run) -> None:
         return
 
     try:
-        for guard in spec.guards:
-            guard.check(cfg.root, cfg.folders)
-        spec.run(cfg)
+        measured = _measure(spec, cfg)
     except Skip as exc:
         # The strict switch is the whole reason Skip is a distinct outcome rather than a
         # warning printed on the way to exit 0.
@@ -201,4 +221,31 @@ def _run_one(name: str, cfg: Config, state: Run) -> None:
     except Failed as exc:
         state.results.append(Result(spec.name, Status.FAILED, str(exc), exc.code))
     else:
-        state.results.append(Result(spec.name, Status.OK))
+        state.results.append(Result(spec.name, Status.OK, measured=measured))
+
+
+def _measure(spec: Task, cfg: Config) -> Measured | None:
+    """Check the guards, run the body, and refuse a count of zero.
+
+    A zero count is raised as :class:`~rhiza_task.spec.Skip` rather than recorded as ok,
+    because it is the same fact a guard reports -- there was nothing to measure -- found
+    after the tool ran rather than before. Making it a skip is what lets ``--strict`` fail
+    it with no second mechanism (#236): a guard can only see the inputs, and a satisfied
+    guard over input the tool then ignored used to be a green run that measured nothing.
+
+    Args:
+        spec: The task.
+        cfg: The resolved config.
+
+    Returns:
+        What the body reported measuring, or None when it gives no count.
+
+    Raises:
+        Skip: When a guard is unmet, the body skips, or the body measured zero.
+    """
+    for guard in spec.guards:
+        guard.check(cfg.root, cfg.folders)
+    measured = spec.run(cfg)
+    if measured is not None and measured.count == 0:
+        raise Skip(f"measured {measured}")
+    return measured

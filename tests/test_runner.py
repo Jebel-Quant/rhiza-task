@@ -9,7 +9,7 @@ import pytest
 
 from rhiza_task.config import Config
 from rhiza_task.runner import Status, run
-from rhiza_task.spec import Failed, Guard, Skip, task
+from rhiza_task.spec import Failed, Guard, Measured, Skip, task
 
 
 @pytest.fixture
@@ -426,3 +426,61 @@ def test_skipped_status_produces_exit_code_zero(cfg: Config) -> None:
     assert state.status_of("t-skipped-task") == Status.SKIPPED
     assert not state.failed
     assert state.exit_code() == 0
+
+
+def test_a_measured_count_is_recorded_on_an_ok_result(cfg: Config) -> None:
+    """What a body returns is kept on its result, and printed as the summary (#236).
+
+    Args:
+        cfg: The resolved config.
+    """
+
+    @task("t-measures", "reports a count", section="Test")
+    def measures(cfg: Config) -> Measured:
+        """Report three files.
+
+        Args:
+            cfg: Unused.
+
+        Returns:
+            Three files.
+        """
+        return Measured(3, "file")
+
+    (result,) = run(["t-measures"], cfg).results
+    assert result.status is Status.OK
+    assert result.measured == Measured(3, "file")
+    assert result.summary == "3 files"
+
+
+def test_a_zero_count_is_a_skip_and_red_under_strict(repo: Config) -> None:
+    """A gate that ran and measured nothing is the outcome a guard reports before running.
+
+    Which is what lets ``--strict`` fail it with no second mechanism: the guard on a folder
+    can only see that input exists, not that the tool measured any of it (#236).
+
+    Args:
+        repo: The throwaway repository root.
+    """
+
+    @task("t-measures-nothing", "reports zero", section="Test")
+    def measures_nothing(cfg: Config) -> Measured:
+        """Report zero tests.
+
+        Args:
+            cfg: Unused.
+
+        Returns:
+            Zero tests.
+        """
+        return Measured(0, "test")
+
+    lenient = run(["t-measures-nothing"], Config.load(root=repo))
+    assert lenient.results[0].status is Status.SKIPPED
+    assert lenient.results[0].detail == "measured 0 tests"
+    assert lenient.exit_code() == 0
+
+    strict = run(["t-measures-nothing"], Config.load(root=repo, strict=True))
+    assert strict.results[0].status is Status.FAILED
+    assert strict.results[0].detail == "skipped under --strict: measured 0 tests"
+    assert strict.exit_code() == 1

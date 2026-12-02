@@ -149,6 +149,31 @@ Pass the tool's **own** exit code to `Failed` where you have one. `run` propagat
 first failing task's status rather than collapsing everything to 1, and that is what a
 consumer's CI reads.
 
+## Reporting what was measured
+
+A body may also **return** a `Measured` when its tool says how much it looked at. The run
+summary prints it, and a count of **zero** is treated as a `Skip` — so `--strict` fails a
+gate that ran and measured nothing, which no guard can see once its folder exists:
+
+```python
+from rhiza_task.spec import Measured
+
+
+@task("audit", "run the in-house audit", section="Quality")
+def audit(cfg):
+    """Audit the source tree, and report how many files the auditor read."""
+    uv_run("my-auditor", "--report", "_tests/audit.json", cwd=cfg.root, withs=("my-auditor",))
+    return Measured(len(json.loads((cfg.root / "_tests" / "audit.json").read_text())), "file")
+```
+
+```text
+      ok  audit  42 files
+```
+
+Take the count from what the **tool** wrote, not from a glob you ran first: the case this
+catches is a tool that was handed files and measured none of them. Return `None` — or
+nothing — when the tool gives no count; that is "no count", never zero.
+
 ## A broken module will not take the gates down
 
 `load_tasks()` reports an import failure and moves on:
