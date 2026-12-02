@@ -18,7 +18,7 @@ from ..config import Config
 from ..spec import REGISTRY, Failed, Guard, Measured, Skip, task
 from ..uv import uv, uv_run, uvx
 from .quality import PYTHON_SOURCE, install_hooks
-from .reports import cobertura_files, junit_tests
+from .reports import cobertura_files, cyclonedx_documents, junit_tests
 
 PYTEST_WITHS = (
     "pytest>=9.1.0",
@@ -449,6 +449,46 @@ def deps(cfg: Config) -> None:
     if not folders:
         raise Skip("no deptry folders")
     uv_run("deptry", *folders, *ignores, cwd=cfg.root, withs=("deptry",))
+
+
+CYCLONEDX_PY = "cyclonedx-bom>=7,<8"
+"""The package that provides ``cyclonedx-py``, bounded to the major the flags below are written for."""
+
+SBOM_FILE = "sbom.cdx.json"
+"""Where ``sbom`` writes, in every layer -- so a release attaches one path whatever the language."""
+
+
+@task("sbom", "write a CycloneDX SBOM of the synced environment", section="Python", layer="python", needs=("install",))
+def sbom(cfg: Config) -> Measured:
+    """Describe what ``install`` synced into ``.venv``, as CycloneDX JSON (#1847).
+
+    The environment is named explicitly. ``cyclonedx-py environment`` with no path
+    describes the interpreter it runs under -- inside ``uvx`` that is the tool's own
+    isolated environment, not the project's -- so an SBOM generated that way lists
+    cyclonedx-bom's dependencies and none of the project's.
+
+    Args:
+        cfg: The resolved config.
+
+    Returns:
+        How many CycloneDX documents were written -- one, or zero when the tool wrote none.
+    """
+    target = cfg.root / SBOM_FILE
+    target.unlink(missing_ok=True)
+    uvx(
+        "cyclonedx-py",
+        "environment",
+        "--pyproject",
+        "pyproject.toml",
+        "--of",
+        "JSON",
+        "-o",
+        SBOM_FILE,
+        str(cfg.root / ".venv"),
+        from_=CYCLONEDX_PY,
+        cwd=cfg.root,
+    )
+    return cyclonedx_documents([target])
 
 
 @task("license", "scan for copyleft licences", section="Python", layer="python", needs=("install",))

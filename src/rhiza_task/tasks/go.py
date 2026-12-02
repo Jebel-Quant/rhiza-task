@@ -27,7 +27,7 @@ from ..config import Config
 from ..spec import Failed, Guard, Measured, have, task
 from ..uv import capture, tool
 from .quality import install_hooks
-from .reports import cobertura_files
+from .reports import cobertura_files, cyclonedx_documents
 
 GO_TOOLS = (
     "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest",
@@ -35,6 +35,7 @@ GO_TOOLS = (
     "github.com/google/go-licenses@latest",
     "github.com/boumenot/gocover-cobertura@latest",
     "github.com/mgechev/revive@latest",
+    "github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@latest",
 )
 """What ``go-tools`` installs, as go.mk lists them.
 
@@ -54,6 +55,9 @@ spelling on Windows, and the gates run there.
 
 MANIFEST = Guard(file="go.mod", reason="no go.mod")
 """What every Go gate is guarded on: the module file, not a source folder."""
+
+SBOM_FILE = "sbom.cdx.json"
+"""Where ``sbom`` writes: the name the Python and Rust layers use, so a release attaches one path."""
 
 
 @task("install", "install the toolchain and download dependencies", section="Go", layer="go", needs=("setup",))
@@ -283,6 +287,64 @@ def deps(cfg: Config) -> None:
         cfg: The resolved config.
     """
     tool("go", "mod", "tidy", "-diff", cwd=cfg.root)
+
+
+@task(
+    "dist-check",
+    "verify the module's dependencies and build every package",
+    section="Go",
+    layer="go",
+    needs=("install",),
+    guards=(MANIFEST,),
+)
+def dist_check(cfg: Config) -> Measured:
+    """Check that the tagged source is what a consumer will be able to build.
+
+    A Go release has no artifact to upload: the module proxy serves the tag itself (#1847).
+    So this task writes nothing to ``dist/``. What it checks is what a consumer's
+    ``go get`` will depend on -- that every downloaded module still matches ``go.sum``
+    (``go mod verify``) and that every package compiles. The count is of the packages
+    ``go list`` reports, so a module whose ``./...`` matches nothing is not a pass.
+
+    The go flags precede ``./...``: go stops reading flags at the first package pattern.
+
+    Args:
+        cfg: The resolved config.
+
+    Returns:
+        How many packages the module holds.
+    """
+    tool("go", "mod", "verify", cwd=cfg.root)
+    tool("go", "build", *cfg.go_flags, "./...", cwd=cfg.root)
+    packages = capture("go", "list", *cfg.go_flags, "./...", cwd=cfg.root).splitlines()
+    return Measured(len(packages), "package")
+
+
+@task(
+    "sbom",
+    "write a CycloneDX SBOM of the module's dependency graph",
+    section="Go",
+    layer="go",
+    needs=("install", "go-tools"),
+    guards=(MANIFEST,),
+)
+def sbom(cfg: Config) -> Measured:
+    """Run ``cyclonedx-gomod mod``, writing ``sbom.cdx.json`` at the root.
+
+    ``mod`` rather than ``app``: a library has no main package to describe, and the module
+    graph is what a consumer inherits. A stale document is removed first, so the count is
+    of what this run wrote.
+
+    Args:
+        cfg: The resolved config.
+
+    Returns:
+        How many CycloneDX documents were written -- one, or zero when the tool wrote none.
+    """
+    target = cfg.root / SBOM_FILE
+    target.unlink(missing_ok=True)
+    tool(_tool_path(cfg, "cyclonedx-gomod"), "mod", "-json", "-output", SBOM_FILE, cwd=cfg.root)
+    return cyclonedx_documents([target])
 
 
 @task(

@@ -355,6 +355,7 @@ class TestRustGates:
             "cargo-llvm-cov",
             "cargo-deny",
             "cargo-machete",
+            "cargo-cyclonedx",
         ]
 
     def test_cargo_tools_bootstraps_binstall_from_source(
