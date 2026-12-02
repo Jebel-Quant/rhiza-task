@@ -54,6 +54,23 @@ TODO_SKIP_DIRS = frozenset(
     }
 )
 
+PYTHON_SOURCE = Guard("source_folder", glob="*.py")
+"""The guard every gate scanning ``source_folder`` for Python shares (#236).
+
+It carries a ``glob`` because the folder existing is not the thing those gates need: a
+``source_folder`` that exists but holds no ``*.py`` -- an empty scaffold, or a setting that
+points at ``docs/`` by mistake -- satisfied a folder-only guard, and the gate then ran
+against nothing and reported ``ok``. ``--strict`` turns a :class:`Skip` into a failure and
+cannot touch a success, so the hole has to close at the guard, where the run becomes a skip
+saying ``no *.py below 'src'``. ``Guard.check`` matches with ``rglob``, so ``*.py`` is
+already recursive and a package nested at any depth satisfies it.
+
+It lives here rather than in ``python.py`` because ``semgrep`` uses it too, and the sibling
+import runs from ``python.py`` to this module, never back. ``semgrep`` is language-neutral
+by registration but not by rule set: every rule in rhiza's ``.rhiza/semgrep.yml`` declares
+``languages: [python]``, so a tree with no Python is one those rules measure nothing in.
+"""
+
 TAG_VERSION_CHECK = "test_latest_tag_matches_pyproject_version"
 """pytest-rhiza's assertion that the newest tag equals the declared version.
 
@@ -105,7 +122,7 @@ def fmt(cfg: Config) -> None:
     uvx("prek", "run", "--all-files", "--config", ".pre-commit-config.yaml", cwd=cfg.root)
 
 
-@task("semgrep", "run the semgrep static analysis rules", section="Quality", guards=(Guard("source_folder"),))
+@task("semgrep", "run the semgrep static analysis rules", section="Quality", guards=(PYTHON_SOURCE,))
 def semgrep(cfg: Config) -> None:
     """Run semgrep against the source folder with rhiza's rule set.
 

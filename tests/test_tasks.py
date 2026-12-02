@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from rhiza_task.config import Config
+from rhiza_task.runner import Status, run
 from rhiza_task.spec import Failed, Skip, lookup
 from rhiza_task.tasks import book as book_tasks
 from rhiza_task.tasks import extras, python, quality
@@ -2249,3 +2250,77 @@ class TestDocsExamples:
     def test_needs_install_because_the_examples_import_the_project(self) -> None:
         """The executed half imports the project's own packages, as ``rhiza-test`` does."""
         assert lookup("docs-examples").needs == ("install",)
+
+
+# The six gates that read `source_folder` as a tree of Python (#236). `coverage` is not in the
+# issue's table, but `--cov=<source_folder>` over a Python-free folder is the same hole.
+# Each maps to the tool its body would start, so a test can assert the body never ran.
+SOURCE_FOLDER_GATES = {
+    "typecheck": "ty",
+    "security": "bandit",
+    "docs-coverage": "interrogate",
+    "complexity": "radon",
+    "coverage": "pytest",
+    "semgrep": "semgrep",
+}
+
+
+class TestSourceFolderGuards:
+    """A ``source_folder`` holding no Python is a skip, so ``--strict`` can fail on it (#236).
+
+    A folder-only guard was satisfied by an empty scaffold or a mistyped setting, and the
+    gate then ran against nothing and reported ``ok`` -- a success, which ``--strict`` has no
+    way to reject. The glob turns that run into a skip, which it does.
+    """
+
+    @staticmethod
+    def _empty_source(cfg: Config) -> Config:
+        """Strip every ``*.py`` from the fixture's source folder, leaving the folder itself.
+
+        Args:
+            cfg: The resolved config.
+
+        Returns:
+            A strict config over the same root.
+        """
+        for module in cfg.path("source_folder").rglob("*.py"):
+            module.unlink()
+        (cfg.path("source_folder") / "README.md").write_text("no code here\n")
+        return Config.load(root=cfg.root, strict=True)
+
+    @pytest.mark.parametrize("name", SOURCE_FOLDER_GATES)
+    def test_guard_requires_python_below_the_source_folder(self, cfg: Config, name: str) -> None:
+        """The guard names the glob, not only the folder.
+
+        Args:
+            cfg: The resolved config.
+            name: The gate under test.
+        """
+        spec = lookup(name, ["python"])
+        assert any(g.folder == "source_folder" and g.glob == "*.py" for g in spec.guards)
+
+    @pytest.mark.parametrize("name", SOURCE_FOLDER_GATES)
+    def test_python_free_source_folder_fails_under_strict(self, cfg: Config, recorder: Recorder, name: str) -> None:
+        """An existing but Python-free ``source_folder`` skips, and ``--strict`` fails it.
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder, so ``install`` runs no real uv.
+            name: The gate under test.
+        """
+        state = run([name], self._empty_source(cfg))
+        (result,) = (r for r in state.results if r.name == name)
+        assert result.status is Status.FAILED
+        assert result.detail == "skipped under --strict: no *.py below 'src'"
+        assert SOURCE_FOLDER_GATES[name] not in recorder.tools()
+
+    def test_a_nested_module_satisfies_the_guard(self, cfg: Config) -> None:
+        """``Guard.check`` matches with ``rglob``, so a package below ``src/`` counts.
+
+        Args:
+            cfg: The resolved config.
+        """
+        self._empty_source(cfg)
+        (cfg.path("source_folder") / "pkg").mkdir()
+        (cfg.path("source_folder") / "pkg" / "mod.py").touch()
+        quality.PYTHON_SOURCE.check(cfg.root, cfg.folders)
