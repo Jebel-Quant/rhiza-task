@@ -521,6 +521,17 @@ Because it is first-class, `--strict` can promote every skip to a failure — wh
 consumer's CI asserts that a gate actually measured something rather than quietly finding
 nothing to do.
 
+That only holds where "nothing to do" is decided by a guard, because `--strict` can reject
+a skip but not a success. So the gates that scan `source_folder` as Python — `typecheck`,
+`security`, `docs-coverage`, `complexity`, `coverage` and `semgrep` — need a `*.py`
+somewhere below it, not just the folder existing. Before that, an empty scaffold or a
+`source_folder` pointing at the wrong tree ran each tool against nothing and reported `ok`.
+Now it reports:
+
+```text
+ skipped  typecheck  no *.py below 'src'
+```
+
 ## `all` is not everything
 
 `all` is the aggregate CI runs, and two registered tasks sit outside it on purpose, so a

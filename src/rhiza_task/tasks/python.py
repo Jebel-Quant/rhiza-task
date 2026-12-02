@@ -17,7 +17,7 @@ import shutil
 from ..config import Config
 from ..spec import REGISTRY, Failed, Guard, Skip, task
 from ..uv import uv, uv_run, uvx
-from .quality import install_hooks
+from .quality import PYTHON_SOURCE, install_hooks
 
 PYTEST_WITHS = (
     "pytest>=9.1.0",
@@ -184,7 +184,7 @@ def test(cfg: Config) -> None:
     needs=("install",),
     guards=(
         Guard("tests_folder", glob="test_*.py", reason="no test files found"),
-        Guard("source_folder"),
+        PYTHON_SOURCE,
     ),
 )
 def coverage(cfg: Config) -> None:
@@ -311,7 +311,7 @@ def coverage_args(cfg: Config) -> list[str]:
     section="Python",
     layer="python",
     needs=("install",),
-    guards=(Guard("source_folder"),),
+    guards=(PYTHON_SOURCE,),
 )
 def typecheck(cfg: Config) -> None:
     """Run the configured type checker(s) over the source folder.
@@ -354,7 +354,7 @@ def typecheck(cfg: Config) -> None:
     section="Python",
     layer="python",
     needs=("install",),
-    guards=(Guard("source_folder"),),
+    guards=(PYTHON_SOURCE,),
 )
 def security(cfg: Config) -> None:
     """Scan the source folder with bandit.
@@ -468,7 +468,7 @@ def license_(cfg: Config) -> None:
     section="Python",
     layer="python",
     needs=("install",),
-    guards=(Guard("source_folder"),),
+    guards=(PYTHON_SOURCE,),
 )
 def docs_coverage(cfg: Config) -> None:
     """Enforce :attr:`Config.docs_coverage_fail_under` over the source and test folders.
@@ -499,7 +499,7 @@ def docs_coverage(cfg: Config) -> None:
     "fail on a block above the cyclomatic-complexity ceiling",
     section="Quality",
     layer="python",
-    guards=(Guard("source_folder"),),
+    guards=(PYTHON_SOURCE,),
 )
 def complexity(cfg: Config) -> None:
     """Fail when any block's cyclomatic complexity exceeds :attr:`Config.complexity_max`.
