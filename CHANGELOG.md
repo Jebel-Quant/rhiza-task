@@ -1,5 +1,35 @@
 # Changelog
 
+## [1.13.0] - 2026-12-02
+
+> ⚠️ **Upgrade note.** Three changes make gates fail where they used to pass -- the gate working, not a
+> regression. `semgrep` runs with `--error`, so findings fail the gate instead of printing and
+> exiting 0. `typecheck`, `security`, `docs-coverage`, `complexity`, `coverage` and `semgrep`
+> now skip when `source_folder` holds no `*.py` (`no *.py below 'src'`), where they used to run
+> against nothing and report `ok` -- so under `--strict` that is a failure; fix `source_folder`,
+> or drop the gate from your strict run. And gates now print what they measured
+> (`ok  test  412 tests`): under `--strict` a gate that measured **zero** fails -- Python `test`
+> running 0 tests, any layer's `coverage` covering 0 files, or `complexity` scoring 0 files.
+> Python `test` now also writes `_tests/junit.xml`. Task authors can return
+> `rhiza_task.spec.Measured` from a body to report a count of their own.
+
+### 🚀 Features
+
+- Fail the semgrep gate on findings by passing --error (#231) (#233)
+- Require Python below source_folder before the source gates run (#236) (#237)
+- Report what a gate measured, and fail a zero count under --strict (#236) (#238)
+
+### 🐛 Bug Fixes
+
+- Raise the injected pytest floor to 9.1.0 (#234)
+
+### 📚 Documentation
+
+- *(CLAUDE.md)* Rhiza-test does execute src doctests (#230)
+
+### 💼 Other
+
+- Bump typer from 0.29.2 to 0.29.3 in the python group (#235)
 ## [1.12.0] - 2026-11-27
 
 > ⚠️ **Upgrade note.** Two gates can now fail where they used to pass -- the gate working, not a
