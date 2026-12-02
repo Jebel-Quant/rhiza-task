@@ -524,3 +524,31 @@ def test_the_module_entry_point_exposes_main() -> None:
     from rhiza_task import __main__ as entry
 
     assert entry.main is cli.main
+
+
+def test_run_prints_what_a_gate_measured(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An ok gate's count is on its summary line, where a skip's reason would be (#236).
+
+    Args:
+        repo: The throwaway repository.
+        monkeypatch: pytest's patcher.
+    """
+    from rhiza_task.config import Config
+    from rhiza_task.spec import Measured, task
+
+    @task("t-cli-measures", "reports a count", section="Test")
+    def measures(cfg: Config) -> Measured:
+        """Report forty-two files.
+
+        Args:
+            cfg: Unused.
+
+        Returns:
+            Forty-two files.
+        """
+        return Measured(42, "file")
+
+    monkeypatch.chdir(repo)
+    result = runner.invoke(cli.app, ["run", "t-cli-measures"])
+    assert result.exit_code == 0
+    assert "t-cli-measures  42 files" in result.stdout

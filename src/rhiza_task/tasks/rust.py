@@ -17,9 +17,10 @@ import os
 from pathlib import Path
 
 from ..config import Config
-from ..spec import Failed, Guard, have, task
+from ..spec import Failed, Guard, Measured, have, task
 from ..uv import tool
 from .quality import install_hooks
+from .reports import cobertura_files
 
 CARGO_TOOLS = ("cargo-nextest", "cargo-llvm-cov", "cargo-deny", "cargo-machete")
 """The cargo subcommands the gates need, in rust.mk's order.
@@ -135,7 +136,7 @@ def test(cfg: Config) -> None:
     needs=("install", "cargo-tools"),
     guards=(MANIFEST,),
 )
-def coverage(cfg: Config) -> None:
+def coverage(cfg: Config) -> Measured | None:
     """Measure coverage with cargo-llvm-cov, enforcing the same floor the Python layer has.
 
     Cobertura XML at exactly ``_tests/coverage.xml``, which is not a detail: it is the path
@@ -144,8 +145,13 @@ def coverage(cfg: Config) -> None:
 
     Args:
         cfg: The resolved config.
+
+    Returns:
+        How many source files the Cobertura report covers.
     """
     (cfg.root / "_tests" / "html-coverage").mkdir(parents=True, exist_ok=True)
+    # Stale data first: a report left by an earlier run would be counted as this one's.
+    (cfg.root / "_tests" / "coverage.xml").unlink(missing_ok=True)
     print(f"[INFO] measuring coverage (floor: {cfg.coverage_fail_under}%)")
     tool(
         "cargo",
@@ -161,6 +167,7 @@ def coverage(cfg: Config) -> None:
         cwd=cfg.root,
     )
     tool("cargo", "llvm-cov", "report", "--html", "--output-dir", "_tests/html-coverage", cwd=cfg.root)
+    return cobertura_files(cfg.root / "_tests" / "coverage.xml")
 
 
 @task(

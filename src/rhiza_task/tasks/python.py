@@ -15,9 +15,10 @@ import json
 import shutil
 
 from ..config import Config
-from ..spec import REGISTRY, Failed, Guard, Skip, task
+from ..spec import REGISTRY, Failed, Guard, Measured, Skip, task
 from ..uv import uv, uv_run, uvx
 from .quality import install_hooks
+from .reports import cobertura_files, junit_tests
 
 PYTEST_WITHS = (
     "pytest>=9.1.0",
@@ -133,7 +134,7 @@ def install(cfg: Config) -> None:
     needs=("install",),
     guards=(Guard("tests_folder", glob="test_*.py", reason="no test files found"),),
 )
-def test(cfg: Config) -> None:
+def test(cfg: Config) -> Measured | None:
     """Run the suite with coverage, retrying once on a pytest-internal teardown error.
 
     This is the recipe that justifies a real language. In python.mk it is a 40-line shell
@@ -141,8 +142,15 @@ def test(cfg: Config) -> None:
     ``set --`` used to build the argument list because make cannot hold an array, and the
     retry condition spelled ``if [ $$status -ne 3 ]; then exit $$status; fi``.
 
+    ``--junitxml`` is there for the count alone: it is the one report pytest writes that
+    says how many tests ran, which is what the run summary prints and what ``--strict``
+    refuses at zero (#236). ``_tests`` is removed first, so it is always this run's.
+
     Args:
         cfg: The resolved config.
+
+    Returns:
+        How many tests ran, read from the JUnit report.
 
     Raises:
         Failed: When pytest reports test failures, or reports an internal error twice.
@@ -156,7 +164,7 @@ def test(cfg: Config) -> None:
     else:
         # Not a Skip: the tests exist and must run. Only coverage is unavailable.
         print(f"[WARN] source folder '{cfg.source_folder}' not found; running without coverage")
-    args.append("--html=_tests/html-report/report.html")
+    args += ["--html=_tests/html-report/report.html", "--junitxml=_tests/junit.xml"]
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
         # Stale data first: a crashed run can leave a corrupt .coverage file, which then
@@ -168,12 +176,16 @@ def test(cfg: Config) -> None:
 
         code = uv_run("pytest", *args, cwd=cfg.root, withs=PYTEST_WITHS, check=False)
         if code != PYTEST_INTERNAL_ERROR:
-            if code:
-                raise Failed(code, "tests failed")
-            return
+            break
         if attempt == MAX_ATTEMPTS:
             raise Failed(code, f"pytest reported an internal (teardown) error {attempt}x")
         print(f"[WARN] pytest exited {code} (xdist teardown race); retrying {attempt + 1}/{MAX_ATTEMPTS}")
+
+    # Outside the loop so a type checker can see every path ends in a raise or a return:
+    # the loop only leaves by `break` or by raising, which mypy cannot infer from `range`.
+    if code:
+        raise Failed(code, "tests failed")
+    return junit_tests(reports / "junit.xml")
 
 
 @task(
@@ -187,7 +199,7 @@ def test(cfg: Config) -> None:
         Guard("source_folder"),
     ),
 )
-def coverage(cfg: Config) -> None:
+def coverage(cfg: Config) -> Measured | None:
     """Run the suite for its coverage reports.
 
     python.mk has no ``coverage`` target: its ``test`` recipe carries the ``--cov`` flags,
@@ -202,11 +214,16 @@ def coverage(cfg: Config) -> None:
 
     Args:
         cfg: The resolved config.
+
+    Returns:
+        How many source files the Cobertura report covers.
     """
     (cfg.root / "_tests" / "html-coverage").mkdir(parents=True, exist_ok=True)
-    for stale in cfg.root.glob(".coverage*"):
+    report = cfg.root / "_tests" / "coverage.xml"
+    for stale in (*cfg.root.glob(".coverage*"), report):
         stale.unlink(missing_ok=True)
     uv_run("pytest", *_pytest_args(cfg), *coverage_args(cfg), cwd=cfg.root, withs=PYTEST_WITHS)
+    return cobertura_files(report)
 
 
 @task(
@@ -501,7 +518,7 @@ def docs_coverage(cfg: Config) -> None:
     layer="python",
     guards=(Guard("source_folder"),),
 )
-def complexity(cfg: Config) -> None:
+def complexity(cfg: Config) -> Measured:
     """Fail when any block's cyclomatic complexity exceeds :attr:`Config.complexity_max`.
 
     The one task here that is not a python.mk port. It exists because this repository's own
@@ -523,6 +540,10 @@ def complexity(cfg: Config) -> None:
     Args:
         cfg: The resolved config.
 
+    Returns:
+        How many files radon scored. A file it could not parse is not counted -- see
+        :func:`_over_ceiling` for why it is not a failure either.
+
     Raises:
         Skip: When radon produced no report, so nothing was measured.
         Failed: When at least one block is above the ceiling.
@@ -537,12 +558,14 @@ def complexity(cfg: Config) -> None:
     if not report.is_file():
         raise Skip("radon wrote no report")
 
-    over = _over_ceiling(json.loads(report.read_text()), cfg.complexity_max)
+    scored = json.loads(report.read_text())
+    over = _over_ceiling(scored, cfg.complexity_max)
     for label, score in over:
         print(f"{label}: {score}")
     if over:
         raise Failed(1, f"{len(over)} block(s) above the complexity ceiling of {cfg.complexity_max}")
     print(f"[INFO] no block above the complexity ceiling of {cfg.complexity_max}")
+    return Measured(sum(isinstance(blocks, list) for blocks in scored.values()), "file")
 
 
 def _over_ceiling(measured: dict[str, object], ceiling: int) -> list[tuple[str, int]]:

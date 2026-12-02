@@ -20,7 +20,7 @@ import pytest
 from rhiza_task import runner
 from rhiza_task.config import Config, detect_layers, rhiza_checks_for
 from rhiza_task.runner import Status
-from rhiza_task.spec import Failed, lookup
+from rhiza_task.spec import Failed, Measured, lookup
 from rhiza_task.tasks import go as go_tasks
 from rhiza_task.tasks import rust as rust_tasks
 
@@ -273,6 +273,39 @@ class TestRustGates:
         assert measure[3:] == ["--fail-under-lines", "85", "--cobertura", "--output-path", "_tests/coverage.xml"]
         assert report == ["llvm-cov", "report", "--html", "--output-dir", "_tests/html-coverage"]
 
+    def test_coverage_returns_the_files_the_cobertura_report_lists(
+        self, crate: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The count is read from the report llvm-cov wrote, and a stale one is never read (#236).
+
+        Args:
+            crate: A Rust project root.
+            recorder: The command recorder.
+            monkeypatch: pytest's patcher.
+        """
+        report = crate / "_tests" / "coverage.xml"
+        report.parent.mkdir(parents=True, exist_ok=True)
+        report.write_text("stale")
+        assert rust_tasks.coverage(Config.load(root=crate)) is None
+
+        recorded = recorder.make("tool")
+
+        def fake(*args: str, **kwargs: object) -> int:
+            """Record the call, then write the report as ``--output-path`` asks.
+
+            Args:
+                *args: The tool name and its arguments.
+                **kwargs: The keyword arguments.
+
+            Returns:
+                The recorder's canned exit status.
+            """
+            report.write_text('<class name="a" filename="src/lib.rs"/>')
+            return recorded(*args, **kwargs)
+
+        monkeypatch.setattr(rust_tasks, "tool", fake)
+        assert rust_tasks.coverage(Config.load(root=crate)) == Measured(1, "file")
+
     def test_cargo_flags_reach_every_gate(self, crate: Path, recorder: Recorder) -> None:
         """``CARGO_FLAGS`` is a setting, not a per-recipe literal.
 
@@ -497,6 +530,30 @@ class TestGoGates:
             "_tests/html-coverage/index.html",
         ]
         assert "93.4%" in capsys.readouterr().out
+
+    def test_coverage_returns_the_files_the_cobertura_report_lists(
+        self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The converted report is counted, even when no total could be read for the floor.
+
+        Args:
+            module: A Go module root.
+            recorder: The command recorder.
+            monkeypatch: pytest's patcher.
+        """
+
+        def convert(cfg: Config, profile: Path, target: Path) -> None:
+            """Write the Cobertura XML gocover-cobertura would.
+
+            Args:
+                cfg: Unused.
+                profile: Unused.
+                target: Where to write it.
+            """
+            target.write_text('<class name="m" filename="m.go"/><class name="n" filename="n.go"/>')
+
+        monkeypatch.setattr(go_tasks, "_cobertura", convert)
+        assert go_tasks.coverage(Config.load(root=module)) == Measured(2, "file")
 
     def test_coverage_below_the_floor_fails(
         self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch

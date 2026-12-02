@@ -207,7 +207,7 @@ def run_tasks(
     console.print()
     for result in state.results:
         colour = STATUS_COLOUR[result.status]
-        detail = f"  [dim]{result.detail}[/dim]" if result.detail else ""
+        detail = f"  [dim]{result.summary}[/dim]" if result.summary else ""
         console.print(f"[{colour}]{result.status.value:>8}[/{colour}]  {result.name}{detail}")
     raise typer.Exit(state.exit_code())
 

@@ -24,9 +24,10 @@ import subprocess  # nosec B404
 from pathlib import Path
 
 from ..config import Config
-from ..spec import Failed, Guard, have, task
+from ..spec import Failed, Guard, Measured, have, task
 from ..uv import capture, tool
 from .quality import install_hooks
+from .reports import cobertura_files
 
 GO_TOOLS = (
     "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest",
@@ -126,7 +127,7 @@ def test(cfg: Config) -> None:
     needs=("install", "go-tools"),
     guards=(MANIFEST,),
 )
-def coverage(cfg: Config) -> None:
+def coverage(cfg: Config) -> Measured | None:
     """Measure coverage, convert it to Cobertura, and enforce the floor.
 
     Three steps because Go's tooling splits them, and a fourth thing go.mk does in awk:
@@ -139,6 +140,9 @@ def coverage(cfg: Config) -> None:
 
     Args:
         cfg: The resolved config.
+
+    Returns:
+        How many source files the Cobertura report covers.
 
     Raises:
         Failed: When coverage is below ``coverage_fail_under``.
@@ -167,13 +171,14 @@ def coverage(cfg: Config) -> None:
         cwd=cfg.root,
     )
 
-    measured = _total_coverage(cfg)
-    if measured is None:
+    total = _total_coverage(cfg)
+    if total is None:
         print("[WARN] could not read a total from `go tool cover -func`; floor not enforced")
-        return
-    if measured < cfg.coverage_fail_under:
-        raise Failed(1, f"coverage {measured:.1f}% is below the {cfg.coverage_fail_under}% floor")
-    print(f"[INFO] coverage {measured:.1f}% (floor: {cfg.coverage_fail_under}%)")
+    elif total < cfg.coverage_fail_under:
+        raise Failed(1, f"coverage {total:.1f}% is below the {cfg.coverage_fail_under}% floor")
+    else:
+        print(f"[INFO] coverage {total:.1f}% (floor: {cfg.coverage_fail_under}%)")
+    return cobertura_files(reports / "coverage.xml")
 
 
 @task(
