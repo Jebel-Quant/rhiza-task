@@ -415,8 +415,8 @@ an integer in this sentence would be one more measured figure with nothing readi
   follows a link.
 - **`python-layer`**, **`go-layer`** and **`rust-layer`** — the three layers' vectors against
   a *real* toolchain, on a throwaway project built in `$RUNNER_TEMP`. **`python-layer` runs on
-  Windows as well as Linux; the others do not, and that is a decision rather than an
-  omission** — see #158 and the comment on the job. The precedent is #148: a vector that was
+  Windows and macOS as well as Linux; the others do not, and that is a decision rather than
+  an omission** — see #158 and #254, and the comment on the job. The precedent is #148: a vector that was
   well-formed, unit-asserted and unrunnable on Windows shipped in a release, and a consumer's
   red matrix caught it rather than anything here. Layer jobs exist to catch exactly that, so
   all of them looking at one platform meant the class of bug was guarded on Linux only.
