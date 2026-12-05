@@ -36,8 +36,12 @@ GO_TOOLS = (
     "github.com/boumenot/gocover-cobertura@latest",
     "github.com/mgechev/revive@latest",
     "github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@latest",
+    "github.com/fzipp/gocyclo/cmd/gocyclo@latest",
 )
-"""What ``go-tools`` installs, as go.mk lists them.
+"""What ``go-tools`` installs, as go.mk lists them, plus ``gocyclo``.
+
+``gocyclo`` is the one go.mk never listed: ``complexity`` needs it (#245), and it is
+``@latest`` for the same reason as the rest.
 
 The versions are ``@latest`` because go.mk's are: it holds each in its own
 ``*_VERSION ?=`` variable so that Renovate has one line to bump, and every one of those
@@ -240,6 +244,32 @@ def security(cfg: Config) -> None:
         cfg: The resolved config.
     """
     tool(_tool_path(cfg, "govulncheck"), "./...", cwd=cfg.root)
+
+
+@task(
+    "complexity",
+    "fail on a function above the cyclomatic-complexity ceiling",
+    section="Go",
+    layer="go",
+    needs=("install", "go-tools"),
+    guards=(MANIFEST,),
+)
+def complexity(cfg: Config) -> None:
+    """Fail when any function's cyclomatic complexity exceeds :attr:`Config.complexity_max`.
+
+    The Python layer's ``complexity`` with gocyclo in radon's place, so ``complexity_max``
+    means the same thing in a Go module as in a Python package rather than nothing (#245).
+    Both tools count cyclomatic complexity, so one number really is one ceiling. gocyclo's
+    ``-over`` reports functions *strictly* above it and exits 1, which is radon's ``>``
+    in the Python gate. ``vendor/`` is skipped by gocyclo itself.
+
+    Outside ``all`` for the reason Python's is: adding a gate there would make ``all``
+    reject a module it accepted before.
+
+    Args:
+        cfg: The resolved config.
+    """
+    tool(_tool_path(cfg, "gocyclo"), "-over", str(cfg.complexity_max), ".", cwd=cfg.root)
 
 
 @task(
