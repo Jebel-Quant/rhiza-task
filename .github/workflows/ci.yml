@@ -429,7 +429,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
 
     # Windows is here and not on the other layer jobs, and #158 is where that was reasoned
     # out rather than left implicit. The precedent is #148: a vector that was well-formed,
@@ -445,6 +445,13 @@ jobs:
     # differently enough on a Windows runner to be testing the runner, and cargo and go would
     # each need their own toolchain install per cell. That is a decision, and it is written
     # here rather than inferred from the absence of a matrix.
+    #
+    # macOS joined in #254, by the same argument and at the same cost: uv and a scratch project,
+    # nothing else. It differs from Linux exactly where `test` and `coverage` touch paths --
+    # a case-insensitive filesystem by default, `$TMPDIR` and `/tmp` behind the `/private`
+    # symlink, and BSD rather than GNU userland -- and before this no task body had run there
+    # against a real project; the `test` matrix starts no process by design. The reason the
+    # other layer jobs stay Linux-only is unchanged by it.
     #
     # `shell: bash` for the whole job, which is git-bash on Windows and is fine *here* --
     # unlike the setup-hook smoke in the `test` job, where the runner's default shell is the
