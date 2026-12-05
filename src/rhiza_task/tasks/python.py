@@ -407,9 +407,11 @@ def security(cfg: Config) -> None:
     ``uvx rhiza-task`` invocation can find -- which is exactly why it is a workflow job and not
     the two lines it would take to add here.
 
-    So the honest summary is that the gap is closed for this repository and open for consumers,
-    deliberately and in that order. If it is ever closed for consumers too, this is the place
-    that changes, and the note above is the argument that has to be answered first.
+    So the gap is closed for this repository, and *this task* stays closed to it for consumers.
+    The argument above is about ``security`` and ``all``: a scan here would turn red on
+    upgrade for every consumer. It does not reach a task that nothing runs unless a consumer
+    names it, which is what :func:`audit` is. A consumer who wants the dependency question
+    asked runs ``audit`` themselves, and no gate they already have changes (#244).
 
     Args:
         cfg: The resolved config.
@@ -420,6 +422,57 @@ def security(cfg: Config) -> None:
     # bandit is pinned and the other gate tools are not (#242).
     pin = f"bandit{cfg.bandit_version}" if cfg.bandit_version else None
     uvx("bandit", "-r", cfg.source_folder, "-ll", "-q", *ini, from_=pin, cwd=cfg.root)
+
+
+AUDIT_REQUIREMENTS = "_tests/audit-requirements.txt"
+
+
+@task(
+    "audit",
+    "scan the locked dependencies for known advisories",
+    section="Python",
+    layer="python",
+    guards=(Guard(file="uv.lock"),),
+)
+def audit(cfg: Config) -> None:
+    """Check the locked dependencies against the advisory database with pip-audit.
+
+    This is the dependency half of what Rust's ``security`` (``cargo deny check
+    advisories``) and Go's (``govulncheck``) already ask. Python's ``security`` is bandit,
+    which lints the repository's own source and never reads what is installed. #53 and
+    #109 settled that pip-audit does not go into ``security``, and the docstring there says
+    why. That argument is about a gate a consumer already runs. This task is outside ``all``
+    and has no ``needs``, so it runs only when someone names it, and upgrading changes no
+    verdict a consumer had before (#244).
+
+    It reads the **lock**, not the venv, the same way ``weekly.yml``'s job does: export the
+    frozen resolution as a requirements file, then audit that. So the answer is about what
+    the repository pins, independent of what happens to be installed on the machine. That
+    is also why it needs no ``install``, and why a repository with no ``uv.lock`` skips
+    rather than failing, because ``--frozen`` has nothing to read.
+
+    pip-audit is provisioned with ``uvx`` rather than declared, for the reason ``yaml`` in
+    ``docs-examples`` is: a runtime dependency is an install cost every consumer pays on
+    every invocation, for a task most never run.
+
+    Args:
+        cfg: The resolved config.
+    """
+    target = cfg.root / AUDIT_REQUIREMENTS
+    target.parent.mkdir(parents=True, exist_ok=True)
+    uv(
+        "export",
+        "--frozen",
+        "--all-extras",
+        "--all-groups",
+        "--no-emit-project",
+        "--format",
+        "requirements-txt",
+        "-o",
+        AUDIT_REQUIREMENTS,
+        cwd=cfg.root,
+    )
+    uvx("pip-audit", "-r", AUDIT_REQUIREMENTS, cwd=cfg.root)
 
 
 @task("deps", "run deptry over the contributed folders", section="Python", layer="python", needs=("install",))
