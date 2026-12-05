@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.15.0] - 2026-12-05
+
+### 🚀 Features
+
+- Pin bandit via bandit_version and record why the other gate tools float (#242) (#243)
+- Add an opt-in audit task for Python dependency advisories (#244) (#247)
+- Add a links task and run ci.yml's link check through it (#246) (#248)
+- Add go:complexity and rust:complexity so complexity_max applies outside Python (#245) (#251)
+- Drop the rhiza-test deselection of a pytest-rhiza check removed before v0.4.0 (#256) (#257)
+- Bump the pytest-rhiza pin from v0.7.0 to v0.7.2 (#255) (#258)
+
+### ⚙️ Miscellaneous Tasks
+
+- Run python-layer on macOS as well as Linux and Windows (#254) (#259)
+- Run the whole Go and Rust layers against a real toolchain (#252) (#260)
+
+### 💼 Other
+
+- Bump hypothesis from 6.170.17 to 6.170.27 in the python group (#250)
+- Bump astral-sh/setup-uv (#249)
+
 ## [1.14.0] - 2026-12-02
 
 ### 🚀 Features
