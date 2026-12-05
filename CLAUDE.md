@@ -405,10 +405,12 @@ an integer in this sentence would be one more measured figure with nothing readi
   checks, so this is the same assertions at higher verbosity — and looking redundant is how
   it came to run nowhere at all until #152. Its `--pyargs` selection is its own, and nothing
   else would notice it breaking.
-- **`links`** — lychee with `--offline` over `README.md` and `docs/`, so only *local*
-  targets are resolved. The network half stays in `weekly.yml`: an external 404 is somebody
-  else's deploy, and a gate that fails for reasons its author cannot fix is one people learn
-  to ignore. It is also the only thing checking docs cross-links at all — `docs-examples`
+- **`links`** — `rhiza-task links --strict`, which is lychee with `--offline` over
+  `README.md`, `CONTRIBUTING.md` and `docs/`, so only *local* targets are resolved. The job
+  installs a pinned lychee tarball and runs the task (#246), so CI and a pre-push run are
+  one command; `--strict` turns the task's no-lychee skip into a failure. The network half
+  stays in `weekly.yml`: an external 404 is somebody else's deploy, and a gate that fails for
+  reasons its author cannot fix is one people learn to ignore. It is also the only thing checking docs cross-links at all — `docs-examples`
   asks whether fences parse, markdownlint whether the markdown is well-formed, and neither
   follows a link.
 - **`python-layer`**, **`go-layer`** and **`rust-layer`** — the three layers' vectors against
