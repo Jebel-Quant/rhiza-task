@@ -27,7 +27,6 @@ import shutil
 # reads everything after that marker as a comma-separated list of test IDs, so a trailing
 # explanation becomes one `Test in comment:` warning per word.
 import subprocess  # nosec B404
-import tomllib
 from pathlib import Path
 
 from ..config import Config
@@ -69,27 +68,6 @@ It lives here rather than in ``python.py`` because ``semgrep`` uses it too, and 
 import runs from ``python.py`` to this module, never back. ``semgrep`` is language-neutral
 by registration but not by rule set: every rule in rhiza's ``.rhiza/semgrep.yml`` declares
 ``languages: [python]``, so a tree with no Python is one those rules measure nothing in.
-"""
-
-TAG_VERSION_CHECK = "test_latest_tag_matches_pyproject_version"
-"""pytest-rhiza's assertion that the newest tag equals the declared version.
-
-Correct about a released tree and **false by construction during a release**, which is the
-window :func:`_release_pending` exists to detect. A repository cannot satisfy it between the
-version bump and the tag: the bump is what the release PR contains, and the tag is cut from
-that PR's merge commit, so for the length of the PR the declared version is ahead of every
-tag that exists.
-
-What that costs is a red ``rhiza-task all`` on the releaser's own machine for the length of the
-release, which is where it was hit while cutting v1.1.0.
-
-**It costs nothing in CI, and the note this replaces claimed otherwise.** ci.yml's checkout sets
-no ``fetch-depth`` and no ``fetch-tags``, so no CI job has any tags at all and this check already
-skips there -- ``No version tags found in repository``. The required ``gates`` job was therefore
-never blocked by it, and the assertion that v1.0.0's release PR had been merged red was inferred
-from a local run rather than read off a CI one. Both claims were wrong, and they were wrong in
-the direction that made this change look more necessary than it is. Recorded rather than quietly
-deleted, because the overstatement shipped. See #115.
 """
 
 CLEAN_ARTIFACTS = ("dist", "build", ".coverage", ".pytest_cache", ".benchmarks", "_tests", "_book")
@@ -207,13 +185,14 @@ def rhiza_test(cfg: Config) -> None:
     was the ``!.env`` negation, that file is gitignored and a CI checkout never has one.
     ``quality.mk`` exported the variable from ``DOCSTRING_FOLDERS``; this is that export.
 
-    One check is dropped while a release is in flight. :data:`TAG_VERSION_CHECK` asserts that
-    the newest tag equals the declared version, which a repository cannot satisfy between its
-    version bump and its tag -- so ``rhiza-task all``, which a developer runs before pushing,
-    went red for the length of a release. :func:`_release_pending` detects the window from the
-    repository's own state, so nothing has to be passed in and the check returns by itself once
-    the tag exists. It is a *local* improvement only: CI has no tags, so this check skips there
-    regardless -- see that constant's own note.
+    No check is deselected while a release is in flight, and none needs to be. pytest-rhiza's
+    version checks assert that the declared version is *not behind* the newest tag rather than
+    *equal* to it (pytest-rhiza#62), so a release PR, whose bump leads every tag, already
+    passes. A release that stalled after its bump is caught by pytest-rhiza itself
+    (``test_the_bump_that_produced_this_version_was_tagged``, #85 and #117). This task used to
+    deselect the equality check by name during a release. That name stopped existing before
+    pytest-rhiza v0.4.0, so the deselection had excluded nothing for every default pin since,
+    and it went in #256.
 
     The pin the checks are provisioned from is :func:`_provider`'s answer rather than the
     setting itself, so a repository can spell "resolve them from my own environment".
@@ -221,24 +200,10 @@ def rhiza_test(cfg: Config) -> None:
     Args:
         cfg: The resolved config.
     """
-    # `-k`, not `--deselect`: a deselect needs the collected node id, and under `--pyargs` that
-    # is the *installed* package's file path inside the uv cache -- a string this task would
-    # have to reconstruct and that changes with the pin. Matching on the test's name needs
-    # neither.
-    #
-    # Announced on stdout rather than passed over silently. A relaxed gate that says nothing is
-    # how a real mismatch would hide behind this, and the whole argument for relaxing it is
-    # that a permanently-red required check is worse than a visibly narrower one.
-    selection: tuple[str, ...] = ()
-    if _release_pending(cfg):
-        print(f"[INFO] release in flight: the declared version leads every tag, so {TAG_VERSION_CHECK} is deselected")
-        selection = ("-k", f"not {TAG_VERSION_CHECK}")
-
     uv_run(
         "pytest",
         "--pyargs",
         *cfg.rhiza_checks,
-        *selection,
         cwd=cfg.root,
         withs=_provider(cfg),
         env={"RHIZA_DOCTEST_FOLDERS": cfg.source_folder},
@@ -433,70 +398,6 @@ def _walk(root: Path) -> list[Path]:
             elif entry.suffix in TODO_SUFFIXES:
                 found.append(entry)
     return found
-
-
-def _semver(text: str) -> tuple[int, int, int] | None:
-    """Parse a ``vX.Y.Z`` or ``X.Y.Z`` string into a comparable tuple.
-
-    Tuples of ints rather than a real version type, because comparing releases is all this
-    needs and ``packaging`` is not a dependency of this package -- three runtime dependencies
-    is a deliberate ceiling, each one paid for by every consumer on every ``uvx`` invocation.
-    A pre-release or build suffix returns None rather than sorting oddly: this is used to
-    decide whether to relax a gate, so anything it cannot read confidently must leave the gate
-    alone.
-
-    Args:
-        text: A tag or version string, with or without the leading ``v``.
-
-    Returns:
-        ``(major, minor, patch)``, or None when the string is not exactly that shape.
-    """
-    match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", text.strip())
-    if match is None:
-        return None
-    major, minor, patch = (int(part) for part in match.groups())
-    return major, minor, patch
-
-
-def _release_pending(cfg: Config) -> bool:
-    """Report whether the declared version is ahead of every tag in the repository.
-
-    That state is a release in flight: the version bump has been made and the tag has not been
-    cut yet, which is exactly what a release PR contains and what :data:`TAG_VERSION_CHECK`
-    cannot be satisfied during.
-
-    Every uncertain answer is False -- no manifest, an unreadable one, a version or tag shape
-    this cannot parse, no git, no tags at all. The gate is relaxed only on positive evidence
-    that a release is underway, because the failure modes are asymmetric: relaxing it wrongly
-    hides a real mismatch, while leaving it on wrongly costs one red job on a release PR, which
-    is the situation being fixed and is at least visible.
-
-    It also does not distinguish a release in flight from a bump nobody ever tagged. Nothing
-    local can: the two states are identical on disk. So the trade is stated rather than hidden
-    -- the *behind* direction stays gated, which is the one that shipped a wrong version before
-    (v1.0.0's release commit left uv.lock at the previous version), and the *ahead* direction
-    is announced on stdout by the caller rather than passed over.
-
-    Args:
-        cfg: The resolved config.
-
-    Returns:
-        True when a release looks to be in flight.
-    """
-    manifest = cfg.root / "pyproject.toml"
-    if not manifest.is_file():
-        return False
-    try:
-        parsed = tomllib.loads(manifest.read_text(errors="replace"))
-    except tomllib.TOMLDecodeError:
-        return False
-    declared = _semver(str(parsed.get("project", {}).get("version", "")))
-    git = shutil.which("git")
-    if declared is None or git is None:
-        return False
-    listing = _git(git, ["tag", "--list", "v*"], cfg.root, capture=True)
-    tags = [parsed_tag for parsed_tag in (_semver(line) for line in listing.split()) if parsed_tag]
-    return bool(tags) and declared > max(tags)
 
 
 def _git(git: str, args: list[str], cwd: Path, capture: bool = False) -> str:
