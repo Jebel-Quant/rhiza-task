@@ -1661,6 +1661,65 @@ class TestComplexity:
             python.complexity(cfg)
 
 
+class TestLinks:
+    """``links``: lychee ``--offline`` over the README and the docs tree (#246)."""
+
+    def test_checks_the_readme_contributing_and_docs_offline(self, cfg: Config, recorder: Recorder) -> None:
+        """Every present input is passed, and the docs glob is left for lychee to expand.
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+        """
+        (cfg.root / "README.md").write_text("# demo\n")
+        (cfg.root / "CONTRIBUTING.md").write_text("# contributing\n")
+        (cfg.root / "docs").mkdir()
+        quality.links(cfg)
+        call = recorder.find("lychee")
+        assert call.kind == "tool"
+        assert call.flags == ["--offline", "--no-progress", "README.md", "CONTRIBUTING.md", "docs/**/*.md"]
+
+    def test_passes_only_what_exists(self, cfg: Config, recorder: Recorder) -> None:
+        """A missing CONTRIBUTING or docs folder is left out rather than handed to lychee.
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+        """
+        (cfg.root / "README.md").write_text("# demo\n")
+        quality.links(cfg)
+        assert recorder.find("lychee").flags == ["--offline", "--no-progress", "README.md"]
+
+    def test_follows_the_configured_docs_folder(self, repo: Path, recorder: Recorder) -> None:
+        """The glob is built from ``docs_folder``, not a hard-coded ``docs``.
+
+        Args:
+            repo: The repository root.
+            recorder: The uv recorder.
+        """
+        (repo / "manual").mkdir()
+        quality.links(Config.load(root=repo, docs_folder="manual"))
+        assert recorder.find("lychee").flags == ["--offline", "--no-progress", "manual/**/*.md"]
+
+    def test_skips_with_nothing_to_check(self, cfg: Config, recorder: Recorder) -> None:
+        """No README, no CONTRIBUTING and no docs folder is a skip, not an empty lychee run.
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+        """
+        with pytest.raises(Skip, match="no README"):
+            quality.links(cfg)
+        assert not recorder.calls
+
+    def test_is_guarded_on_lychee_and_opt_in(self) -> None:
+        """No lychee skips through the guard, and the task is not a prerequisite of ``all``."""
+        spec = lookup("links")
+        assert [guard.tool for guard in spec.guards] == ["lychee"]
+        assert spec.needs == ()
+        assert "links" not in lookup("all", ["python"]).needs
+
+
 class TestDocsExamples:
     """``docs-examples``: the fence parser, the six checks, and the inventory.
 

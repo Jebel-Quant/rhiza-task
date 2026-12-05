@@ -103,6 +103,9 @@ updates:
 #     the same document, so an engine bump is a deliberate act that should be looked at
 #     rather than merged on a Monday. Bump both fields together -- a stale digest fails the
 #     checksum step, which is the intended failure mode.
+#   * `VERSION` and `SHA256` in ci.yml's `links` job, which pin lychee as a release tarball
+#     plus its digest, for the setup-tectonic reason: no ecosystem reads a version out of a
+#     shell variable. Bump both together; a stale digest fails the checksum step (#246).
 #   * `JOSS_IMAGE` in src/rhiza_task/tasks/paper.py, the inara image `joss` runs. The
 #     `docker` ecosystem reads Dockerfiles and compose files, not a string in Python, and
 #     the reason it is pinned at all is the tectonic one: the image decides what the PDF
