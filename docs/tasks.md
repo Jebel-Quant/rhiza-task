@@ -165,6 +165,7 @@ so a release attaches one path whatever the language. Both tasks report a count,
 | `test` | `install cargo-tools` | run the test suite with nextest, then the doctests |
 | `coverage` | `install cargo-tools` | measure coverage and write `_tests/coverage.xml` |
 | `typecheck` | `install` | lint with clippy, warnings as errors |
+| `complexity` | `install` | fail on a function above `complexity_max` in clippy's cognitive complexity; the threshold travels via `CLIPPY_CONF_DIR`, outside `all` |
 | `security` | `install cargo-tools` | scan dependencies for known advisories |
 | `deps` | `install cargo-tools` | report unused dependencies |
 | `license` | `install cargo-tools` | run the licence compliance scan |
@@ -182,6 +183,7 @@ so a release attaches one path whatever the language. Both tasks report a count,
 | `test` | `install` | run the test suite |
 | `coverage` | `install go-tools` | measure coverage and write `_tests/coverage.xml` |
 | `typecheck` | `install go-tools` | vet and lint (the compiler already type-checks) |
+| `complexity` | `install go-tools` | fail on a function above `complexity_max` with `gocyclo -over`, outside `all` |
 | `security` | `install go-tools` | scan dependencies for known vulnerabilities |
 | `deps` | `install` | report dependency drift |
 | `license` | `install go-tools` | run the licence compliance scan |

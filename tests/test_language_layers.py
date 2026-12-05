@@ -777,3 +777,89 @@ class TestGoGates:
         with pytest.raises(Failed, match="gocover-cobertura failed") as excinfo:
             go_tasks._cobertura(Config.load(root=module), profile, reports / "coverage.xml")
         assert excinfo.value.code == 2
+
+
+class TestLayerComplexity:
+    """``go:complexity`` and ``rust:complexity``: ``complexity_max`` outside Python (#245)."""
+
+    def test_go_runs_gocyclo_over_the_ceiling(
+        self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The whole module goes to gocyclo, with ``complexity_max`` as its ``-over``.
+
+        Args:
+            module: A Go module root.
+            recorder: The command recorder.
+            monkeypatch: pytest's patcher.
+        """
+        monkeypatch.setattr(go_tasks.shutil, "which", lambda name: f"/usr/local/bin/{name}")
+        go_tasks.complexity(Config.load(root=module, complexity_max=12))
+        call = recorder.find("gocyclo")
+        assert call.kind == "tool"
+        assert call.flags == ["-over", "12", "."]
+
+    def test_go_tools_provisions_gocyclo(self) -> None:
+        """``go-tools`` installs what the gate runs."""
+        assert any(spec.startswith("github.com/fzipp/gocyclo/cmd/gocyclo@") for spec in go_tasks.GO_TOOLS)
+
+    def test_rust_denies_cognitive_complexity_with_the_threshold_in_the_environment(
+        self, crate: Path, recorder: Recorder
+    ) -> None:
+        """The nursery lint is denied by name, and the ceiling arrives via ``CLIPPY_CONF_DIR``.
+
+        Args:
+            crate: A Rust project root.
+            recorder: The command recorder.
+        """
+        rust_tasks.complexity(Config.load(root=crate, complexity_max=9))
+        call = recorder.find("cargo")
+        assert call.flags == ["clippy", "--all-targets", "--", "-D", "clippy::cognitive_complexity"]
+        folder = crate / rust_tasks.CLIPPY_CONF_FOLDER
+        assert call.kwargs["env"] == {"CLIPPY_CONF_DIR": str(folder)}
+        assert (folder / "clippy.toml").read_text() == "cognitive-complexity-threshold = 9\n"
+        assert not (crate / "clippy.toml").exists()
+
+    def test_rust_keeps_the_crates_own_clippy_settings(self, crate: Path, recorder: Recorder) -> None:
+        """``CLIPPY_CONF_DIR`` replaces the crate's file, so its settings are carried over.
+
+        The threshold goes first: after a ``[table]`` header it would belong to that table.
+
+        Args:
+            crate: A Rust project root.
+            recorder: The command recorder.
+        """
+        (crate / ".clippy.toml").write_text('msrv = "1.75"\n[[disallowed-methods]]\npath = "std::env::var"\n')
+        rust_tasks.complexity(Config.load(root=crate))
+        written = (crate / rust_tasks.CLIPPY_CONF_FOLDER / "clippy.toml").read_text()
+        assert written.startswith("cognitive-complexity-threshold = 15\n")
+        assert written.endswith('msrv = "1.75"\n[[disallowed-methods]]\npath = "std::env::var"\n')
+        assert recorder.find("cargo")
+
+    def test_rust_honours_an_explicit_threshold_in_the_crate(
+        self, crate: Path, recorder: Recorder, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """A crate that sets the key itself keeps it, and the override is reported.
+
+        Args:
+            crate: A Rust project root.
+            recorder: The command recorder.
+            capsys: pytest's output capture.
+        """
+        (crate / "clippy.toml").write_text("cognitive-complexity-threshold = 30\n")
+        rust_tasks.complexity(Config.load(root=crate, complexity_max=10))
+        written = (crate / rust_tasks.CLIPPY_CONF_FOLDER / "clippy.toml").read_text()
+        assert written == "cognitive-complexity-threshold = 30\n"
+        assert "wins over complexity_max (10)" in capsys.readouterr().out
+        assert recorder.find("cargo")
+
+    @pytest.mark.parametrize("layer", ["go", "rust"])
+    def test_is_outside_all(self, layer: str) -> None:
+        """Adding a gate to ``all`` would make it reject input it accepted before.
+
+        Args:
+            layer: The language layer.
+        """
+        spec = lookup("complexity", [layer])
+        assert spec is not None
+        assert spec.layer == layer
+        assert "complexity" not in lookup("all", [layer]).needs

@@ -577,6 +577,21 @@ jobs:
       - name: rhiza-task go:test
         run: uv run rhiza-task go:test --root "$RUNNER_TEMP/gomod"
 
+      # complexity_max outside Python (#245). Two steps, because a zero exit alone cannot
+      # tell a ceiling that holds from a gocyclo that measured nothing: the fixture passes at
+      # the shipped 15, then a planted branchy function must fail at a ceiling of 1. The
+      # second step runs after go:test on purpose -- the planted function is untested.
+      - name: rhiza-task go:complexity
+        run: uv run rhiza-task go:complexity --root "$RUNNER_TEMP/gomod"
+
+      - name: go:complexity fails a function above the ceiling
+        run: |
+          printf 'package demo\n\n// Branchy exists to be too complex.\nfunc Branchy(a, b int) int {\n\tif a > 0 && b > 0 {\n\t\treturn 1\n\t}\n\treturn 0\n}\n' > "$RUNNER_TEMP/gomod/branchy.go"
+          if COMPLEXITY_MAX=1 uv run rhiza-task go:complexity --root "$RUNNER_TEMP/gomod"; then
+            echo "::error::go:complexity passed a function above complexity_max=1"
+            exit 1
+          fi
+
   # Linux-only, for the same reason go-layer is: see the note there and #158.
   rust-layer:
     name: cargo tasks against a real toolchain
@@ -603,6 +618,20 @@ jobs:
       # over rather than rediscovered, and this is the only place it executes for real.
       - name: rhiza-task rust:typecheck
         run: uv run rhiza-task rust:typecheck --root "$RUNNER_TEMP/demo-crate"
+
+      # The Rust half of #245, in the go-layer's two-step shape. This one also proves the
+      # threshold reaches clippy at all: it travels through CLIPPY_CONF_DIR rather than an
+      # argument, so a vector test can assert the variable is set but not that clippy reads it.
+      - name: rhiza-task rust:complexity
+        run: uv run rhiza-task rust:complexity --root "$RUNNER_TEMP/demo-crate"
+
+      - name: rust:complexity fails a function above the ceiling
+        run: |
+          printf '\n/// Exists to be too complex.\npub fn branchy(a: i32, b: i32) -> i32 {\n    if a > 0 {\n        if b > 0 {\n            return 1;\n        }\n    }\n    0\n}\n' >> "$RUNNER_TEMP/demo-crate/src/lib.rs"
+          if COMPLEXITY_MAX=1 uv run rhiza-task rust:complexity --root "$RUNNER_TEMP/demo-crate"; then
+            echo "::error::rust:complexity passed a function above complexity_max=1"
+            exit 1
+          fi
 
   # The three jobs above exist because a vector that is well-formed and *wrong* passes every
   # other gate here and breaks in the first consumer that runs it. That argument was never

@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -202,6 +203,91 @@ def typecheck(cfg: Config) -> None:
         cfg: The resolved config.
     """
     tool("cargo", "clippy", "--all-targets", *cfg.cargo_flags, "--", "-D", "warnings", cwd=cfg.root)
+
+
+CLIPPY_CONF_FOLDER = "_tests/clippy"
+"""Where ``complexity`` writes the ``clippy.toml`` it points ``CLIPPY_CONF_DIR`` at.
+
+Under ``_tests/`` -- the build-output folder every layer writes reports into -- rather than
+the crate root, so the gate never edits a file the consumer tracks."""
+
+CLIPPY_CONFIGS = ("clippy.toml", ".clippy.toml")
+"""The two names clippy reads its configuration from, in its own order of preference."""
+
+COGNITIVE_KEY = "cognitive-complexity-threshold"
+
+
+@task(
+    "complexity",
+    "fail on a function above the cognitive-complexity ceiling",
+    section="Rust",
+    layer="rust",
+    needs=("install",),
+    guards=(MANIFEST,),
+)
+def complexity(cfg: Config) -> None:
+    """Fail when any function's cognitive complexity exceeds :attr:`Config.complexity_max`.
+
+    clippy's ``cognitive_complexity`` is a *nursery* lint, allowed by default, so ``-D``
+    names it explicitly. It is cognitive rather than cyclomatic complexity -- Rust has no
+    maintained cyclomatic tool -- so the same ``complexity_max`` is the same *ceiling*
+    across the layers rather than the same measurement, which is why the Python and Go
+    gates' descriptions say cyclomatic and this one does not (#245).
+
+    **The threshold reaches clippy through the environment.** clippy has no command-line
+    flag and no variable for it; it reads ``cognitive-complexity-threshold`` from a
+    ``clippy.toml``, and ``CLIPPY_CONF_DIR`` says which directory that file is in. So the
+    task writes one under :data:`CLIPPY_CONF_FOLDER` and points the variable there, rather
+    than writing into the crate. Changing only that file is enough for cargo to re-run
+    clippy -- a cached pass under the old threshold is not served.
+
+    ``CLIPPY_CONF_DIR`` *replaces* the crate's own ``clippy.toml`` rather than layering over
+    it, so the written file is a copy of the crate's with the threshold added; see
+    :func:`_clippy_conf`. Outside ``all`` for the reason Python's ``complexity`` is.
+
+    Args:
+        cfg: The resolved config.
+    """
+    folder = cfg.root / CLIPPY_CONF_FOLDER
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "clippy.toml").write_text(_clippy_conf(cfg), encoding="utf-8")
+    tool(
+        "cargo",
+        "clippy",
+        "--all-targets",
+        *cfg.cargo_flags,
+        "--",
+        "-D",
+        "clippy::cognitive_complexity",
+        cwd=cfg.root,
+        env={"CLIPPY_CONF_DIR": str(folder)},
+    )
+
+
+def _clippy_conf(cfg: Config) -> str:
+    """Return the crate's clippy configuration with the complexity ceiling added.
+
+    The threshold line goes *first*, because a top-level key after a ``[table]`` header
+    would belong to that table. A crate whose own file already sets the key keeps its
+    value: that is an explicit statement in the tool's own config, honoured the way
+    ``security`` honours a repository's ``.bandit``, and reported so the gap between it and
+    ``complexity_max`` is visible rather than silent.
+
+    Args:
+        cfg: The resolved config.
+
+    Returns:
+        The text of the ``clippy.toml`` to point ``CLIPPY_CONF_DIR`` at.
+    """
+    threshold = f"{COGNITIVE_KEY} = {cfg.complexity_max}\n"
+    own = next((cfg.root / name for name in CLIPPY_CONFIGS if (cfg.root / name).is_file()), None)
+    if own is None:
+        return threshold
+    text = own.read_text(encoding="utf-8")
+    if COGNITIVE_KEY in tomllib.loads(text):
+        print(f"[INFO] {own.name} sets {COGNITIVE_KEY}; it wins over complexity_max ({cfg.complexity_max})")
+        return text
+    return threshold + text
 
 
 @task(
