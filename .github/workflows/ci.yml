@@ -587,26 +587,57 @@ jobs:
       # A throwaway module rather than a fixture committed here: it must live outside this
       # repository, because a go.mod inside it would make `detect_layers` report this
       # repository as a Go project and change what every other gate resolves.
+      #
+      # It carries what each gate in `go:all` needs to have something to check, so that under
+      # `--strict` nothing passes by skipping (#252): a `revive.toml` for `docs-coverage`, a
+      # README, `internal/version/version.go` and the `.bumpversion.toml` aimed at it for
+      # `rhiza-test`'s Go checks, `go 1.23` because `deps` runs `go mod tidy -diff`, and a
+      # one-hook `.pre-commit-config.yaml` -- a local `true`, so `fmt` exercises the prek
+      # invocation without reaching the network. Committed, because prek only sees tracked
+      # files.
       - name: Build a throwaway Go module
         run: |
-          mkdir -p "$RUNNER_TEMP/gomod"
+          mkdir -p "$RUNNER_TEMP/gomod/internal/version"
           cd "$RUNNER_TEMP/gomod"
-          printf 'module example.com/demo\n\ngo 1.21\n' > go.mod
+          git init -q
+          printf 'module example.com/demo\n\ngo 1.23\n' > go.mod
           printf 'package demo\n\n// Add returns the sum of a and b.\nfunc Add(a, b int) int {\n\treturn a + b\n}\n' > demo.go
           printf 'package demo\n\nimport "testing"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal("Add is wrong")\n\t}\n}\n' > demo_test.go
+          printf '// Package version holds the module release version.\npackage version\n\n// Version is the module release version.\nconst Version = "0.1.0"\n' > internal/version/version.go
+          printf '# demo\n\nA throwaway Go module.\n' > README.md
+          printf 'severity = "error"\nconfidence = 0.8\nerrorCode = 1\nwarningCode = 1\n\n[rule.exported]\n' > revive.toml
+          cat > .bumpversion.toml <<'TOML'
+          [tool.bumpversion]
 
-      # `go:test` addresses the layer explicitly, which is the only way to reach a layer
-      # `lookup` did not pick -- and here it also documents which of the three `test` tasks
-      # is under test. It pulls in `go:install`, so this one command exercises `go mod
-      # download`, the hook-install skip on a repo with no .pre-commit-config.yaml, and `go
-      # test ./... -race -shuffle=on`.
-      - name: rhiza-task go:test
-        run: uv run rhiza-task go:test --root "$RUNNER_TEMP/gomod"
+          [[tool.bumpversion.files]]
+          filename = "internal/version/version.go"
+          search = 'const Version = "{current_version}"'
+          replace = 'const Version = "{new_version}"'
+          TOML
+          printf 'repos:\n  - repo: local\n    hooks:\n      - id: noop\n        name: noop\n        language: system\n        entry: "true"\n        pass_filenames: false\n' > .pre-commit-config.yaml
+          git add -A
+          git -c user.name=ci -c user.email=ci@example.invalid commit -qm fixture
+
+      # The whole layer, not one gate (#252). Until this, `go:test` was the only Go task with
+      # a real run: typecheck, docs-coverage, security, license, deps and the release pair had
+      # never executed anywhere, which is the #148 class of bug a layer job exists to catch.
+      # `--strict` is what makes "passed" mean "measured": a prerequisite that skips for want
+      # of a subject fails instead. `go:all` pulls in `go:install` and `go-tools`, so this also
+      # builds every tool the layer provisions.
+      - name: rhiza-task go:all
+        run: uv run rhiza-task go:all --strict --root "$RUNNER_TEMP/gomod"
+
+      # The release contract, which no aggregate includes: a tag is otherwise the first place
+      # these two would run.
+      - name: rhiza-task go:dist-check and go:sbom
+        run: |
+          uv run rhiza-task go:dist-check --strict --root "$RUNNER_TEMP/gomod"
+          uv run rhiza-task go:sbom --strict --root "$RUNNER_TEMP/gomod"
 
       # complexity_max outside Python (#245). Two steps, because a zero exit alone cannot
       # tell a ceiling that holds from a gocyclo that measured nothing: the fixture passes at
       # the shipped 15, then a planted branchy function must fail at a ceiling of 1. The
-      # second step runs after go:test on purpose -- the planted function is untested.
+      # second step runs after go:all on purpose -- the planted function is untested.
       - name: rhiza-task go:complexity
         run: uv run rhiza-task go:complexity --root "$RUNNER_TEMP/gomod"
 
@@ -635,15 +666,49 @@ jobs:
       # Not `$RUNNER_TEMP/crate`: cargo takes the package name from the directory name and
       # rejects `crate`, which is a Rust keyword. Caught by running this for real rather than
       # by reading it.
+      #
+      # Then what each gate in `rust:all` needs under `--strict` (#252): the `description`
+      # and `license` `cargo package` and `cargo deny` read, doc comments for `missing_docs`,
+      # a `deny.toml`, a README, the `.bumpversion.toml` rhiza-test's Cargo checks expect
+      # (regex, anchored to `[package]`, no `current_version`), and the go-layer's one-hook
+      # pre-commit config. Deliberately **no Cargo.lock** -- see the next step.
       - name: Build a throwaway crate
-        run: cargo new --lib "$RUNNER_TEMP/demo-crate"
+        run: |
+          crate="$RUNNER_TEMP/demo-crate"
+          cargo new --lib "$crate"
+          cd "$crate"
+          printf '[package]\nname = "demo-crate"\nversion = "0.1.0"\nedition = "2021"\ndescription = "Throwaway crate for the rust-layer job"\nlicense = "MIT"\n\n[dependencies]\n' > Cargo.toml
+          printf '//! A throwaway crate.\n\n/// Return the sum of left and right.\n' | cat - src/lib.rs > src/lib.rs.new
+          mv src/lib.rs.new src/lib.rs
+          printf '# demo-crate\n\nA throwaway crate.\n' > README.md
+          printf '[licenses]\nallow = ["MIT"]\n' > deny.toml
+          cat > .bumpversion.toml <<'TOML'
+          [tool.bumpversion]
 
-      # `rust:typecheck` pulls in `rust:install`, and the interesting vector there is not
-      # clippy: a fresh `cargo new` has no Cargo.lock, so `cargo fetch --locked` fails and
-      # the unlocked fallback runs. That fallback is rust.mk's `|| $(CARGO) fetch`, carried
-      # over rather than rediscovered, and this is the only place it executes for real.
-      - name: rhiza-task rust:typecheck
-        run: uv run rhiza-task rust:typecheck --root "$RUNNER_TEMP/demo-crate"
+          [[tool.bumpversion.files]]
+          filename = "Cargo.toml"
+          regex = true
+          search = '(\[package\][^\[]*?\nversion = "){current_version}"'
+          replace = '\g<1>{new_version}"'
+          TOML
+          printf 'repos:\n  - repo: local\n    hooks:\n      - id: noop\n        name: noop\n        language: system\n        entry: "true"\n        pass_filenames: false\n' > .pre-commit-config.yaml
+          git add -A
+          git -c user.name=ci -c user.email=ci@example.invalid commit -qm fixture
+
+      # The whole layer, not one gate (#252): until this, `rust:typecheck` was the only Rust
+      # task with a real run. `rust:all --strict` pulls in `rust:install` and `cargo-tools`.
+      #
+      # The install vector worth knowing about is unchanged by the wider fixture: it has no
+      # Cargo.lock on purpose, so `cargo fetch --locked` fails and the unlocked fallback runs.
+      # That fallback is rust.mk's `|| $(CARGO) fetch`, carried over rather than rediscovered,
+      # and this is the only place it executes for real.
+      - name: rhiza-task rust:all
+        run: uv run rhiza-task rust:all --strict --root "$RUNNER_TEMP/demo-crate"
+
+      - name: rhiza-task rust:dist-check and rust:sbom
+        run: |
+          uv run rhiza-task rust:dist-check --strict --root "$RUNNER_TEMP/demo-crate"
+          uv run rhiza-task rust:sbom --strict --root "$RUNNER_TEMP/demo-crate"
 
       # The Rust half of #245, in the go-layer's two-step shape. This one also proves the
       # threshold reaches clippy at all: it travels through CLIPPY_CONF_DIR rather than an
