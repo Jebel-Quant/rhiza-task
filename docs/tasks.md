@@ -202,6 +202,7 @@ and checks the floor itself.
 | `rhiza-test` | `install` | run the rhiza repository checks |
 | `test-pyproject` | `install` | run the `pyproject.toml` structure checks, verbosely |
 | `todos` | — | list every TODO, FIXME and HACK comment |
+| `links` | — | check local links in the README, CONTRIBUTING and docs with `lychee --offline`; skips without lychee, outside `all` |
 | `complexity` | — | fail on a block above the cyclomatic-complexity ceiling |
 | `docs-examples` | `install` | check the fenced examples in the docs tree |
 

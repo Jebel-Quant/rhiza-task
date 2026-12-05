@@ -32,7 +32,7 @@ from pathlib import Path
 
 from ..config import Config
 from ..spec import Guard, Skip, task
-from ..uv import uv_run, uvx
+from ..uv import tool, uv_run, uvx
 from . import fences
 
 TODO_PATTERN = re.compile(r"\b(TODO|FIXME|HACK):")
@@ -139,6 +139,51 @@ def semgrep(cfg: Config) -> None:
     # 0, so the task reported ok on any tree (#231). bundle-layer plants a finding and
     # asserts the non-zero exit, which is the half a unit test of the vector cannot see.
     uvx("semgrep", "--error", "--config", str(rules), cfg.source_folder, cwd=cfg.root)
+
+
+LYCHEE_INSTALL_URL = "https://lychee.cli.rs/installation/"
+
+HAVE_LYCHEE = Guard(tool="lychee", reason=f"lychee not found; see {LYCHEE_INSTALL_URL}")
+"""lychee is a Rust binary with no PyPI distribution, so uv cannot provision it and the task
+uses whichever one is on PATH. A machine without one skips with the install page, the shape
+``lfs`` uses for git-lfs, rather than downloading a binary as a side effect of a task (#246)."""
+
+LINK_DOCUMENTS = ("README.md", "CONTRIBUTING.md")
+"""The top-level documents checked when present, alongside every markdown file under
+``docs_folder``."""
+
+
+@task("links", "check local links in the README and docs, offline", section="Quality", guards=(HAVE_LYCHEE,))
+def links(cfg: Config) -> None:
+    """Resolve every *local* link in the README and the docs tree with ``lychee --offline``.
+
+    ``--offline`` is the whole design, not a speed setting. It resolves relative links and
+    anchors in the tree and never touches the network, so the verdict depends only on the
+    commit. A broken relative link is the fault of whoever is reading the failure. An external
+    404 is somebody else's deploy, and a gate that fails for reasons its author cannot fix is
+    one people learn to ignore, which is why this repository's network half stays weekly.
+
+    It is the only gate that follows a link at all: ``docs-examples`` asks whether fences
+    parse and markdownlint whether the markdown is well-formed. ``ci.yml``'s ``links`` job
+    runs this task rather than restating its arguments, so a contributor's pre-push run and
+    CI are one command (#246). It stays out of ``all``: adding it there would make ``all``
+    reject trees it used to accept.
+
+    The docs glob is passed to lychee unexpanded, since there is no shell here to expand it,
+    and lychee expands globs itself.
+
+    Args:
+        cfg: The resolved config.
+
+    Raises:
+        Skip: When there is no README, CONTRIBUTING or docs folder to check.
+    """
+    inputs = [name for name in LINK_DOCUMENTS if (cfg.root / name).is_file()]
+    if cfg.path("docs_folder").is_dir():
+        inputs.append(f"{cfg.docs_folder}/**/*.md")
+    if not inputs:
+        raise Skip("no README.md, CONTRIBUTING.md or docs folder to check")
+    tool("lychee", "--offline", "--no-progress", *inputs, cwd=cfg.root)
 
 
 @task("rhiza-test", "run the rhiza repository checks", section="Quality", needs=("install",))

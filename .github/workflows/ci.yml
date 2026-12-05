@@ -171,6 +171,15 @@ jobs:
   # asks whether the *fences* parse and markdownlint asks whether the markdown is
   # well-formed; neither follows a link. Eleven files of prose linking to each other had
   # nothing asking whether the targets exist.
+  #
+  # It runs `rhiza-task links` rather than the lychee action, so a contributor's pre-push
+  # run and this job are one command with one argument list, the same move as `lowest-deps`
+  # becoming `test-lowest` (#169). The arguments live in tasks/quality.py's `links`; this
+  # job only provides the binary (#246).
+  #
+  # `--strict` is what makes it a gate here. The task skips when no lychee is on PATH --
+  # right on a contributor's machine, and a green job measuring nothing in CI. Under
+  # `--strict` a skip fails, so a broken install step cannot pass as a clean tree.
   links:
     name: local links in README and docs
     runs-on: ubuntu-latest
@@ -181,18 +190,35 @@ jobs:
           egress-policy: audit
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Check local links
-        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          args: >-
-            --offline
-            --verbose
-            --no-progress
-            README.md
-            CONTRIBUTING.md
-            'docs/**/*.md'
-          fail: true
+          version: "0.11.16"
+          enable-cache: true
+
+      # A pinned release tarball checked against its digest before it is unpacked, for the
+      # reasons .github/actions/setup-tectonic records: lychee is a Rust binary with no
+      # package on ubuntu-latest, and the upstream installer pipes a fetched script into a
+      # shell. One workflow uses it, so it is inline rather than a composite action.
+      # musl because that build is statically linked. To bump: change VERSION, put the
+      # matching -x86_64-unknown-linux-musl.tar.gz digest in SHA256. dependabot.yml lists
+      # this among the manual pins.
+      - name: Install lychee
+        env:
+          VERSION: "0.24.2"
+          SHA256: "73657a111819a30c47c08352896796f23d64e4eb2b3ed39b6d32149241566fc5"
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/lychee.tar.gz"
+          url="https://github.com/lycheeverse/lychee/releases/download/lychee-v${VERSION}/lychee-x86_64-unknown-linux-musl.tar.gz"
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 3 --retry-connrefused -o "$archive" "$url"
+          echo "${SHA256}  ${archive}" | sha256sum --check --strict -
+          mkdir -p "$RUNNER_TEMP/lychee-bin"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/lychee-bin" --strip-components=1 lychee-x86_64-unknown-linux-musl/lychee
+          "$RUNNER_TEMP/lychee-bin/lychee" --version
+          echo "$RUNNER_TEMP/lychee-bin" >> "$GITHUB_PATH"
+
+      - name: rhiza-task links
+        run: uv run rhiza-task links --strict
 
   gates:
     name: the gates this package applies to others
