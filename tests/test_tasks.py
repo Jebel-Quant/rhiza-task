@@ -1311,6 +1311,30 @@ class TestSecurity:
         python.security(cfg)
         assert "--ini" not in recorder.find("bandit").flags
 
+    def test_provisions_bandit_at_the_pinned_version(self, cfg: Config, recorder: Recorder) -> None:
+        """A bare ``bandit`` let a new minor release's checks redden the gate -- see #242.
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+        """
+        python.security(cfg)
+        assert recorder.find("bandit").kwargs["from_"] == f"bandit{cfg.bandit_version}"
+        assert cfg.bandit_version.startswith("==")
+
+    def test_a_consumer_can_move_or_drop_the_pin(self, repo: Path, recorder: Recorder) -> None:
+        """The pin is a setting, and an empty value is the bare name again.
+
+        Args:
+            repo: The repository root.
+            recorder: The uv recorder.
+        """
+        python.security(Config.load(root=repo, bandit_version=">=1.8"))
+        assert recorder.find("bandit").kwargs["from_"] == "bandit>=1.8"
+        recorder.calls.clear()
+        python.security(Config.load(root=repo, bandit_version=""))
+        assert recorder.find("bandit").kwargs["from_"] is None
+
 
 class TestPythonDocsCoverage:
     """python.mk's ``docs-coverage``."""

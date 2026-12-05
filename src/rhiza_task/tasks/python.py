@@ -415,7 +415,11 @@ def security(cfg: Config) -> None:
         cfg: The resolved config.
     """
     ini = ("--ini", ".bandit") if (cfg.root / ".bandit").is_file() else ()
-    uvx("bandit", "-r", cfg.source_folder, "-ll", "-q", *ini, cwd=cfg.root)
+    # Provisioned at `bandit_version`, through `--from` so the command is still `bandit`. An
+    # empty setting means the bare name, which is whatever is newest. See config.py for why
+    # bandit is pinned and the other gate tools are not (#242).
+    pin = f"bandit{cfg.bandit_version}" if cfg.bandit_version else None
+    uvx("bandit", "-r", cfg.source_folder, "-ll", "-q", *ini, from_=pin, cwd=cfg.root)
 
 
 @task("deps", "run deptry over the contributed folders", section="Python", layer="python", needs=("install",))
