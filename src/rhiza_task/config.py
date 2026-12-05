@@ -249,8 +249,33 @@ class Config:
     # manifest-only spelling for the reason `pytest_rhiza` above documents -- `_from_environ`
     # and `_from_env_file` drop an empty value as unset, and only TOML tells an empty string
     # from an absent key.
+    #
+    # bandit is pinned for the same reason as ty, through `bandit_version`, which `security`
+    # hands to `uvx --from`. New checks arrive in bandit's *minor* releases, and `security`
+    # runs `-ll`, so a new check at MEDIUM or above can turn an unchanged repository red the
+    # day it ships. That is #170's green-to-red overnight with a different tool (#242).
+    #
+    # The other tools a gate provisions float, and each has its own reason rather than an
+    # oversight (#242). The same test applies to each: can a new release of the tool change
+    # the verdict on an unchanged repository?
+    #
+    # - radon (`complexity`): its cyclomatic-complexity scoring has not changed across
+    #   releases, and the ceiling is a number this package compares, not one radon judges.
+    # - interrogate (`docs-coverage`): it counts which objects carry a docstring. That is a
+    #   fact about the source, and the floor is `docs_coverage_fail_under`, not interrogate's.
+    # - deptry (`deps`): this is the closest call. New rule codes are rare, and each one is
+    #   suppressible through `deptry_ignore` without a release of this package. Pin it here
+    #   if one ever lands red.
+    # - pip-licenses (`license`): it reads licence metadata from the installed distributions,
+    #   and `license_fail_on` decides the verdict. The tool only reports.
+    # - prek (`fmt`): every hook's version comes from the repository's own
+    #   `.pre-commit-config.yaml`. prek is the runner, so the verdict is pinned where the
+    #   consumer pins it.
+    # - semgrep (`semgrep`): the rules are the repository's own file. It is the gate a
+    #   consumer opts into by shipping one, and it skips otherwise.
     ty_version: str = "==0.0.78"
     mypy_version: str = ""
+    bandit_version: str = "==1.9.4"
 
     # Matched as substrings -- see ``--partial-match`` in the ``license`` task.
     license_fail_on: tuple[str, ...] = ("GPL", "LGPL", "AGPL")

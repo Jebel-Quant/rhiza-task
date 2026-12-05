@@ -131,6 +131,7 @@ exports one for every caller and deliberately leaves it empty for consumers, who
 | `typechecker` | `ty` | `ty`, `mypy` or `both` |
 | `ty_version` | `==0.0.78` | what `typecheck` provisions `ty` as, appended to the name |
 | `mypy_version` | `""` | the same for mypy, empty meaning whatever is newest |
+| `bandit_version` | `==1.9.4` | what `security` provisions `bandit` as, appended to the name; empty means newest |
 | `license_fail_on` | `("GPL", "LGPL", "AGPL")` | matched as **substrings** |
 | `license_ignore_packages` | `()` | packages exempt from the copyleft scan |
 | `deptry_ignore` | `()` | deptry rule codes to suppress |
