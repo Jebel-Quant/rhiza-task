@@ -41,6 +41,7 @@ special cases.
 | `security` | `install` | run the bandit security scan |
 | `deps` | `install` | run deptry over the contributed folders |
 | `license` | `install` | scan for copyleft licences |
+| `audit` | — | scan the locked dependencies for known advisories with pip-audit; outside `all`, skips without `uv.lock` |
 | `docs-coverage` | `install` | check docstring coverage with interrogate |
 | `dist-check` | `setup` | build the sdist and wheel, and check their version and licence metadata |
 | `sbom` | `install` | write a CycloneDX SBOM of the synced environment |

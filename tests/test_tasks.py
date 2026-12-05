@@ -1284,6 +1284,53 @@ class TestDoctorVersions:
         assert at_least(found, minimum) is ok
 
 
+class TestAudit:
+    """``audit``: the dependency-advisory scan, outside ``security`` and ``all`` (#244)."""
+
+    def test_exports_the_frozen_lock_then_audits_it(self, cfg: Config, recorder: Recorder) -> None:
+        """The lock is what is audited, exported the way ``weekly.yml`` exports it.
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+        """
+        python.audit(cfg)
+        export, scan = recorder.calls
+        assert export.kind == "uv"
+        assert export.args == (
+            "export",
+            "--frozen",
+            "--all-extras",
+            "--all-groups",
+            "--no-emit-project",
+            "--format",
+            "requirements-txt",
+            "-o",
+            python.AUDIT_REQUIREMENTS,
+        )
+        assert scan.kind == "uvx"
+        assert scan.args == ("pip-audit", "-r", python.AUDIT_REQUIREMENTS)
+        assert (cfg.root / python.AUDIT_REQUIREMENTS).parent.is_dir()
+
+    def test_is_opt_in(self) -> None:
+        """No ``needs``, and not a prerequisite of ``all`` -- so no consumer gate changes."""
+        spec = lookup("audit", ["python"])
+        assert spec.needs == ()
+        assert "audit" not in lookup("all", ["python"]).needs
+
+    def test_skips_without_a_lock(self, cfg: Config) -> None:
+        """``--frozen`` has nothing to read without ``uv.lock``, so the task skips.
+
+        Args:
+            cfg: The resolved config.
+        """
+        (cfg.root / "uv.lock").unlink(missing_ok=True)
+        spec = lookup("audit", ["python"])
+        assert [guard.file for guard in spec.guards] == ["uv.lock"]
+        with pytest.raises(Skip, match=r"uv\.lock"):
+            spec.guards[0].check(cfg.root, cfg.folders)
+
+
 class TestSecurity:
     """python.mk's ``security``."""
 
