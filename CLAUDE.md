@@ -414,7 +414,9 @@ an integer in this sentence would be one more measured figure with nothing readi
   asks whether fences parse, markdownlint whether the markdown is well-formed, and neither
   follows a link.
 - **`python-layer`**, **`go-layer`** and **`rust-layer`** — the three layers' vectors against
-  a *real* toolchain, on a throwaway project built in `$RUNNER_TEMP`. **`python-layer` runs on
+  a *real* toolchain. Since #253 each is one step, `pytest integration -m <layer>
+  --require-tools`, running the cases in `integration/cases.toml`; see *The integration
+  suite* below for how that works. **`python-layer` runs on
   Windows and macOS as well as Linux; the others do not, and that is a decision rather than
   an omission** — see #158 and #254, and the comment on the job. The precedent is #148: a vector that was
   well-formed, unit-asserted and unrunnable on Windows shipped in a release, and a consumer's
@@ -425,11 +427,7 @@ an integer in this sentence would be one more measured figure with nothing readi
   that touch paths hardest. The rest stay Linux-only: docker and git-lfs on a Windows runner
   are more runner than vector, and cargo and go would each need a toolchain install per cell.
 
-  One thing to keep if that job is edited: `${RUNNER_TEMP//\//}`. On Windows that variable
-  is a backslash path, and bash reads backslashes as literal characters where Python's `Path`
-  reads them as separators — so the raw value means two different things inside one step.
-  Rewriting to forward slashes is understood identically by both, and is a no-op on Linux. These exist because
-  those layers' coverage is entirely argument-vector assertions, so a vector that is
+  These exist because those layers' coverage is entirely argument-vector assertions, so a vector that is
   well-formed and *wrong* passes every other gate here and breaks in the first consumer that
   runs it. The Python one was added last and is the least obvious: `gates` already runs
   `rhiza-task all`, but against *this* repository — the package's own tree, with a manifest
@@ -466,9 +464,9 @@ an integer in this sentence would be one more measured figure with nothing readi
   because benchmark numbers only compare within a tool version — and those pins exist in one
   place, the vector itself, with nothing else installing them.
   `grep -n withs= src/rhiza_task/tasks/extras.py` is where to read them; they are not copied
-  here, for the reason the rule below gives. A separate job rather than three steps on
-  `python-layer`, whose fixture comment says anything more would be testing the fixture and
-  is right: these three need a benchmarks folder, a stress folder, marker registrations and a
+  here, for the reason the rule below gives. A separate job rather than three cases on
+  `python-layer`'s fixture, which is minimal because anything more would be testing the
+  fixture: these three need a benchmarks folder, a stress folder, marker registrations and a
   property test. Unlike `bundle-layer`, this job leaves no vector out — every task in the
   section runs here.
 - **`lowest-deps`** — resolves `--resolution lowest-direct` to prove the manifest's floors
@@ -494,14 +492,9 @@ an integer in this sentence would be one more measured figure with nothing readi
   is actionable here even when the change was upstream — the other side of the line `links`
   draws for its network half.
 
-Three additions to existing jobs are easy to miss when counting. `python-layer` also runs
-**`coverage`** against the throwaway project — it is not `test` with a flag, it writes the
-Cobertura XML the book and any badge reads, so the step checks the *file* rather than the
-exit status — and, since #212, **`dist-check`**, the one task there that reads what a real
-build backend wrote, so its unit-test stubs cannot stand in for it; the step checks that
-`dist/` holds the validated archives, because that folder is what a release uploads. And
+One addition to an existing job is easy to miss when counting:
 `rhiza_paper.yml` runs **`paper-clean`** as its last step, because that is the only job in
-the repository with a compiled paper to clean. `coverage` and `paper-clean` are #152. The
+the repository with a compiled paper to clean, and it is #152. The
 `paper-clean` step is last for a reason worth knowing before moving it: `paper_clean` removes
 the **PDF as well as** the aux files, so the upload and the `paper`-branch push must already
 have finished with it. Its assertions name `.pdf` and `.log`, which is what tectonic actually
@@ -517,6 +510,42 @@ Two things follow for a change to `pyproject.toml`:
 `ruff` is pinned to the same version in `ci.yml` and `.pre-commit-config.yaml`, on purpose,
 and dependabot moves neither. `.github/dependabot.yml` records at its foot which pins are
 manual and why.
+
+### The integration suite, and which tasks get a real run
+
+`integration/` is the one place in this repository where tests start processes on purpose,
+and it is a **sibling of `tests/`, not a folder inside it**. `tests/conftest.py`'s autouse
+`no_real_subprocess` would apply to anything below it, and `pytest.ini`'s
+`testpaths = tests` keeps `rhiza-task test` and a bare `pytest` from collecting it. So the
+rule above that no test runs a tool still holds for the unit suite without an exception.
+
+`integration/cases.toml` is a table of cases. Each case names a task, a fixture under
+`integration/fixtures/<layer>/`, an optional overlay (a broken variant that differs by a file
+or two), the expected status, and the output lines and files that must appear.
+`integration/test_cases.py` copies the fixture to a temporary directory, commits it, runs the
+real CLI, and checks the summary row, the exit code, the output and the files. The copy is
+why a `go.mod` or `Cargo.toml` can be checked in here without `detect_layers` reporting this
+repository as a Go or Rust project. `uv run --group test pytest integration -m go` runs one
+layer locally. A case whose toolchain is missing skips there and fails under
+`--require-tools`, which every CI step passes.
+
+**Which tasks get a real run is asserted, not listed.** `tests/test_integration_cases.py`
+reads the same table, runs nothing, and fails for any registered task that no case runs and
+no `[[elsewhere]]` or `[[exempt]]` entry accounts for. A strict `ok` case covers its task's
+prerequisites too, because under `--strict` a skipping prerequisite is a failure. An
+`[[elsewhere]]` entry names the workflow that still runs the task, and the test checks that
+file really invokes `rhiza-task <task>` *outside a comment*: a comment naming a task is how the
+prose list this replaces went stale. An `[[exempt]]` entry carries a reason.
+
+The `[[elsewhere]]` entries are the jobs #253 left in YAML: `bundle-layer`, `extras-layer`,
+`template-layer`, the dogfood `all`, the book and the paper. Moving one into a case means
+deleting its entry, and the test fails if both exist. `clean` is the awkward one, because its
+fixture needs a branch pushed and then deleted upstream, which a case cannot express yet.
+
+`integration/` is Python outside `src/`, so it has the same hole as `.github/scripts/`, and
+`gates` closes it the same way, with `uvx --with pytest mypy --strict`. The fixtures are
+excluded from that check: they are projects the cases run tasks *against*. ruff still lints
+them, which is why they carry docstrings and annotations.
 
 ## House style
 

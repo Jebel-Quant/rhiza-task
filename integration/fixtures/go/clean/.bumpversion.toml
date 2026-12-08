@@ -1,0 +1,6 @@
+[tool.bumpversion]
+
+[[tool.bumpversion.files]]
+filename = "internal/version/version.go"
+search = 'const Version = "{current_version}"'
+replace = 'const Version = "{new_version}"'
