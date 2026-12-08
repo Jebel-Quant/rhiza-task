@@ -27,8 +27,10 @@ either service counts is *file downloads*, which for a CI-invoked CLI is closer 
 pipeline runs than of people; mirror traffic is excluded, but a re-run is not.
 -->
 
-The rhiza developer tasks as a **pinned CLI** rather than a synced make layer — **one set
-of task names across Python, Rust and Go**.
+**One set of developer tasks — `test`, `typecheck`, `coverage`, `security`, `all` and
+the rest of the gates — for Python, Rust and Go projects**, shipped as a pinned CLI. Nothing to
+install and nothing to copy into your repository: `uvx` provisions it per invocation, and
+the version you pin is the version every machine runs.
 
 ```bash
 uvx rhiza-task@1.15.0 test
@@ -37,40 +39,25 @@ uvx rhiza-task@1.15.0 test
 📖 **[Documentation](https://jebel-quant.github.io/rhiza-task/)** — the task catalogue,
 the six configuration layers, and how to add a task of your own.
 
-Sibling to [`pytest-rhiza`](https://github.com/jebel-quant/pytest-rhiza), which did the
-same thing for `.rhiza/tests`.
+Sibling to [`pytest-rhiza`](https://github.com/jebel-quant/pytest-rhiza), whose checks the
+`rhiza-test` task runs.
 
-## Why
+> **Coming from the rhiza make layer?** Task names are unchanged.
+> [Migrating from make](https://jebel-quant.github.io/rhiza-task/migration/) has the three
+> steps, and the fragment-relocation trap that silently drops targets.
 
-The pain was never make's syntax — it was **distribution by copying**, which make
-structurally cannot fix, because `include` cannot reach a remote file. Every consumer got
-a full copy at a template tag, and everything downstream was damage control. Version
-pinning becomes a dependency pin, which is a real mechanism instead of "copy files at tag
-v1.3.3 and hope nobody edited them."
-
-| before, per consumer repo | after |
-|---|---|
-| `.rhiza/rhiza.mk` — 200 lines, synced | *gone* |
-| `.rhiza/make.d/*.mk` — 1023 lines in 15 files, synced | *gone* |
-| `exclude:` entries in `template.yml`, because a deletion alone is undone by the next sync | not needed |
-| targets shadowed in the repo Makefile | `[tool.rhiza-task]` |
-| ~40 lines of GNU-make guard and Windows POSIX-shell probe | gone — no make, no shell |
-| `install-uv` — 30 lines of `bootstrap.mk` shell | gone — `uvx` provisions the runtime |
-| `Makefile` | repo-owned, if a repo wants one |
-
-## Install
-
-Nothing to install. `uvx` provisions it per invocation:
+## Quick start
 
 ```bash
-uvx rhiza-task@1.15.0 list          # what is available
+uvx rhiza-task@1.15.0 list          # what is available in this repository
 uvx rhiza-task@1.15.0 all           # every gate, as CI runs them
 uvx rhiza-task@1.15.0 test --strict # fail rather than skip when a gate measures nothing
 ```
 
-Task names are unchanged from the retired make layer, so a repo that wants `make test` to
-keep working owns that `Makefile` itself and forwards each target to `uvx rhiza-task
-<task>` — one rule.
+Python tooling is provisioned per call — `uv run --with pytest …`, `uvx bandit …` — so a
+fresh Python clone needs uv and nothing else; the Rust and Go layers call the `cargo` or
+`go` already on PATH. A repository that prefers `make test` can keep a
+`Makefile` of its own that forwards each target to `uvx rhiza-task <task>`.
 
 ## Tasks
 
@@ -89,71 +76,29 @@ keep working owns that `Makefile` itself and forwards each target to `uvx rhiza-
 | Paper | `paper` `joss` `paper-clean` |
 | Presentation | `presentation` `presentation-pdf` `presentation-serve` |
 
-The last five sections are bundle-owned fragments. None is a gate — no `all` names them —
-so each is guarded on the CLI it wraps and **skips** when that tool is absent, with
-`--strict` for a caller who wants the hard failure instead. Three changed behaviour on
-purpose, and say so in their module docstring: `lfs-install` configures the repository and
-reports how to install the binary rather than downloading one; `presentation` reaches Marp
-through `npx --yes`; `paper` compiles with [tectonic](https://tectonic-typesetting.github.io/)
-rather than a TeX distribution's driver, which makes `paper-clean` the one task here guarded
-on no tool at all — it deletes the artifacts itself, so a machine that cannot build the paper
-can still tidy up after one.
+Every task has three outcomes — **ok**, **failed** and **skipped**. A task skips when what
+it measures is absent: no tests folder, no `Dockerfile`, no `docker` on the machine. Skipping
+keeps one command usable across very different repositories; `--strict` turns every skip
+into a failure, so CI can assert that a gate actually measured something.
 
-### Three layers, one set of names
+## One set of names, three languages
 
 `test` is pytest in a Python project, `cargo nextest` in a crate and `go test` in a
-module — the gate-parity contract that lets `rhiza_ci.yml` call `typecheck` without
-knowing the language.
+module. A CI workflow can call `typecheck` or `coverage` without knowing the language.
 
-The make layer answered "which one?" at sync time, by copying exactly one of `python.mk`,
-`rust.mk` and `go.mk` into a repository. A pinned CLI carries all three, so the answer is
-the **manifest present**: `pyproject.toml` → python, `Cargo.toml` → rust, `go.mod` → go.
-A repository with two gets both layers, in that order; `layers = ["rust"]` pins it. The
-other stays addressable as `rhiza-task rust:test`, and `rhiza-task list --all` shows what
-the layers you do not have call things.
+The layer is chosen by the **manifest present**: `pyproject.toml` → python, `Cargo.toml` →
+rust, `go.mod` → go. A repository with two gets both, in that order, and
+`layers = ["rust"]` pins one. Any layer stays addressable by prefix — `rhiza-task
+rust:test` — and `rhiza-task list --all` shows the tasks of the layers you do not have.
 
-`RHIZA_CHECKS` derives the same way: the neutral checks, plus `test_pyproject` and
-`test_docstrings` for python, `test_cargo_toml` for rust, `test_go_module` for go.
+`coverage` writes `_tests/coverage.xml` in Cobertura format in every layer, at that exact
+path, so a badge or a CI upload reads one file regardless of language.
 
-`coverage` writes `_tests/coverage.xml` in every layer, at that exact path, because that
-is what `book`'s badge step reads and what CI uploads — the `--cov` flags in Python,
-`cargo llvm-cov --cobertura` in Rust, and in Go a coverage profile piped through
-`gocover-cobertura` plus the floor check `go test` has no flag for.
+## Configuration
 
-`install-uv` is not a task and cannot be one: it provisions the runtime every task already
-runs under. A runner shipping no uv adds an `astral-sh/setup-uv` step instead.
-
-## Design
-
-Reading all ten make fragments back to back, **every recipe has the same three parts**: a
-guard on a folder existing, a provision via `uv run --with` or `uvx`, and a long, mostly
-static argument list. So the model is declarative, with an escape hatch for the three
-recipes that genuinely are not: `test` (retry once on pytest exit 3, the xdist teardown
-race, never on 1/2/4), `doctor` (semantic version comparison, formerly an awk function
-inside a make recipe) and `book` (aggregate gates, copy reports, export notebooks, build,
-badge).
-
-| module | what |
-|---|---|
-| `spec.py` | `Task`, `Guard`, `Skip`/`Failed`, the `@task` registry, layer resolution |
-| `config.py` | six-layer resolution, replacing `?=` and `+=` |
-| `uv.py` | the ways rhiza reaches a tool: `uv`, `uvx`, `uv run --with`, `tool` for a cargo/go binary already on PATH, and `capture` for the one recipe that needs stdout back |
-| `runner.py` | prerequisite dedup, guards, outcome bookkeeping |
-| `cli.py` | Typer app, generated from the registry |
-| `tasks/*.py` | the gates themselves, loaded by entry point |
-
-Three things fall out for free. **Double-colon rules disappear** — a `book` that depends
-on gates the `tests` bundle may not have contributed just asks `"test" in REGISTRY`.
-**Skip is a first-class outcome**, so `--strict` turns every skip into a failure and CI
-can assert a gate actually measured something. And **help stops being a parser**: Typer
-reads the same registry the runner uses, so the two cannot drift.
-
-### Configuration
-
-Six layers, lowest precedence first: dataclass defaults → `.rhiza/.env` (kept unchanged)
-→ `rhiza.toml` → `[tool.rhiza-task]` in the language manifest (`Cargo.toml`, then
-`pyproject.toml`) → `RHIZA_*` or bare make-style environment variables → command-line
-flags.
+Six layers, lowest precedence first: built-in defaults → `.rhiza/.env` → `rhiza.toml` →
+`[tool.rhiza-task]` in the language manifest (`Cargo.toml`, then `pyproject.toml`) →
+`RHIZA_*` environment variables → command-line flags.
 
 ```toml
 [tool.rhiza-task]
@@ -163,11 +108,8 @@ coverage_fail_under = 95
 license_ignore_packages = ["docutils"]
 ```
 
-`rhiza.toml` is the language-neutral file, and the only committed settings surface a Go
-module can have — it has no manifest to hide a table in, and `.rhiza/.env` is now
-developer-local. Settings sit at the top level; a `[tool.rhiza-task]` table is honoured
-too and wins when both are present. It ranks *below* the manifest so that adding it to a
-Python repo cannot silently outrank the table already there.
+`rhiza.toml` is the language-neutral file — the committed settings surface for a Go module,
+which has no manifest to hold a table. Settings sit at the top level:
 
 ```toml
 # rhiza.toml — a Go module or a Rust crate, or any repo that would rather not
@@ -176,18 +118,10 @@ source_folder = "cmd"
 coverage_fail_under = 95
 ```
 
-An **empty value is unset** in the two string-valued layers: an empty
-`RHIZA_CI_OS_MATRIX` leaves the layer below it alone rather than resolving to `""`. That
-is make's `$(or ...)` rule, and the reusable workflows depend on it — `rhiza_ci.yml`
-exports one for every caller and deliberately leaves it empty for consumers, whose own
-`.rhiza/.env` is meant to answer.
+[Configuration](https://jebel-quant.github.io/rhiza-task/configuration/) lists every
+setting with its default.
 
-The `+=` accumulators (`DEPTRY_FOLDERS`, `LICENSE_IGNORE_PACKAGES`, `RHIZA_CHECKS`) need no
-successor: each was a bundle contributing something it owned, which a task body now
-*derives* by asking whether the contributing task is registered. See `deps` and `license`
-in `tasks/python.py`.
-
-### Adding a task
+## Adding a task
 
 Register a module under the `rhiza_task.tasks` entry-point group — the same mechanism the
 built-ins use, so a project's own task is a first-class citizen rather than an override.
@@ -203,7 +137,7 @@ built-ins use, so a project's own task is a first-class citizen rather than an o
 ```
 
 The decorator has already done the registering, so the task is now reachable by the same
-`lookup` the runner and the CLI use — no override, no second path:
+`lookup` the runner and the CLI use:
 
 ```pycon
 >>> from rhiza_task.spec import lookup
@@ -215,77 +149,23 @@ audit - run the in-house audit
 ('install',) source_folder Quality
 ```
 
-Those two blocks are doctested, not just rendered: `rhiza-task rhiza-test` runs the `pycon`
-fences as one doctest session and compares each example's real output against the line
-beneath its `>>>` prompt. The copy of the same pair in the book's
-[Adding a Task](https://jebel-quant.github.io/rhiza-task/adding_a_task/) page is doctested by
-`rhiza-task docs-examples`, which owns the docs tree for the same reason.
-A change to `lookup`, to `Task`, or to the decorator above breaks a build rather than quietly
-outdating a page.
-
-A one-off that is only ever a make target goes in `local.mk` — but that file is in core's
-`.gitignore`, so it holds developer-local targets only. A repo-owned target CI invokes
-needs a committed home, and the repo's own `Makefile` is the only committed make surface
-there is.
-
-## Migrating from the make layer
-
-1. Replace the synced make layer with direct `uvx rhiza-task` calls, or a repo-owned
-   `Makefile` that forwards to them.
-2. Exclude `.rhiza/make.d` and `.rhiza/rhiza.mk` in `template.yml`, exactly as
-   `.rhiza/tests` already is.
-3. **Relocate your own fragments first.** Deleting `rhiza.mk` removes the
-   `-include .rhiza/make.d/*.mk` that was reaching them, so repo-owned fragments stop
-   being loaded without anything saying so. They belong in `local.mk`, or in the
-   `Makefile` if CI invokes them.
-
-## Why not a Taskfile (or `just`)
-
-Considered and rejected. go-task is a genuinely better make, and its **remote includes**
-would even attack the same root problem — but that feature is experimental and
-env-var-gated, and it would be the single load-bearing dependency of the whole multi-repo
-task layer, whereas `uvx pkg@version` is boring and already used ~15 times per repo. The
-three procedural recipes above would also stay embedded shell in YAML, improving the syntax
-*around* the mess without removing it — and keeping the Windows problem.
-
-`just` and `poe` don't apply: a Justfile or a noxfile still has to be copied into every
-repo, which is the problem being deleted.
-
-## Open questions
-
-- **Python as a prerequisite for a Rust repo.** `rust.mk`/`go.mk` needed only make; the
-  Rust and Go layers here are Python calling `cargo` and `go`, so a crate now needs uv to
-  run its gates. That is the trade the whole package makes, and the layer where it costs
-  the most.
-- **Nested uv cost.** `uvx rhiza-task test` then internally `uv run --with pytest ...`.
-  Cached this should be milliseconds; measure before rolling out widely.
+Both blocks are doctested by `rhiza-task rhiza-test`, so a change to the decorator breaks a
+build rather than quietly outdating this page.
 
 ## Documentation
 
-The [book](https://jebel-quant.github.io/rhiza-task/) expands this README rather than
-repeating it:
-
-| page | what is there that is not here |
+| page | what is there |
 |---|---|
 | [Getting Started](https://jebel-quant.github.io/rhiza-task/getting_started/) | exit-code semantics, the `Makefile` shim, when `--strict` is the right setting |
 | [Tasks](https://jebel-quant.github.io/rhiza-task/tasks/) | every task in all three layers, what each guards on, and why two sit outside `all` |
 | [Configuration](https://jebel-quant.github.io/rhiza-task/configuration/) | all six layers, and every setting with its default |
 | [Language Layers](https://jebel-quant.github.io/rhiza-task/layers/) | polyglot repos, `rust:test`, and the three contracts every layer must honour |
 | [Adding a Task](https://jebel-quant.github.io/rhiza-task/adding_a_task/) | guards, outcomes, and which of the four provisioning forms to reach for |
-| [Migrating from make](https://jebel-quant.github.io/rhiza-task/migration/) | the three steps, and the fragment-relocation trap that silently drops targets |
+| [Migrating from make](https://jebel-quant.github.io/rhiza-task/migration/) | for repositories on the rhiza make layer: the steps, the behaviour changes, why not a Taskfile |
 | [FAQ](https://jebel-quant.github.io/rhiza-task/faq/) | the failure modes, and what each one actually means |
-| [Design](https://jebel-quant.github.io/rhiza-task/design/) | where the evidence came from — jointview, the repo the comments cite by name — and why exactly three recipes resisted the declarative form |
-| [API Reference](https://jebel-quant.github.io/rhiza-task/api/) | the modules, generated from the docstrings that carry the reasoning |
-| [Paper](https://jebel-quant.github.io/rhiza-task/paper/paper.pdf) | the argument written up long-form, compiled by `rhiza-task paper` into the book |
-
-It is built by the `book` task itself — `mkdocs.yml` at the root is what turns that task
-from a skip into a build — and published by `.github/workflows/rhiza_book.yml` on every
-push, to Pages from `main` only.
-
-```bash
-uv run rhiza-task book     # build into _book/
-uv run rhiza-task serve    # build, then serve on http://localhost:8000
-```
+| [Design](https://jebel-quant.github.io/rhiza-task/design/) | the model behind the package, its modules, and where the evidence for it came from |
+| [API Reference](https://jebel-quant.github.io/rhiza-task/api/) | the public modules, generated from their docstrings |
+| [Paper](https://jebel-quant.github.io/rhiza-task/paper/paper.pdf) | the argument written up long-form |
 
 ## Development
 
@@ -295,12 +175,8 @@ uv run pytest              # the fast inner loop
 uv run rhiza-task all      # every gate `all` names, as CI runs them
 ```
 
-`uv run rhiza-task all` is the pre-push check, and it is what `ci.yml`'s `gates` job runs
-— the pre-commit hooks, deptry, the 100% coverage floor, interrogate, bandit, the copyleft
-scan, `ty` and `rhiza-test` on top of the suite. That job then names the two gates that sit
-outside `all` on purpose, `complexity` and `docs-examples`, because adding either as an
-`all` prerequisite would fail builds in consumer repositories that changed nothing. So the
-full pre-push sequence is three commands:
+The full pre-push check is `all` plus the two gates deliberately outside it, which is what
+`ci.yml`'s `gates` job runs:
 
 ```bash
 uv run rhiza-task all
@@ -308,34 +184,8 @@ uv run rhiza-task complexity
 uv run rhiza-task docs-examples
 ```
 
-`uv run pytest` alone is strictly weaker than the check that will fail a pull request, so a
-green pytest is not yet a green PR. This repo exists to provide that aggregate, so it gates
-itself with it.
+No test in the suite runs uv or any other tool: each task test asserts the argument vector
+that *would* have been executed.
 
-The examples in this file are checked, not decorative, and three different gates own three
-different sets of them:
-
-| examples | gate |
-|---|---|
-| this README's `pycon` fences, doctested as one session | `rhiza-task rhiza-test`, via pytest-rhiza's `test_readme_validation` |
-| every fence under `docs/` — `pycon` doctested, `python` compiled, `bash` parsed | `rhiza-task docs-examples` |
-| the 39 `>>>` examples in `config.py`, `runner.py` and `spec.py` | `tests/test_doctests.py`, under plain `pytest` |
-
-`rhiza-test` is not what runs the docstring examples, which is worth knowing because it
-reads as though it should: pytest-rhiza's `test_docstrings` asks whether a docstring exists
-and is well-formed, and `interrogate` asks the same presence question at 100%. Neither
-evaluates a `>>>`. All three gates need the project environment, since the examples import
-the package: `uv run` rather than a bare interpreter.
-
-No test in the suite runs uv. Every task test patches `uv.py`'s entry points — `uv`,
-`uvx`, `uv_run`, `tool`, and `capture` for the recipe that needs stdout back — and asserts
-on the argument vector that would have been executed, which is exactly what the make recipes
-expressed in `$$`-escaped shell and could not assert. No total is given here on purpose:
-`uv.py`'s public functions are the authority, and a count in prose is read back by nothing.
-
-[`CONTRIBUTING.md`](CONTRIBUTING.md) is the short version of all of this, and the place to
-start: how to run the gates without a `Makefile`, what the gates will hold you to, and the
-two invariants nothing checks. [`CLAUDE.md`](CLAUDE.md) carries the rest — the layering
-invariant the import graph holds by discipline, why the 100% coverage floor is load-bearing
-rather than decorative, and the house rule on comments. Read one of the two before a first
-change; read `CLAUDE.md` before a large one.
+Start with [`CONTRIBUTING.md`](CONTRIBUTING.md); read [`CLAUDE.md`](CLAUDE.md) before a
+large change — it carries the invariants no gate enforces.
