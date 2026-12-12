@@ -33,7 +33,7 @@ install and nothing to copy into your repository: `uvx` provisions it per invoca
 the version you pin is the version every machine runs.
 
 ```bash
-uvx rhiza-task@1.15.0 test
+uvx rhiza-task@1.16.0 test
 ```
 
 📖 **[Documentation](https://jebel-quant.github.io/rhiza-task/)** — the task catalogue,
@@ -49,9 +49,9 @@ Sibling to [`pytest-rhiza`](https://github.com/jebel-quant/pytest-rhiza), whose 
 ## Quick start
 
 ```bash
-uvx rhiza-task@1.15.0 list          # what is available in this repository
-uvx rhiza-task@1.15.0 all           # every gate, as CI runs them
-uvx rhiza-task@1.15.0 test --strict # fail rather than skip when a gate measures nothing
+uvx rhiza-task@1.16.0 list          # what is available in this repository
+uvx rhiza-task@1.16.0 all           # every gate, as CI runs them
+uvx rhiza-task@1.16.0 test --strict # fail rather than skip when a gate measures nothing
 ```
 
 Python tooling is provisioned per call — `uv run --with pytest …`, `uvx bandit …` — so a

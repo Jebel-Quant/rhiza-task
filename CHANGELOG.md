@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.16.0] - 2026-12-12
+
+### 🚀 Features
+
+- Add test-minimal, the import gate with core dependencies only (#266)
+
+### 📚 Documentation
+
+- Shorten the README to what rhiza-task does (#264)
+
+### ⚙️ Miscellaneous Tasks
+
+- Move the language-layer jobs into a fixture-based integration suite (#253) (#265)
+- Run test-minimal on rhiza-task itself (#268) (#269)
+
+### 🛡️ Security
+
+- Bump step-security/harden-runner (#263)
+
+### 💼 Other
+
+- Bump hypothesis from 6.170.27 to 6.170.28 in the python group (#262)
+
 ## [1.15.0] - 2026-12-05
 
 ### 🚀 Features
