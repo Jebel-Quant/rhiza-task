@@ -383,6 +383,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: uvx mypy --strict .github/scripts
 
+      # The same hole for the integration harness (#253), which is Python outside `src` too.
+      # `--with pytest` because the harness imports it; the fixtures are excluded because they
+      # are projects the cases run tasks *against*, not code this repository ships or runs.
+      - name: static checks for the integration harness
+        if: ${{ !cancelled() }}
+        run: uvx --with pytest mypy --strict --exclude 'integration/fixtures/' integration
+
   # The Rust and Go layers are 165 statements at 100% coverage, and every one of those
   # statements is covered by an *argument-vector assertion*: conftest.py patches uv.py's four
   # entry points and the tests assert on what would have run. That is the point of the
@@ -401,11 +408,10 @@ jobs:
   # vector turns out to be version-sensitive, and not before; adding one now would be a
   # third place to bump for no signal.
   #
-  # Scope is deliberately the tasks whose prerequisites provision nothing. `go:typecheck`
-  # wants five `go install`s and `rust:test` wants cargo-binstall plus four cargo
-  # subcommands; each would add minutes per run to assert one more vector. The failure mode
-  # being guarded against is "the vector is not the command the tool accepts", and one real
-  # invocation per tool catches it.
+  # What each job runs is no longer written here: since #253 it is the case table in
+  # integration/cases.toml, run by `pytest integration -m <layer>`, and the same command runs
+  # it locally. tests/test_integration_cases.py fails for a registered task that no case runs
+  # and no entry there explains, so a new task cannot ship with no real run by accident.
   # The Python counterpart of the two layer jobs below, and it exists for exactly the
   # argument their comment makes: this layer's coverage is argument-vector assertions, so a
   # vector that is well-formed and *wrong* passes every other gate here and breaks in the
@@ -414,9 +420,9 @@ jobs:
   # against this repository, which is one very unusual project: it is the package's own
   # source tree, with a manifest tuned to it.
   #
-  # So: a throwaway project, the way go-layer and rust-layer use one, for the same reason
-  # theirs lives in $RUNNER_TEMP rather than being committed here -- a second pyproject.toml
-  # inside this repository would change what `detect_layers` and every path setting resolve.
+  # So: a throwaway project. It is committed under integration/fixtures/python and copied to
+  # a temporary directory per case, because a second pyproject.toml *at* the root it runs
+  # against would change what `detect_layers` and every path setting resolve.
   #
   # `test` is the task chosen because it is the one with the most vector to get wrong: it
   # pulls in `install` (so `uv lock --check` and `uv sync` both run for real) and then
@@ -452,14 +458,6 @@ jobs:
     # symlink, and BSD rather than GNU userland -- and before this no task body had run there
     # against a real project; the `test` matrix starts no process by design. The reason the
     # other layer jobs stay Linux-only is unchanged by it.
-    #
-    # `shell: bash` for the whole job, which is git-bash on Windows and is fine *here* --
-    # unlike the setup-hook smoke in the `test` job, where the runner's default shell is the
-    # thing under test, because git-bash puts its own `usr/bin` on PATH. Nothing in this job
-    # asks a question about PATH; the heredoc fixture and `test -s` just need a POSIX shell.
-    defaults:
-      run:
-        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -467,125 +465,18 @@ jobs:
           version: "0.11.16"
           enable-cache: true
 
-      # Deliberately minimal: a real manifest, one module, one passing test. Anything more
-      # would be testing the fixture. `coverage_fail_under = 0` because the subject is the
-      # vector, not the fixture's coverage -- leaving the shipped default would fail this job
-      # on a fixture detail and teach nothing about the vector.
+      # The fixtures and the cases are files now (#253): integration/fixtures/python and the
+      # `python` rows of integration/cases.toml, which say what each case is for. They run on
+      # a copy in a temporary directory, through the real CLI, and the same command runs them
+      # locally. `--require-tools` turns a case that would skip for want of uv into a failure,
+      # so this job cannot go green having run nothing.
       #
-      # `${RUNNER_TEMP//\\//}` is not noise. On Windows that variable is a backslash path
-      # (`D:\a\_temp`), and the two consumers read it differently: bash treats backslashes
-      # as literal characters while Python's `Path` wants them as separators, so the same
-      # string means two things in one step. Rewriting to forward slashes gives
-      # `D:/a/_temp`, which bash and Python-on-Windows both read the same way, and which is
-      # a no-op on Linux.
-      - name: Build a throwaway Python project
-        run: |
-          proj="${RUNNER_TEMP//\\//}/pyproj"
-          mkdir -p "$proj/src/demo" "$proj/tests"
-          cd "$proj"
-          cat > pyproject.toml <<'EOF'
-          [project]
-          name = "demo"
-          version = "0.1.0"
-          requires-python = ">=3.11"
-          license-files = ["LICENSE"]
-
-          [build-system]
-          requires = ["hatchling"]
-          build-backend = "hatchling.build"
-
-          [dependency-groups]
-          # The floors are not decoration, and `test-lowest` is why: a requirement with no
-          # lower bound is not a floor at all, so `--resolution lowest-direct` resolves it
-          # to the oldest release on PyPI -- `pytest 2.0.0`, whose sdist does not build.
-          # This fixture had bare names and the step below failed on both platforms before
-          # anything was measured. That is not this task being strict: the plain-uv job it
-          # replaces resolves the same set the same way and fails identically, which is
-          # checked rather than assumed.
-          test = ["pytest>=8.0.0", "pytest-cov>=5.0.0"]
-
-          [tool.rhiza-task]
-          coverage_fail_under = 0
-          EOF
-          printf 'def add(a, b):\n    "Add two numbers."\n    return a + b\n' > src/demo/__init__.py
-          printf 'from demo import add\n\n\ndef test_add():\n    assert add(1, 2) == 3\n' > tests/test_demo.py
-          printf 'MIT License\n' > LICENSE
-
-      # `--root` addresses the scratch project, as the two layer jobs do. A vector that uv or
-      # pytest rejects fails here, which is the whole point: no stub can reject one.
-      - name: rhiza-task test
-        run: uv run rhiza-task test --root "${RUNNER_TEMP//\\//}/pyproj"
-
-      # `test-lowest` runs here as well as in `lowest-deps` below, for the reason this job
-      # exists at all: that job runs it against *this* repository, whose manifest is tuned to
-      # it, so the shipped defaults a consumer actually gets would otherwise go unexercised.
-      #
-      # It is also the only place `PYTEST_WITHS`'s floors are read back, and the fixture above
-      # is what makes that true: it declares `pytest` and `pytest-cov` and nothing else, so
-      # xdist, html, mock and timeout are supplied entirely by the injected pins -- and
-      # `-n auto` is the flag that would fail if the xdist floor were wrong. A `--with` is an
-      # overlay resolved separately from the project, which is worth knowing before reading
-      # this step's failures: an injected floor bounds the runner and cannot rescue a bare
-      # name in the manifest.
-      - name: rhiza-task test-lowest
-        run: uv run rhiza-task test-lowest --root "${RUNNER_TEMP//\\//}/pyproj"
-
-      # `test-minimal` runs the import test rhiza's `python-core` ships, in an environment
-      # with none of the fixture's dependency groups. A stand-in for that file is enough here:
-      # the subject is the vector -- `--isolated --no-default-groups`, the injected pytest and
-      # the JUnit count `--strict` reads -- which no stub can reject.
-      - name: rhiza-task test-minimal
-        run: |
-          proj="${RUNNER_TEMP//\\//}/pyproj"
-          printf 'import demo\n\n\ndef test_imports():\n    assert demo.add\n' > "$proj/tests/test_rhiza_imports.py"
-          uv run rhiza-task test-minimal --strict --root "$proj"
-
-      # `coverage` is not `test` with a flag -- it runs its own vector, writing the Cobertura
-      # XML the book and any badge generator read. It ran nowhere until #152, so a vector
-      # producing no file, or writing it somewhere else, was well-formed and undetectable.
-      # Hence the file check: `coverage` exiting 0 having written nothing is exactly the
-      # failure this step is for, and an exit status cannot see it.
-      - name: rhiza-task coverage
-        run: |
-          proj="${RUNNER_TEMP//\\//}/pyproj"
-          uv run rhiza-task coverage --root "$proj"
-          test -s "$proj/_tests/coverage.xml"
-
-      # `dist-check` is the one task here that reads what a real backend wrote, so the stubs
-      # in its unit tests cannot stand in for this: the archive layouts, the License-File
-      # spelling and the rebuild from an unpacked sdist all come from hatchling here. The
-      # fixture declares a LICENSE for that reason. The file checks are the half an exit
-      # status cannot see -- the task leaves `dist/` holding what it validated, and that is
-      # what a release uploads.
-      - name: rhiza-task dist-check
-        run: |
-          proj="${RUNNER_TEMP//\\//}/pyproj"
-          uv run rhiza-task dist-check --root "$proj"
-          ls "$proj"/dist/demo-0.1.0.tar.gz "$proj"/dist/demo-0.1.0-*.whl
-
-      # `deps` on a project whose distribution and import names differ -- `pyyaml` declared,
-      # `yaml` imported -- with no `[tool.deptry.package_module_name_map]`. deptry maps the
-      # two only by reading installed metadata, so this passes only when the vector runs it
-      # inside the project environment; the old `uvx deptry` reported DEP001 and DEP002 on
-      # exactly this fixture (#222). A project of its own rather than a dependency added to
-      # the one above, so `test-lowest`'s floor resolution is not asked about pyyaml.
-      - name: rhiza-task deps (import name differs from distribution name)
-        run: |
-          proj="${RUNNER_TEMP//\\//}/yamlproj"
-          mkdir -p "$proj/src/yamldemo"
-          cat > "$proj/pyproject.toml" <<'EOF'
-          [project]
-          name = "yamldemo"
-          version = "0.1.0"
-          requires-python = ">=3.11"
-          dependencies = ["pyyaml>=6.0.3"]
-
-          [build-system]
-          requires = ["hatchling"]
-          build-backend = "hatchling.build"
-          EOF
-          printf 'import yaml\n\n\ndef load(text):\n    "Parse YAML."\n    return yaml.safe_load(text)\n' > "$proj/src/yamldemo/__init__.py"
-          uv run rhiza-task deps --root "$proj"
+      # Moving the fixture out of bash also retired the `${RUNNER_TEMP//\\//}` rewrite this job
+      # needed on Windows, where bash and Python's `Path` read a backslash path differently:
+      # the harness builds the fixture with `pathlib` and hands `--root` a path one Python
+      # process made for another.
+      - name: integration cases (python)
+        run: uv run --group test pytest integration -m python --require-tools
 
   # Linux-only, deliberately: a Windows cell would need its own Go toolchain install and
   # would be asking a question about the runner rather than about the vector. `python-layer`
@@ -601,70 +492,13 @@ jobs:
           version: "0.11.16"
           enable-cache: true
 
-      # A throwaway module rather than a fixture committed here: it must live outside this
-      # repository, because a go.mod inside it would make `detect_layers` report this
-      # repository as a Go project and change what every other gate resolves.
-      #
-      # It carries what each gate in `go:all` needs to have something to check, so that under
-      # `--strict` nothing passes by skipping (#252): a `revive.toml` for `docs-coverage`, a
-      # README, `internal/version/version.go` and the `.bumpversion.toml` aimed at it for
-      # `rhiza-test`'s Go checks, `go 1.23` because `deps` runs `go mod tidy -diff`, and a
-      # one-hook `.pre-commit-config.yaml` -- a local `true`, so `fmt` exercises the prek
-      # invocation without reaching the network. Committed, because prek only sees tracked
-      # files.
-      - name: Build a throwaway Go module
-        run: |
-          mkdir -p "$RUNNER_TEMP/gomod/internal/version"
-          cd "$RUNNER_TEMP/gomod"
-          git init -q
-          printf 'module example.com/demo\n\ngo 1.23\n' > go.mod
-          printf 'package demo\n\n// Add returns the sum of a and b.\nfunc Add(a, b int) int {\n\treturn a + b\n}\n' > demo.go
-          printf 'package demo\n\nimport "testing"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal("Add is wrong")\n\t}\n}\n' > demo_test.go
-          printf '// Package version holds the module release version.\npackage version\n\n// Version is the module release version.\nconst Version = "0.1.0"\n' > internal/version/version.go
-          printf '# demo\n\nA throwaway Go module.\n' > README.md
-          printf 'severity = "error"\nconfidence = 0.8\nerrorCode = 1\nwarningCode = 1\n\n[rule.exported]\n' > revive.toml
-          cat > .bumpversion.toml <<'TOML'
-          [tool.bumpversion]
-
-          [[tool.bumpversion.files]]
-          filename = "internal/version/version.go"
-          search = 'const Version = "{current_version}"'
-          replace = 'const Version = "{new_version}"'
-          TOML
-          printf 'repos:\n  - repo: local\n    hooks:\n      - id: noop\n        name: noop\n        language: system\n        entry: "true"\n        pass_filenames: false\n' > .pre-commit-config.yaml
-          git add -A
-          git -c user.name=ci -c user.email=ci@example.invalid commit -qm fixture
-
-      # The whole layer, not one gate (#252). Until this, `go:test` was the only Go task with
-      # a real run: typecheck, docs-coverage, security, license, deps and the release pair had
-      # never executed anywhere, which is the #148 class of bug a layer job exists to catch.
-      # `--strict` is what makes "passed" mean "measured": a prerequisite that skips for want
-      # of a subject fails instead. `go:all` pulls in `go:install` and `go-tools`, so this also
-      # builds every tool the layer provisions.
-      - name: rhiza-task go:all
-        run: uv run rhiza-task go:all --strict --root "$RUNNER_TEMP/gomod"
-
-      # The release contract, which no aggregate includes: a tag is otherwise the first place
-      # these two would run.
-      - name: rhiza-task go:dist-check and go:sbom
-        run: |
-          uv run rhiza-task go:dist-check --strict --root "$RUNNER_TEMP/gomod"
-          uv run rhiza-task go:sbom --strict --root "$RUNNER_TEMP/gomod"
-
-      # complexity_max outside Python (#245). Two steps, because a zero exit alone cannot
-      # tell a ceiling that holds from a gocyclo that measured nothing: the fixture passes at
-      # the shipped 15, then a planted branchy function must fail at a ceiling of 1. The
-      # second step runs after go:all on purpose -- the planted function is untested.
-      - name: rhiza-task go:complexity
-        run: uv run rhiza-task go:complexity --root "$RUNNER_TEMP/gomod"
-
-      - name: go:complexity fails a function above the ceiling
-        run: |
-          printf 'package demo\n\n// Branchy exists to be too complex.\nfunc Branchy(a, b int) int {\n\tif a > 0 && b > 0 {\n\t\treturn 1\n\t}\n\treturn 0\n}\n' > "$RUNNER_TEMP/gomod/branchy.go"
-          if COMPLEXITY_MAX=1 uv run rhiza-task go:complexity --root "$RUNNER_TEMP/gomod"; then
-            echo "::error::go:complexity passed a function above complexity_max=1"
-            exit 1
-          fi
+      # The whole layer under `--strict` (#252), the release pair, and the complexity ceiling
+      # both holding and failing a function above it (#245) -- the `go` rows of
+      # integration/cases.toml, against integration/fixtures/go (#253). The fixture is copied
+      # to a temporary directory before anything runs, which is what lets a go.mod live in
+      # this repository without `detect_layers` reporting it as a Go project.
+      - name: integration cases (go)
+        run: uv run --group test pytest integration -m go --require-tools
 
   # Linux-only, for the same reason go-layer is: see the note there and #158.
   rust-layer:
@@ -677,69 +511,11 @@ jobs:
           version: "0.11.16"
           enable-cache: true
 
-      # `cargo new` rather than hand-written files, so the fixture is whatever the installed
-      # cargo considers a valid crate rather than whatever was true when this was written.
-      # Outside the repository for the reason the Go job gives about go.mod.
-      # Not `$RUNNER_TEMP/crate`: cargo takes the package name from the directory name and
-      # rejects `crate`, which is a Rust keyword. Caught by running this for real rather than
-      # by reading it.
-      #
-      # Then what each gate in `rust:all` needs under `--strict` (#252): the `description`
-      # and `license` `cargo package` and `cargo deny` read, doc comments for `missing_docs`,
-      # a `deny.toml`, a README, the `.bumpversion.toml` rhiza-test's Cargo checks expect
-      # (regex, anchored to `[package]`, no `current_version`), and the go-layer's one-hook
-      # pre-commit config. Deliberately **no Cargo.lock** -- see the next step.
-      - name: Build a throwaway crate
-        run: |
-          crate="$RUNNER_TEMP/demo-crate"
-          cargo new --lib "$crate"
-          cd "$crate"
-          printf '[package]\nname = "demo-crate"\nversion = "0.1.0"\nedition = "2021"\ndescription = "Throwaway crate for the rust-layer job"\nlicense = "MIT"\n\n[dependencies]\n' > Cargo.toml
-          printf '//! A throwaway crate.\n\n/// Return the sum of left and right.\n' | cat - src/lib.rs > src/lib.rs.new
-          mv src/lib.rs.new src/lib.rs
-          printf '# demo-crate\n\nA throwaway crate.\n' > README.md
-          printf '[licenses]\nallow = ["MIT"]\n' > deny.toml
-          cat > .bumpversion.toml <<'TOML'
-          [tool.bumpversion]
-
-          [[tool.bumpversion.files]]
-          filename = "Cargo.toml"
-          regex = true
-          search = '(\[package\][^\[]*?\nversion = "){current_version}"'
-          replace = '\g<1>{new_version}"'
-          TOML
-          printf 'repos:\n  - repo: local\n    hooks:\n      - id: noop\n        name: noop\n        language: system\n        entry: "true"\n        pass_filenames: false\n' > .pre-commit-config.yaml
-          git add -A
-          git -c user.name=ci -c user.email=ci@example.invalid commit -qm fixture
-
-      # The whole layer, not one gate (#252): until this, `rust:typecheck` was the only Rust
-      # task with a real run. `rust:all --strict` pulls in `rust:install` and `cargo-tools`.
-      #
-      # The install vector worth knowing about is unchanged by the wider fixture: it has no
-      # Cargo.lock on purpose, so `cargo fetch --locked` fails and the unlocked fallback runs.
-      # That fallback is rust.mk's `|| $(CARGO) fetch`, carried over rather than rediscovered,
-      # and this is the only place it executes for real.
-      - name: rhiza-task rust:all
-        run: uv run rhiza-task rust:all --strict --root "$RUNNER_TEMP/demo-crate"
-
-      - name: rhiza-task rust:dist-check and rust:sbom
-        run: |
-          uv run rhiza-task rust:dist-check --strict --root "$RUNNER_TEMP/demo-crate"
-          uv run rhiza-task rust:sbom --strict --root "$RUNNER_TEMP/demo-crate"
-
-      # The Rust half of #245, in the go-layer's two-step shape. This one also proves the
-      # threshold reaches clippy at all: it travels through CLIPPY_CONF_DIR rather than an
-      # argument, so a vector test can assert the variable is set but not that clippy reads it.
-      - name: rhiza-task rust:complexity
-        run: uv run rhiza-task rust:complexity --root "$RUNNER_TEMP/demo-crate"
-
-      - name: rust:complexity fails a function above the ceiling
-        run: |
-          printf '\n/// Exists to be too complex.\npub fn branchy(a: i32, b: i32) -> i32 {\n    if a > 0 {\n        if b > 0 {\n            return 1;\n        }\n    }\n    0\n}\n' >> "$RUNNER_TEMP/demo-crate/src/lib.rs"
-          if COMPLEXITY_MAX=1 uv run rhiza-task rust:complexity --root "$RUNNER_TEMP/demo-crate"; then
-            echo "::error::rust:complexity passed a function above complexity_max=1"
-            exit 1
-          fi
+      # As go-layer, for the `rust` rows of integration/cases.toml (#253). The fixture used to
+      # come from `cargo new` at run time; it is checked in now, so it can be read and run
+      # locally, and it still has no Cargo.lock on purpose -- see the `rust-all` case.
+      - name: integration cases (rust)
+        run: uv run --group test pytest integration -m rust --require-tools
 
   # The three jobs above exist because a vector that is well-formed and *wrong* passes every
   # other gate here and breaks in the first consumer that runs it. That argument was never
@@ -794,7 +570,8 @@ jobs:
       # One fixture for the four families that need a project, built to the shapes the tasks'
       # guards actually look for: docker/Dockerfile, PRESENTATION.md, docs/notebooks/*.py, and
       # a git repository for git-lfs to configure. `coverage_fail_under = 0` for the reason
-      # python-layer gives -- the subject is the vector, not the fixture's coverage.
+      # integration/fixtures/python/clean gives -- the subject is the vector, not the
+      # fixture's coverage.
       - name: Build a throwaway project
         run: |
           set -euo pipefail
@@ -1051,8 +828,8 @@ jobs:
   # and this job is what asserts pygal alone is enough for it -- pytest-benchmark documents
   # an extra that also pulls pygaljs, and the vector deliberately does not.
   #
-  # A separate job rather than three more steps on python-layer, whose fixture comment says
-  # "anything more would be testing the fixture" and is right: these three need a benchmarks
+  # A separate job rather than three more cases on python-layer's fixture, which is minimal
+  # on purpose -- anything more would be testing the fixture. These three need a benchmarks
   # folder, a stress folder, marker registrations and a property test, which is four
   # additions to a fixture whose point is that it has none.
   # Linux-only, for the same reason the layer jobs above are: see #158.
@@ -1068,7 +845,8 @@ jobs:
 
       # Built to the shapes the three guards look for: benchmarks/*.py, stress/*.py and
       # test_*.py under the tests folder. `coverage_fail_under = 0` for the reason
-      # python-layer gives -- the subject is the vector, not the fixture's coverage.
+      # integration/fixtures/python/clean gives -- the subject is the vector, not the
+      # fixture's coverage.
       - name: Build a throwaway project
         run: |
           set -euo pipefail
@@ -1187,10 +965,10 @@ jobs:
           version: "0.11.16"
           enable-cache: true
 
-      # Plain "$RUNNER_TEMP", not the `${RUNNER_TEMP//\\//}` rewrite `python-layer` needs: that
-      # one exists because a backslash path means two different things to bash and to Python's
-      # `Path` inside one step, and this job is Linux-only, where the value has no backslashes
-      # to rewrite. Adding Windows here would mean adopting it.
+      # Plain "$RUNNER_TEMP", which is safe only because this job is Linux-only. On Windows the
+      # value is a backslash path, which bash and Python's `Path` read differently inside one
+      # step; python-layer used to rewrite it to forward slashes and stopped needing to when
+      # its fixtures moved into Python (#253). Adding Windows here would mean the same move.
       #
       # A real git repository with a real pointer file, because `sync.py` refuses a dirty tree
       # and writes a lock relative to the repository root -- neither of which a bare directory

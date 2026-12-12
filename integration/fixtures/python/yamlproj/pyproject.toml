@@ -1,0 +1,12 @@
+# The distribution is `pyyaml` and the import is `yaml`, with no
+# `[tool.deptry.package_module_name_map]`. deptry maps the two only by reading installed
+# metadata, so `deps` passes here only when it runs inside the project environment (#222).
+[project]
+name = "yamldemo"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["pyyaml>=6.0.3"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

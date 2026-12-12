@@ -162,6 +162,12 @@ line-ending = "auto"
     "RUF002",  # docstrings quote prose with typographic unicode (e.g. en dash)
     "RUF012",  # pytest class attributes are conventionally bare mutables, not ClassVar
 ]
+# The integration harness (#253). Annotated and documented like `src/` -- mypy --strict
+# reads it -- but it is a pytest suite, so assert is its idiom. Its subprocess calls carry
+# their own `noqa` with the reason, one per call, rather than a file-wide allowance.
+"integration/*.py" = [
+    "S101",  # assert is the test idiom
+]
 # Marimo notebooks - allow flexible coding patterns for interactive exploration
 "**/notebooks/*.py" = [
     "ANN",     # notebooks prioritize interactive readability over strict annotation coverage

@@ -51,6 +51,7 @@ to remember:
 | `ruff` clean, formatted; markdown, shell and workflows linted | `rhiza-task fmt` |
 | `ty` **and** `mypy --strict` clean | `rhiza-task typecheck` |
 | Every fenced example under `docs/` parses, and `pycon` examples match their output | `rhiza-task docs-examples` |
+| Every task has a real run in `integration/cases.toml`, or an entry saying where else it runs or why it cannot | `tests/test_integration_cases.py`, under `rhiza-task test` |
 
 The coverage floor is load-bearing rather than decorative: it is what justifies the
 test-layout opt-out in `pyproject.toml`, so **lowering it invalidates that opt-out**. The
@@ -89,6 +90,12 @@ provisioning a toolchain. So a new task's test asserts *what it would run*.
 
 If you find yourself wanting a real subprocess in a test, that is the signal that the logic
 belongs in a task body instead — which is why `docs-examples` is a task and not a test.
+
+Real runs live in `integration/` instead, a sibling of `tests/` that the unit suite never
+collects. Each case there runs a real task through the CLI against a checked-in fixture. A
+new task needs a `[[case]]` in `integration/cases.toml`, or an `[[exempt]]` entry with a
+reason. Run one layer's cases locally with `uv run --group test pytest integration -m python`
+(or `go`, or `rust`); a case whose toolchain you lack skips.
 
 ## House style
 

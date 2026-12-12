@@ -1,0 +1,434 @@
+# Integration cases: real tasks, real toolchains, checked-in fixtures (#253).
+#
+# `test_cases.py` runs every `[[case]]` below through the CLI; `tests/test_integration_cases.py`
+# reads this same file without running anything, and fails for any registered task that no
+# case runs and no `[[exempt]]` or `[[elsewhere]]` entry accounts for. So a new task cannot
+# ship without either a real run or a written reason it has none.
+#
+# A case:
+#   id       the pytest id
+#   task     a registry key -- `go:all`, `python:complexity`, `fmt`
+#   fixture  a folder under fixtures/; its first segment is the layer and the pytest marker
+#   overlay  optional folder under fixtures/ copied over the fixture (a broken variant)
+#   flags    extra CLI flags
+#   env      extra environment variables
+#   status   expected summary status: ok, failed or skipped
+#   output   substrings that must appear in the output
+#   files    globs under the fixture root that must each match a non-empty file
+#   tools    executables needed on PATH; missing skips locally, fails under --require-tools
+#
+# A case that expects `ok` under `--strict` also covers everything its task pulls in as a
+# prerequisite: under `--strict` a prerequisite that skips is a failure, so `go:all` passing
+# means each gate it names measured something.
+
+# ---------------------------------------------------------------------------- python
+# The python cases are the ones `python-layer` runs on Linux, Windows and macOS (#158, #254).
+
+# `--strict`, so `python:install` and `setup` are covered too rather than allowed to skip.
+[[case]]
+id = "python-test"
+task = "python:test"
+fixture = "python/clean"
+flags = ["--strict"]
+status = "ok"
+tools = ["uv"]
+
+# The only place `PYTEST_WITHS`'s floors are read back: the fixture declares pytest and
+# pytest-cov and nothing else, so `-n auto` fails here if the injected xdist floor is wrong.
+[[case]]
+id = "python-test-lowest"
+task = "python:test-lowest"
+fixture = "python/clean"
+status = "ok"
+tools = ["uv"]
+
+# The file check is the point: `coverage` exiting 0 having written nothing is exactly the
+# failure an exit status cannot see.
+[[case]]
+id = "python-coverage"
+task = "python:coverage"
+fixture = "python/clean"
+status = "ok"
+files = ["_tests/coverage.xml"]
+tools = ["uv"]
+
+# The one task that reads what a real build backend wrote; `dist/` is what a release uploads.
+[[case]]
+id = "python-dist-check"
+task = "python:dist-check"
+fixture = "python/clean"
+status = "ok"
+files = ["dist/demo-0.1.0.tar.gz", "dist/demo-0.1.0-*.whl"]
+tools = ["uv"]
+
+# `pyyaml` declared, `yaml` imported: passes only when deptry runs inside the project
+# environment (#222).
+[[case]]
+id = "python-deps-import-name"
+task = "python:deps"
+fixture = "python/yamlproj"
+status = "ok"
+tools = ["uv"]
+
+[[case]]
+id = "python-complexity"
+task = "python:complexity"
+fixture = "python/clean"
+status = "ok"
+output = ["no block above the complexity ceiling of 15"]
+tools = ["uv"]
+
+[[case]]
+id = "python-complexity-over-ceiling"
+task = "python:complexity"
+fixture = "python/clean"
+overlay = "python/branchy"
+env = { COMPLEXITY_MAX = "1" }
+status = "failed"
+output = ["branchy.py:4 branchy: 3"]
+tools = ["uv"]
+
+# Ran nowhere before #253: no workflow named it, and the release workflow builds its own SBOM.
+[[case]]
+id = "python-sbom"
+task = "python:sbom"
+fixture = "python/clean"
+flags = ["--strict"]
+status = "ok"
+files = ["sbom.cdx.json"]
+tools = ["uv"]
+
+# Only the core dependencies plus pytest (rhiza#1904). The overlay adds the import test
+# rhiza's python-core ships, as a stand-in; `--strict` also covers `setup`.
+[[case]]
+id = "python-test-minimal"
+task = "python:test-minimal"
+fixture = "python/clean"
+overlay = "python/minimal"
+flags = ["--strict"]
+status = "ok"
+output = ["1 test"]
+files = ["_tests/junit-minimal.xml"]
+tools = ["uv"]
+
+# `demo.report` imports pytest_cov, which only the fixture's `test` group provides. Every
+# group-syncing gate passes on it; this one must not.
+[[case]]
+id = "python-test-minimal-optional-import"
+task = "python:test-minimal"
+fixture = "python/clean"
+overlay = "python/optional-import"
+status = "failed"
+output = ["No module named 'pytest_cov'"]
+tools = ["uv"]
+
+# A lock with no dependencies, so no advisory can ever turn this red (#247).
+[[case]]
+id = "python-audit"
+task = "python:audit"
+fixture = "python/audit"
+status = "ok"
+tools = ["uv"]
+
+# -------------------------------------------------------------------------------- go
+
+# The whole layer (#252). `go:all` pulls in `go:install` and `go-tools`, so this also
+# builds every tool the layer provisions.
+[[case]]
+id = "go-all"
+task = "go:all"
+fixture = "go/clean"
+flags = ["--strict"]
+status = "ok"
+tools = ["go"]
+
+# Not an `all` prerequisite, and it ran nowhere before #253. The file is the point: it is
+# what the book's badge reads, and here it comes from a `go test` profile piped through
+# gocover-cobertura, the step most likely to produce nothing without failing.
+[[case]]
+id = "go-coverage"
+task = "go:coverage"
+fixture = "go/clean"
+flags = ["--strict"]
+status = "ok"
+files = ["_tests/coverage.xml"]
+tools = ["go"]
+
+# The release contract, which no aggregate includes: a tag is otherwise the first place
+# these two would run.
+[[case]]
+id = "go-dist-check"
+task = "go:dist-check"
+fixture = "go/clean"
+flags = ["--strict"]
+status = "ok"
+tools = ["go"]
+
+[[case]]
+id = "go-sbom"
+task = "go:sbom"
+fixture = "go/clean"
+flags = ["--strict"]
+status = "ok"
+files = ["sbom.cdx.json"]
+tools = ["go"]
+
+# A zero exit alone cannot tell a ceiling that holds from a gocyclo that measured nothing,
+# so the pair: the fixture passes at the shipped 15, and the overlay fails at 1 (#245).
+[[case]]
+id = "go-complexity"
+task = "go:complexity"
+fixture = "go/clean"
+status = "ok"
+tools = ["go"]
+
+[[case]]
+id = "go-complexity-over-ceiling"
+task = "go:complexity"
+fixture = "go/clean"
+overlay = "go/branchy"
+env = { COMPLEXITY_MAX = "1" }
+status = "failed"
+output = ["Branchy"]
+tools = ["go"]
+
+# ------------------------------------------------------------------------------ rust
+
+# The fixture has no Cargo.lock on purpose: `cargo fetch --locked` fails and the unlocked
+# fallback runs, which is the only place that fallback executes for real.
+[[case]]
+id = "rust-all"
+task = "rust:all"
+fixture = "rust/clean"
+flags = ["--strict"]
+status = "ok"
+tools = ["cargo"]
+
+# As go-coverage: ran nowhere before #253, and checked by the file it writes.
+[[case]]
+id = "rust-coverage"
+task = "rust:coverage"
+fixture = "rust/clean"
+flags = ["--strict"]
+status = "ok"
+files = ["_tests/coverage.xml"]
+tools = ["cargo"]
+
+[[case]]
+id = "rust-dist-check"
+task = "rust:dist-check"
+fixture = "rust/clean"
+flags = ["--strict"]
+status = "ok"
+tools = ["cargo"]
+
+[[case]]
+id = "rust-sbom"
+task = "rust:sbom"
+fixture = "rust/clean"
+flags = ["--strict"]
+status = "ok"
+files = ["sbom.cdx.json"]
+tools = ["cargo"]
+
+[[case]]
+id = "rust-complexity"
+task = "rust:complexity"
+fixture = "rust/clean"
+status = "ok"
+tools = ["cargo"]
+
+# Also proves the threshold reaches clippy at all: it travels through CLIPPY_CONF_DIR, so a
+# vector test can assert the variable is set but not that clippy reads it.
+[[case]]
+id = "rust-complexity-over-ceiling"
+task = "rust:complexity"
+fixture = "rust/clean"
+overlay = "rust/branchy"
+env = { COMPLEXITY_MAX = "1" }
+status = "failed"
+output = ["cognitive complexity"]
+tools = ["cargo"]
+
+# ======================================================================================
+# Tasks with a real run that is not a case yet. Each still runs in the named workflow, and
+# `tests/test_integration_cases.py` checks that the workflow really invokes
+# `rhiza-task <runs>` outside a comment -- `runs` defaults to the task's own name, and when
+# it names an aggregate the test checks the task is among that aggregate's prerequisites.
+# These are the jobs #253 left in YAML: moving each one here deletes its entry.
+
+# `gates` runs the dogfood `all` against this repository itself.
+[[elsewhere]]
+task = "python:all"
+workflow = "ci.yml"
+runs = "all"
+
+[[elsewhere]]
+task = "python:docs-coverage"
+workflow = "ci.yml"
+runs = "all"
+
+[[elsewhere]]
+task = "python:security"
+workflow = "ci.yml"
+runs = "all"
+
+[[elsewhere]]
+task = "python:license"
+workflow = "ci.yml"
+runs = "all"
+
+[[elsewhere]]
+task = "python:typecheck"
+workflow = "ci.yml"
+runs = "all"
+
+[[elsewhere]]
+task = "python:test-pyproject"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "docs-examples"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "links"
+workflow = "ci.yml"
+
+# The `test` job's CLI smoke step.
+[[elsewhere]]
+task = "doctor"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "todos"
+workflow = "ci.yml"
+
+# `bundle-layer`.
+[[elsewhere]]
+task = "docker-build"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "docker-clean"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "joss"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "presentation"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "marimo-validate"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "semgrep"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "lfs-install"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "lfs-track"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "lfs-status"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "whoami"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "view-prs"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "view-issues"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "failed-workflows"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "workflow-status"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "latest-release"
+workflow = "ci.yml"
+
+# Its fixture needs a branch pushed and then deleted upstream -- a multi-step setup the
+# case table does not express yet.
+[[elsewhere]]
+task = "clean"
+workflow = "ci.yml"
+
+# `extras-layer`.
+[[elsewhere]]
+task = "python:benchmark"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "python:stress"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "python:hypothesis-test"
+workflow = "ci.yml"
+
+# `template-layer`: drives another repository's sync scripts at a pinned ref.
+[[elsewhere]]
+task = "update"
+workflow = "ci.yml"
+
+[[elsewhere]]
+task = "book"
+workflow = "rhiza_book.yml"
+
+[[elsewhere]]
+task = "book-nav"
+workflow = "rhiza_book.yml"
+
+# The only job with tectonic installed, through `.github/actions/setup-tectonic`.
+[[elsewhere]]
+task = "paper"
+workflow = "rhiza_paper.yml"
+
+[[elsewhere]]
+task = "paper-clean"
+workflow = "rhiza_paper.yml"
+
+# ======================================================================================
+# Tasks with no real run anywhere, each for a reason that is structural rather than effort.
+
+[[exempt]]
+task = "docker-run"
+reason = "`docker run --rm -it` wants an interactive terminal and never exits on its own"
+
+[[exempt]]
+task = "presentation-serve"
+reason = "Marp's watching preview server blocks until it is killed"
+
+[[exempt]]
+task = "marimo"
+reason = "the marimo editor is a server with no exit"
+
+[[exempt]]
+task = "serve"
+reason = "`python -m http.server` blocks until it is killed; `book` covers the build it serves"
+
+[[exempt]]
+task = "presentation-pdf"
+reason = "Marp renders PDF through headless Chrome, a browser download per run, for a vector that differs from `presentation`'s by one flag the unit suite asserts"
+
+[[exempt]]
+task = "lfs-pull"
+reason = "needs a remote holding LFS objects, and inventing one would test the fixture"
