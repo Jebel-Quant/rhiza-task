@@ -1,0 +1,10 @@
+# One local hook that always passes, so `fmt` exercises the prek invocation without
+# reaching the network.
+repos:
+  - repo: local
+    hooks:
+      - id: noop
+        name: noop
+        language: system
+        entry: "true"
+        pass_filenames: false
