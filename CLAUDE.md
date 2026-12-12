@@ -404,7 +404,8 @@ an integer in this sentence would be one more measured figure with nothing readi
   different reason than the other two — `rhiza-test` already runs pytest-rhiza's pyproject
   checks, so this is the same assertions at higher verbosity — and looking redundant is how
   it came to run nowhere at all until #152. Its `--pyargs` selection is its own, and nothing
-  else would notice it breaking.
+  else would notice it breaking. `test-minimal` runs there too, under `--strict`, as the
+  only step that imports `src/` without the `test` group installed (#268).
 - **`links`** — `rhiza-task links --strict`, which is lychee with `--offline` over
   `README.md`, `CONTRIBUTING.md` and `docs/`, so only *local* targets are resolved. The job
   installs a pinned lychee tarball and runs the task (#246), so CI and a pre-push run are

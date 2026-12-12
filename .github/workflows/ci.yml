@@ -340,6 +340,15 @@ jobs:
         if: ${{ !cancelled() }}
         run: uv run rhiza-task test-pyproject
 
+      # Outside `all` because it shipped that way (#266), and here because nothing else in
+      # this workflow imports src/ without the `test` group installed: a module-level
+      # `import pytest` would pass every other job and break `uvx rhiza-task` for consumers
+      # (#268). The integration cases prove the vector on a fixture; this proves the package.
+      # `--strict` so that losing tests/test_rhiza_imports.py fails here instead of skipping.
+      - name: rhiza-task test-minimal
+        if: ${{ !cancelled() }}
+        run: uv run rhiza-task test-minimal --strict
+
       # The accumulation ceiling, and it is here rather than in `rhiza-task complexity`
       # on purpose. That task is shipped: tightening it would fail every consumer's build on
       # upgrade to answer a question about this repository. A step in this repo's own CI
