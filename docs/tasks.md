@@ -36,6 +36,7 @@ special cases.
 | `install` | — | create the venv and sync dependencies |
 | `test` | `install` | run all tests |
 | `test-lowest` | `install` | run the tests against the oldest dependencies the manifest allows |
+| `test-minimal` | `setup` | import every module with only the core dependencies installed |
 | `coverage` | `install` | measure coverage and write `_tests/coverage.xml` |
 | `typecheck` | `install` | run `ty --error-on-warning` and/or `mypy --strict` (`typechecker = ty \| mypy \| both`) |
 | `security` | `install` | run the bandit security scan |
@@ -90,6 +91,16 @@ question from "is this commit green" — so CI names it as its own job.
     it replaces: that resolves the same set the same way and fails on the same requirement.
     What the task adds is floors for the packages *it* injects, so `-n auto` and the plugins
     cannot be the thing that breaks.
+
+`test-minimal` asks the opposite question: does the package load with *only* its required
+dependencies? Every other gate runs in the environment `install` syncs, extras and groups
+included, so a module that imports an optional package at load time passes them all and
+fails for every user of the plain package. It runs `tests/test_rhiza_imports.py`, which
+rhiza's `python-core` ships and which imports every module under the source folder, in an
+`--isolated --no-default-groups` environment holding the core dependencies plus pytest.
+Only that test runs, because a suite is free to import test-only packages; there is no
+coverage floor, because code behind an optional import is meant to go unrun. Like
+`test-lowest` it is outside `all`, and skips when the import test is absent.
 
 !!! question "Why there is no Rust or Go `test-lowest`"
     It is one of the few places the gate-parity contract does not reach, and for reasons

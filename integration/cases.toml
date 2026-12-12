@@ -98,6 +98,30 @@ status = "ok"
 files = ["sbom.cdx.json"]
 tools = ["uv"]
 
+# Only the core dependencies plus pytest (rhiza#1904). The overlay adds the import test
+# rhiza's python-core ships, as a stand-in; `--strict` also covers `setup`.
+[[case]]
+id = "python-test-minimal"
+task = "python:test-minimal"
+fixture = "python/clean"
+overlay = "python/minimal"
+flags = ["--strict"]
+status = "ok"
+output = ["1 test"]
+files = ["_tests/junit-minimal.xml"]
+tools = ["uv"]
+
+# `demo.report` imports pytest_cov, which only the fixture's `test` group provides. Every
+# group-syncing gate passes on it; this one must not.
+[[case]]
+id = "python-test-minimal-optional-import"
+task = "python:test-minimal"
+fixture = "python/clean"
+overlay = "python/optional-import"
+status = "failed"
+output = ["No module named 'pytest_cov'"]
+tools = ["uv"]
+
 # A lock with no dependencies, so no advisory can ever turn this red (#247).
 [[case]]
 id = "python-audit"
