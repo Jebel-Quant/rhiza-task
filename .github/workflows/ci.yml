@@ -530,6 +530,16 @@ jobs:
       - name: rhiza-task test-lowest
         run: uv run rhiza-task test-lowest --root "${RUNNER_TEMP//\\//}/pyproj"
 
+      # `test-minimal` runs the import test rhiza's `python-core` ships, in an environment
+      # with none of the fixture's dependency groups. A stand-in for that file is enough here:
+      # the subject is the vector -- `--isolated --no-default-groups`, the injected pytest and
+      # the JUnit count `--strict` reads -- which no stub can reject.
+      - name: rhiza-task test-minimal
+        run: |
+          proj="${RUNNER_TEMP//\\//}/pyproj"
+          printf 'import demo\n\n\ndef test_imports():\n    assert demo.add\n' > "$proj/tests/test_rhiza_imports.py"
+          uv run rhiza-task test-minimal --strict --root "$proj"
+
       # `coverage` is not `test` with a flag -- it runs its own vector, writing the Cobertura
       # XML the book and any badge generator read. It ran nowhere until #152, so a vector
       # producing no file, or writing it somewhere else, was well-formed and undetectable.

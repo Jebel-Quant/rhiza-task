@@ -374,6 +374,87 @@ class TestTestLowest:
         assert state.status_of("install") is runner.Status.OK
 
 
+class TestTestMinimal:
+    """The core-dependencies import gate -- rhiza#1904."""
+
+    @pytest.fixture
+    def with_import_test(self, cfg: Config) -> Config:
+        """Add the import test rhiza's ``python-core`` ships.
+
+        Args:
+            cfg: The resolved config.
+
+        Returns:
+            The same config, its tests folder now holding the import test.
+        """
+        (cfg.path("tests_folder") / python.IMPORT_TEST).write_text("def test_imports():\n    assert True\n")
+        return cfg
+
+    def test_drops_the_default_groups_in_an_ephemeral_environment(
+        self, with_import_test: Config, recorder: Recorder
+    ) -> None:
+        """No dependency group, no extra, and the synced ``.venv`` left as it was.
+
+        Args:
+            with_import_test: The resolved config.
+            recorder: The uv recorder.
+        """
+        python.test_minimal(with_import_test)
+        uv_args = list(recorder.find("pytest").kwargs["uv_args"])
+        assert uv_args == ["--isolated", "--no-default-groups"]
+
+    def test_does_not_reuse_the_install_selection(self, with_import_test: Config, recorder: Recorder) -> None:
+        """``uv_sync_args`` names the optional pieces, which are what this gate leaves out.
+
+        Args:
+            with_import_test: The resolved config.
+            recorder: The uv recorder.
+        """
+        cfg = replace(with_import_test, uv_sync_args=("--all-extras", "--all-groups"))
+        python.test_minimal(cfg)
+        call = recorder.find("pytest")
+        assert not {"--all-extras", "--all-groups"} & {*call.kwargs["uv_args"], *call.flags}
+
+    def test_runs_only_the_import_test_with_only_pytest(self, with_import_test: Config, recorder: Recorder) -> None:
+        """The suite may import test-only packages; the gate must not run it.
+
+        Args:
+            with_import_test: The resolved config.
+            recorder: The uv recorder.
+        """
+        python.test_minimal(with_import_test)
+        call = recorder.find("pytest")
+        assert call.flags[0] == f"tests/{python.IMPORT_TEST}"
+        assert not [f for f in call.flags if f.startswith(("--cov", "-n"))]
+        assert list(call.kwargs["withs"]) == ["pytest>=9.1.0"]
+
+    def test_skips_without_the_import_test(self, cfg: Config, recorder: Recorder) -> None:
+        """A repository that excluded the file has nothing for this gate to run.
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+        """
+        from rhiza_task import runner
+
+        state = runner.run(["test-minimal"], cfg)
+        assert state.status_of("test-minimal") is runner.Status.SKIPPED
+        assert "pytest" not in recorder.tools()
+
+    def test_arrives_through_setup_not_install(self, with_import_test: Config, recorder: Recorder) -> None:
+        """A native build dependency still gets provisioned; the full sync is skipped.
+
+        Args:
+            with_import_test: The resolved config.
+            recorder: The uv recorder.
+        """
+        from rhiza_task import runner
+
+        state = runner.run(["test-minimal"], with_import_test)
+        assert state.status_of("setup") is runner.Status.OK
+        assert state.status_of("install") is None
+
+
 class TestTypecheck:
     """python.mk's ``typecheck``, including the ty/mypy asymmetry."""
 

@@ -63,7 +63,7 @@ fresh Python clone needs uv and nothing else; the Rust and Go layers call the `c
 
 | section | tasks |
 |---|---|
-| Python | `install` `test` `test-lowest` `coverage` `typecheck` `security` `deps` `license` `docs-coverage` `dist-check` `sbom` `all` |
+| Python | `install` `test` `test-lowest` `test-minimal` `coverage` `typecheck` `security` `deps` `license` `docs-coverage` `dist-check` `sbom` `all` |
 | Rust | `install` `cargo-tools` `test` `coverage` `typecheck` `security` `deps` `license` `docs-coverage` `dist-check` `sbom` `all` |
 | Go | `install` `go-tools` `test` `coverage` `typecheck` `security` `deps` `license` `docs-coverage` `dist-check` `sbom` `all` |
 | Quality | `fmt` `semgrep` `rhiza-test` `test-pyproject` `todos` `complexity` `docs-examples` |

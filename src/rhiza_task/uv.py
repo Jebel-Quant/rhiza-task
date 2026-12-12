@@ -223,8 +223,9 @@ def uv_run(
             exception: the scripts it drives are a *different* project's, pinned by that
             project to one version, so the interpreter is theirs to name rather than the
             target repository's.
-        uv_args: Flags for ``uv run`` itself, placed before the tool. ``test-lowest`` is the
-            only caller, and what it passes is why this is one parameter rather than three:
+        uv_args: Flags for ``uv run`` itself, placed before the tool. ``test-lowest`` and
+            ``test-minimal`` are the callers, and what the first passes is why this is one
+            parameter rather than three:
             ``--isolated``, ``--resolution lowest-direct`` and the repository's
             ``uv_sync_args`` are a resolver mode plus the environment it is asked about, and
             none of them means anything without the others. ``no_project`` and ``python``

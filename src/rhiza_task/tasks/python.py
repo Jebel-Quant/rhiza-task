@@ -279,6 +279,81 @@ def test_lowest(cfg: Config) -> None:
     )
 
 
+MINIMAL_ENVIRONMENT = ("--isolated", "--no-default-groups")
+"""How ``test-minimal`` asks uv for the core dependencies and nothing else.
+
+``uv run`` installs no extra unless asked, so ``--no-default-groups`` is the one flag that
+takes something *away*: the ``dev`` group and every other default group. ``--isolated``
+puts the result in an ephemeral environment, so the trimmed set never replaces the synced
+``.venv`` the other gates run against. :attr:`~rhiza_task.config.Config.uv_sync_args` is
+deliberately *not* passed: it names the optional pieces ``install`` adds, which are what
+this gate leaves out.
+"""
+
+IMPORT_TEST = "test_rhiza_imports.py"
+"""The test ``test-minimal`` runs: rhiza's ``python-core`` ships it into ``tests/``.
+
+It imports every module under the source folder, finding them on disk rather than through
+``__init__``, so a module-level import of an optional package fails there by name.
+"""
+
+MINIMAL_WITHS = ("pytest>=9.1.0",)
+"""The one package ``test-minimal`` adds to the core dependencies.
+
+The same floor as :data:`PYTEST_WITHS`, for the template ``pytest.ini`` that floor reads.
+Nothing else: no xdist, no timeout, no coverage, because each extra package is one more
+thing that could satisfy a missing import by accident.
+"""
+
+
+@task(
+    "test-minimal",
+    "import every module with only the core dependencies installed",
+    section="Python",
+    layer="python",
+    needs=("setup",),
+    guards=(Guard("tests_folder", glob=IMPORT_TEST, reason=f"no {IMPORT_TEST} in the tests folder"),),
+)
+def test_minimal(cfg: Config) -> Measured | None:
+    """Run the import test in an environment holding only the project's required dependencies.
+
+    Every other gate runs in the environment ``install`` syncs, extras and groups included,
+    so a module that imports an optional package at load time passes all of them and fails
+    for every user of the plain package (rhiza#1904, cvxcla v3.0.0). ``deps`` does not catch
+    it either: deptry counts a package in an extra as declared.
+
+    Only the import test runs, not the suite: a downstream test is free to import a test-only
+    package at the top of its file, and running the suite here would fail every repository
+    that does. No coverage floor, because the code paths behind optional packages are meant
+    to go unrun.
+
+    It needs ``setup`` rather than ``install``: the ephemeral environment does not read
+    ``.venv``, so a sync would be wasted, but a native library the build needs still has to
+    be on the machine (#169).
+
+    Args:
+        cfg: The resolved config.
+
+    Returns:
+        How many tests ran, read from the JUnit report.
+
+    Raises:
+        Failed: When a module does not import.
+    """
+    report = cfg.root / "_tests" / "junit-minimal.xml"
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.unlink(missing_ok=True)
+    uv_run(
+        "pytest",
+        f"{cfg.tests_folder}/{IMPORT_TEST}",
+        f"--junitxml={report.relative_to(cfg.root)}",
+        cwd=cfg.root,
+        withs=MINIMAL_WITHS,
+        uv_args=MINIMAL_ENVIRONMENT,
+    )
+    return junit_tests(report)
+
+
 def _pytest_args(cfg: Config) -> list[str]:
     """Return the arguments both pytest-running gates share.
 
