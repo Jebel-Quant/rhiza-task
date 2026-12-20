@@ -521,10 +521,10 @@ class TestTypecheck:
         python.typecheck(cfg)
         assert recorder.tools() == ["ty", "mypy"]
         assert recorder.find("mypy").flags == ["--strict", "src"]
-        # The other asymmetry, and the default: mypy is post-1.0, so it is provisioned
-        # unpinned where ty is not.
-        assert recorder.find("mypy").kwargs["withs"] == ("mypy",)
-        assert not cfg.mypy_version
+        # The default: mypy is pinned like ty, since mypy 2.5.0 turned unchanged consumers
+        # red overnight (#281).
+        assert recorder.find("mypy").kwargs["withs"] == ("mypy==2.5.0",)
+        assert cfg.mypy_version == "==2.5.0"
 
 
 class TestDerivedAccumulators:

@@ -131,7 +131,7 @@ exports one for every caller and deliberately leaves it empty for consumers, who
 | `test_timeout` | `60` | the per-test timeout `test`, `coverage` and `test-lowest` pass as `--timeout`; `0` is off |
 | `typechecker` | `ty` | `ty`, `mypy` or `both` |
 | `ty_version` | `==0.0.78` | what `typecheck` provisions `ty` as, appended to the name |
-| `mypy_version` | `""` | the same for mypy, empty meaning whatever is newest |
+| `mypy_version` | `==2.5.0` | the same for mypy; empty means newest |
 | `bandit_version` | `==1.9.4` | what `security` provisions `bandit` as, appended to the name; empty means newest |
 | `license_fail_on` | `("GPL", "LGPL", "AGPL")` | matched as **substrings** |
 | `license_ignore_packages` | `()` | packages exempt from the copyleft scan |
@@ -169,15 +169,16 @@ not a property of the repository:
     `-D missing_docs` and revive's `exported` rule, which are pass/fail on one item rather
     than a percentage over a tree, so there is no threshold for them to read.
 
-!!! warning "`ty` is pinned, and `mypy` is not"
+!!! warning "`ty` and `mypy` are both pinned"
     `typecheck` used to pass the bare name to `uv run --with`, so the gate ran whatever was
     newest at the moment it ran. For a 0.0.x checker that is not a detail: one consumer saw
     a single warning locally, where `--with ty` reused the `ty` their lock file supplied,
     and twenty-four errors on a runner that had none to reuse — same commit, different
-    checker. So `ty` ships pinned and mypy, being post-1.0, does not.
+    checker. mypy was left floating for a while, as a post-1.0 checker, until mypy 2.5.0
+    turned `mypy --strict` red on three unchanged consumers the day their CI next ran.
 
-    Both are settings because neither answer is right for everyone. Move the pin to adopt a
-    newer `ty` deliberately:
+    Both are settings because no single answer is right for everyone. Move a pin to adopt a
+    newer checker deliberately:
 
     ```toml
     [tool.rhiza-task]

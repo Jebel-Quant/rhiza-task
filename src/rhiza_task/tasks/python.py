@@ -418,8 +418,8 @@ def typecheck(cfg: Config) -> None:
     locally, where ``--with ty`` reused the ty their lock file supplied, and twenty-four
     errors on a runner that had none to reuse, on the same commit. An unchanged repository
     could go from green to red overnight, and two machines could disagree about it on the
-    same day. See #170, and ``ty_version`` in :mod:`rhiza_task.config` for why ty is pinned
-    by default and mypy is not.
+    same day. See #170 and #281, and ``ty_version`` in :mod:`rhiza_task.config` for why both
+    checkers are pinned by default.
 
     Args:
         cfg: The resolved config.
@@ -433,9 +433,9 @@ def typecheck(cfg: Config) -> None:
         # pins the meaning to "any diagnostic fails", whichever ty runs (jebel-quant/rhiza#1833).
         ty_args = ("check", "--error-on-warning", *cfg.source_folders)
         args = ty_args if checker == "ty" else ("--strict", *cfg.source_folders)
-        # The second asymmetry, and this one is not python.mk's: `ty` is provisioned at an
-        # exact version and mypy is not. See `ty_version` in config.py for why -- both are
-        # settings, so a consumer needing the other answer changes it rather than the task.
+        # Unlike python.mk, both checkers are provisioned at an exact version. See `ty_version`
+        # in config.py for why -- both are settings, so a consumer needing another answer
+        # changes it rather than the task.
         requirement = f"ty{cfg.ty_version}" if checker == "ty" else f"mypy{cfg.mypy_version}"
         uv_run(checker, *args, cwd=cfg.root, withs=(requirement,))
 
