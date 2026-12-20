@@ -246,6 +246,20 @@ coverage_fail_under = 100
 # dependencies are present and the count is zero.
 typechecker = "both"
 
+# The CI scripts are Python outside the package, and #161 measured what that cost: a planted
+# `def broken(x: int) -> str: return x` under `.github/scripts` passed `typecheck`, `security`
+# and `docs-coverage`, and only ruff saw the file. Listing the folder here puts it under every
+# Python gate -- those three, `deps`, `complexity` and the coverage floor -- through the
+# setting this package ships for exactly that hole (#272), rather than through a separate
+# `uvx mypy` step in `ci.yml` that checked only types (#275).
+#
+# `integration/` is deliberately *not* listed, for two reasons that do not apply here: the
+# unit suite never runs it, so it would sit under the coverage floor at zero, and the setting
+# has no exclusion, so the fixtures -- projects the cases run tasks *against* -- would be
+# typechecked and dependency-checked as if they were this repository's code. It keeps its own
+# `mypy` step in `gates`.
+extra-source-folders = [".github/scripts"]
+
 # The suite is organised by *behaviour*, not as a 1:1 mirror of `src/`: `test_tasks.py`,
 # `test_bundle_tasks.py`, `test_dev_tasks.py` and `test_language_layers.py` cover the
 # twelve task modules as groups, because what is worth asserting about them is the shape

@@ -378,23 +378,17 @@ jobs:
           uvx radon cc src --json --output-file "$RUNNER_TEMP/cc.json"
           uv run python "$GITHUB_WORKSPACE/.github/scripts/accumulation_ceiling.py" "$RUNNER_TEMP/cc.json"
 
-      # The script above is Python this repository's own gates do not otherwise reach, and
-      # #161 is what that cost: `typecheck` runs over `src`, bandit runs over `src`, and the
-      # coverage floor measures `--cov=src`, so a planted `def broken(x: int) -> str: return x`
-      # in `.github/scripts` passed all three. Only ruff saw the file, and ruff does not
-      # typecheck.
+      # No step for the script above any more: `.github/scripts` is in `[tool.rhiza-task]`'s
+      # `extra-source-folders` (#275), so `rhiza-task all` -- typecheck, bandit, deptry,
+      # interrogate and the coverage floor -- measures it alongside `src`. It used to have a
+      # `uvx mypy` step of its own here (#161), which checked only the first of those.
       #
-      # This closes the *class* -- a second script inherits the check rather than the hole --
-      # while `tests/test_ci_scripts.py` covers the logic of the one that exists. `uvx mypy`
-      # rather than `rhiza-task typecheck`, whose scope is `src` and which is shipped: widening
-      # it would tighten a gate for every consumer to settle a question about this directory.
-      - name: static checks for the CI scripts
-        if: ${{ !cancelled() }}
-        run: uvx mypy --strict .github/scripts
-
-      # The same hole for the integration harness (#253), which is Python outside `src` too.
-      # `--with pytest` because the harness imports it; the fixtures are excluded because they
-      # are projects the cases run tasks *against*, not code this repository ships or runs.
+      # The integration harness (#253) is the Python outside `src` that cannot take that
+      # route, and so keeps a step. The unit suite never runs it, so under the setting it would
+      # sit at zero beneath the coverage floor; and the setting has no exclusion, so the
+      # fixtures -- projects the cases run tasks *against*, not code this repository ships --
+      # would be typechecked and dependency-checked too. Here they can be excluded.
+      # `--with pytest` because the harness imports it.
       - name: static checks for the integration harness
         if: ${{ !cancelled() }}
         run: uvx --with pytest mypy --strict --exclude 'integration/fixtures/' integration

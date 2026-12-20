@@ -1,15 +1,15 @@
-"""The Python under ``.github/scripts/``, which this repo's own gates do not otherwise reach.
+"""The Python under ``.github/scripts/``, which sits outside the package the gates default to.
 
-``typecheck`` runs ``ty``/``mypy`` over ``src``, ``security`` runs bandit over ``src``, and the
-coverage floor measures ``--cov=src``. So the complexity-ceiling script added by #156 -- the
-one *enforcing* a gate -- sat outside all three, and a planted ``def broken(x: int) -> str:
-return x`` passed every one of them. Only ruff saw the file, and ruff does not typecheck. See
-issue #161.
+``typecheck``, ``security`` and the coverage floor all measure ``source_folder``, which is
+``src``. So the complexity-ceiling script added by #156 -- the one *enforcing* a gate -- sat
+outside all three, and a planted ``def broken(x: int) -> str: return x`` passed every one of
+them. Only ruff saw the file, and ruff does not typecheck. See issue #161.
 
-The half that is a *class* of problem is fixed in ``ci.yml``, which now runs ``mypy --strict``
-over the directory, so a second script inherits the check rather than the hole. This file is
-the other half: the logic itself, asserted rather than verified once by hand at the moment it
-landed.
+The half that is a *class* of problem is fixed in ``pyproject.toml``, whose
+``extra-source-folders`` lists the directory (#275), so a second script inherits every Python
+gate rather than the hole. This file is the other half: the logic itself, asserted rather than
+verified once by hand at the moment it landed -- and, since the floor now measures the
+directory, what keeps it at 100.
 
 Loaded by path rather than imported, because ``.github/scripts`` is not a package and must not
 become one -- a ``__init__.py`` there would be a package GitHub Actions has no use for, and the
