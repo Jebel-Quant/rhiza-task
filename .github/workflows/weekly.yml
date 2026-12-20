@@ -92,8 +92,13 @@ jobs:
           uv export --frozen --all-extras --all-groups --no-emit-project
           --format requirements-txt -o requirements.txt
 
-      # `uvx`, not a dependency: this is the only place pip-audit is used, and provisioning it
-      # per run keeps it out of the manifest that `lowest-deps` has to resolve.
+      # This is the same scan as `rhiza-task audit` (#247), the same export and the same
+      # `uvx pip-audit`, and it stays spelled out here on purpose (#267): the task passes no
+      # arguments through, so the `--ignore-vuln <ID>` escape hatch described above, which
+      # pip-audit takes only as a flag, exists on this line and nowhere else. If the task
+      # gains an ignore-list setting, this step should become a call to it. `uvx` rather
+      # than a dependency, as in the task: it keeps pip-audit out of the manifest that
+      # `lowest-deps` has to resolve.
       - name: Audit them against the advisory database
         run: uvx pip-audit -r requirements.txt
 
