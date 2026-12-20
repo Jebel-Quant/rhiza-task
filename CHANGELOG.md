@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.17.0] - 2026-12-20
+
+### 🚀 Features
+
+- Add extra-source-folders, so the Python gates can measure more than the package (#272) (#273)
+- Reject extra_source_folders entries that overlap source_folder or each other (#274) (#276)
+
+### ⚙️ Miscellaneous Tasks
+
+- Measure .github/scripts through extra-source-folders instead of a separate mypy step (#275) (#277)
+- Correct the stale pip-audit comment in weekly.yml (#278) (#279)
+
+### 💼 Other
+
+- Bump hypothesis from 6.170.28 to 6.171.0 in the python group (#271)
+
 ## [1.16.0] - 2026-12-12
 
 ### 🚀 Features
