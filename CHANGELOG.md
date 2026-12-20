@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.17.1] - 2026-12-20
+
+### 🐛 Bug Fixes
+
+- *(typecheck)* Pin mypy to ==2.5.0, as ty and bandit are (#282)
+
 ## [1.17.0] - 2026-12-20
 
 ### 🚀 Features
