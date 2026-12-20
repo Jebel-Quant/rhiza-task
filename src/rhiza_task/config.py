@@ -166,6 +166,19 @@ class Config:
     """
 
     source_folder: str = "src"
+    # More Python the Python gates measure alongside `source_folder` (#272). `source_folder`
+    # stays *the* package -- `layers`, `dist-check` and the import walk still mean that one
+    # -- while `typecheck`, `security`, `deps`, `docs-coverage`, `complexity`, `semgrep`,
+    # the coverage floor and `rhiza-test`'s doctests read `source_folders` below and so
+    # measure these too. It exists because a repository shipping Python outside its package
+    # (jebel-quant/rhiza's release scripts under `bundles/`) had that code under ruff alone
+    # while every gate reported green.
+    #
+    # Empty by default, and then every task's argument vector is exactly what it was. Every
+    # entry is validated at load rather than guarded per task: an entry is always an explicit
+    # claim -- there is no default to tolerate the absence of, as there is for `src` -- so a
+    # typo or a folder holding no Python fails loudly instead of narrowing a gate in silence.
+    extra_source_folders: tuple[str, ...] = ()
     tests_folder: str = "tests"
     # The prose documentation tree, which ``docs-examples`` checks the fenced examples in.
     # A setting rather than a literal ``docs`` for the reason every other folder here is
@@ -410,6 +423,7 @@ class Config:
         # setting escapes the root, which presupposes there is a root to escape.
         self._validate_root()
         self._validate_folders()
+        self._validate_extra_source_folders()
 
     def _coerce_sequence_fields(self) -> None:
         """Turn a ``str`` or ``list`` on a ``tuple[str, ...]`` field into a tuple.
@@ -557,6 +571,55 @@ class Config:
             if not (root / value).resolve().is_relative_to(root):
                 msg = f"{name} must stay inside the repository root (got {value!r})"
                 raise ValueError(msg)
+
+    def _validate_extra_source_folders(self) -> None:
+        """Reject an :attr:`extra_source_folders` entry a Python gate could not measure.
+
+        Three ways an entry can measure nothing, each named in its own message: it escapes
+        the root (the containment :meth:`_validate_folders` gives the ``*_folder`` fields),
+        it is not a directory, or it holds no ``*.py`` -- the case ``PYTHON_SOURCE`` closes
+        for ``source_folder`` (#236), here at load because the entry is never a default.
+
+        Raises:
+            ValueError: When an entry escapes ``root``, is not a directory, or holds no
+                ``*.py``.
+        """
+        root = self.root.resolve()
+        for value in self.extra_source_folders:
+            target = (root / value).resolve()
+            if not target.is_relative_to(root):
+                problem = "must stay inside the repository root"
+            elif not target.is_dir():
+                problem = "is not a directory"
+            elif not any(target.rglob("*.py")):
+                problem = "holds no *.py"
+            else:
+                continue
+            msg = f"extra_source_folders entry {value!r} {problem}"
+            raise ValueError(msg)
+
+    @property
+    def source_folders(self) -> tuple[str, ...]:
+        """Return :attr:`source_folder` followed by :attr:`extra_source_folders`.
+
+        What the Python gates measure. With no extras it is the one-element tuple, so a
+        vector built from it is the vector built from ``source_folder`` alone.
+
+        Returns:
+            The folders, ``source_folder`` first.
+
+        Examples:
+            >>> import tempfile
+            >>> from pathlib import Path
+            >>> with tempfile.TemporaryDirectory() as tmp:
+            ...     (Path(tmp) / "scripts").mkdir()
+            ...     _ = (Path(tmp) / "scripts" / "run.py").write_text("")
+            ...     Config(root=Path(tmp)).source_folders
+            ...     Config(root=Path(tmp), extra_source_folders=("scripts",)).source_folders
+            ('src',)
+            ('src', 'scripts')
+        """
+        return (self.source_folder, *self.extra_source_folders)
 
     @property
     def folders(self) -> dict[str, str]:
