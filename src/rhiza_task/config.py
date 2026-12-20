@@ -580,11 +580,17 @@ class Config:
         it is not a directory, or it holds no ``*.py`` -- the case ``PYTHON_SOURCE`` closes
         for ``source_folder`` (#236), here at load because the entry is never a default.
 
+        And a fourth way it can break a gate instead (#274): an entry equal to, inside, or
+        containing ``source_folder`` or an earlier entry. Every gate is handed the same file
+        twice, and mypy stops with *source file found twice under different module names* --
+        loud, but at gate time and without naming the setting, so it is refused here.
+
         Raises:
-            ValueError: When an entry escapes ``root``, is not a directory, or holds no
-                ``*.py``.
+            ValueError: When an entry escapes ``root``, is not a directory, holds no
+                ``*.py``, or overlaps ``source_folder`` or another entry.
         """
         root = self.root.resolve()
+        claimed = {f"source_folder {self.source_folder!r}": (root / self.source_folder).resolve()}
         for value in self.extra_source_folders:
             target = (root / value).resolve()
             if not target.is_relative_to(root):
@@ -593,7 +599,10 @@ class Config:
                 problem = "is not a directory"
             elif not any(target.rglob("*.py")):
                 problem = "holds no *.py"
+            elif clash := _overlap(target, claimed):
+                problem = f"overlaps {clash}"
             else:
+                claimed[f"entry {value!r}"] = target
                 continue
             msg = f"extra_source_folders entry {value!r} {problem}"
             raise ValueError(msg)
@@ -762,6 +771,25 @@ class Config:
 
         known = {f.name for f in fields(cls)} - {"root"}
         return cls(root=root, **{k: v for k, v in raw.items() if k in known})
+
+
+def _overlap(target: Path, claimed: Mapping[str, Path]) -> str | None:
+    """Return the label of the first claimed folder ``target`` equals, sits in, or contains.
+
+    Containment is checked both ways, because both double-list a file: ``src/pkg`` under
+    ``src`` does, and so does ``.`` over ``src``.
+
+    Args:
+        target: A resolved folder about to be measured.
+        claimed: The folders already measured, by the label a message names them with.
+
+    Returns:
+        The clashing folder's label, or ``None`` when ``target`` overlaps none of them.
+    """
+    for label, folder in claimed.items():
+        if target.is_relative_to(folder) or folder.is_relative_to(target):
+            return label
+    return None
 
 
 _FIELD_NAMES = frozenset(f.name for f in fields(Config))

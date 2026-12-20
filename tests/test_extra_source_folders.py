@@ -88,6 +88,49 @@ class TestSetting:
         with pytest.raises(ValueError, match=rf"extra_source_folders entry '{re.escape(entry)}' {problem}"):
             Config.load(root=repo, extra_source_folders=(entry,))
 
+    @pytest.mark.parametrize(
+        ("entries", "named", "clash"),
+        [
+            (("src",), "src", "source_folder 'src'"),
+            (("src/rhiza_task/tasks",), "src/rhiza_task/tasks", "source_folder 'src'"),
+            ((".",), ".", "source_folder 'src'"),
+            (("scripts", "scripts"), "scripts", "entry 'scripts'"),
+        ],
+    )
+    def test_rejects_an_entry_that_overlaps_another_folder(
+        self, repo: Path, entries: tuple[str, ...], named: str, clash: str
+    ) -> None:
+        """An entry equal to, inside or containing a measured folder fails at load (#274).
+
+        Each would hand the gates one file twice, which mypy refuses with an error naming
+        no setting at all.
+
+        Args:
+            repo: The repository root.
+            entries: The listed folders.
+            named: The entry the message must name.
+            clash: The folder it overlaps, as the message labels it.
+        """
+        (repo / "src" / "rhiza_task" / "tasks").mkdir(parents=True)
+        (repo / "src" / "rhiza_task" / "tasks" / "go.py").write_text("")
+        (repo / "scripts").mkdir()
+        (repo / "scripts" / "release.py").write_text("")
+        pattern = rf"extra_source_folders entry '{re.escape(named)}' overlaps {re.escape(clash)}"
+        with pytest.raises(ValueError, match=pattern):
+            Config.load(root=repo, extra_source_folders=entries)
+
+    def test_accepts_folders_side_by_side(self, repo: Path) -> None:
+        """Two disjoint extras beside ``source_folder`` load: only overlap is refused.
+
+        Args:
+            repo: The repository root.
+        """
+        for name in ("scripts", "tools"):
+            (repo / name).mkdir()
+            (repo / name / "run.py").write_text("")
+        cfg = Config.load(root=repo, extra_source_folders=("scripts", "tools"))
+        assert cfg.source_folders == ("src", "scripts", "tools")
+
 
 class TestDefaultVectorsAreUnchanged:
     """No extras, no change: the vectors read as they did before the setting existed."""
