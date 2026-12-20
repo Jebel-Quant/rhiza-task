@@ -116,7 +116,7 @@ def semgrep(cfg: Config) -> None:
     # `--error` is what makes this a gate: without it semgrep prints its findings and exits
     # 0, so the task reported ok on any tree (#231). bundle-layer plants a finding and
     # asserts the non-zero exit, which is the half a unit test of the vector cannot see.
-    uvx("semgrep", "--error", "--config", str(rules), cfg.source_folder, cwd=cfg.root)
+    uvx("semgrep", "--error", "--config", str(rules), *cfg.source_folders, cwd=cfg.root)
 
 
 LYCHEE_INSTALL_URL = "https://lychee.cli.rs/installation/"
@@ -206,7 +206,8 @@ def rhiza_test(cfg: Config) -> None:
         *cfg.rhiza_checks,
         cwd=cfg.root,
         withs=_provider(cfg),
-        env={"RHIZA_DOCTEST_FOLDERS": cfg.source_folder},
+        # pytest-rhiza splits this on whitespace, so the extras ride along (#272).
+        env={"RHIZA_DOCTEST_FOLDERS": " ".join(cfg.source_folders)},
     )
 
 

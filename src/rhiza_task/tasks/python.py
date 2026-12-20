@@ -388,7 +388,7 @@ def coverage_args(cfg: Config) -> list[str]:
         The coverage flags.
     """
     return [
-        f"--cov={cfg.source_folder}",
+        *(f"--cov={folder}" for folder in cfg.source_folders),
         "--cov-report=term",
         "--cov-report=html:_tests/html-coverage",
         "--cov-report=json:_tests/coverage.json",
@@ -431,8 +431,8 @@ def typecheck(cfg: Config) -> None:
         # setting: ty has changed what a warning-only run exits with before, and a consumer on
         # another version would otherwise get a gate that shows warnings and passes. The flag
         # pins the meaning to "any diagnostic fails", whichever ty runs (jebel-quant/rhiza#1833).
-        ty_args = ("check", "--error-on-warning", cfg.source_folder)
-        args = ty_args if checker == "ty" else ("--strict", cfg.source_folder)
+        ty_args = ("check", "--error-on-warning", *cfg.source_folders)
+        args = ty_args if checker == "ty" else ("--strict", *cfg.source_folders)
         # The second asymmetry, and this one is not python.mk's: `ty` is provisioned at an
         # exact version and mypy is not. See `ty_version` in config.py for why -- both are
         # settings, so a consumer needing the other answer changes it rather than the task.
@@ -496,7 +496,7 @@ def security(cfg: Config) -> None:
     # empty setting means the bare name, which is whatever is newest. See config.py for why
     # bandit is pinned and the other gate tools are not (#242).
     pin = f"bandit{cfg.bandit_version}" if cfg.bandit_version else None
-    uvx("bandit", "-r", cfg.source_folder, "-ll", "-q", *ini, from_=pin, cwd=cfg.root)
+    uvx("bandit", "-r", *cfg.source_folders, "-ll", "-q", *ini, from_=pin, cwd=cfg.root)
 
 
 AUDIT_REQUIREMENTS = "_tests/audit-requirements.txt"
@@ -574,6 +574,7 @@ def deps(cfg: Config) -> None:
         Skip: When no contributed folder exists.
     """
     folders = [cfg.source_folder] if cfg.path("source_folder").is_dir() else []
+    folders += cfg.extra_source_folders
     ignores = list(cfg.deptry_ignore)
     if "marimo" in REGISTRY and cfg.path("marimo_folder").is_dir():
         folders.append(cfg.marimo_folder)
@@ -669,7 +670,7 @@ def docs_coverage(cfg: Config) -> None:
     Args:
         cfg: The resolved config.
     """
-    folders = [f for f in (cfg.source_folder, cfg.tests_folder) if (cfg.root / f).is_dir()]
+    folders = [f for f in (*cfg.source_folders, cfg.tests_folder) if (cfg.root / f).is_dir()]
     uv_run(
         "interrogate",
         "-vv",
@@ -726,7 +727,7 @@ def complexity(cfg: Config) -> Measured:
     # earlier run would be read as this run's verdict if radon failed to write.
     report.unlink(missing_ok=True)
 
-    uvx("radon", "cc", cfg.source_folder, "--json", "--output-file", str(report), cwd=cfg.root)
+    uvx("radon", "cc", *cfg.source_folders, "--json", "--output-file", str(report), cwd=cfg.root)
     if not report.is_file():
         raise Skip("radon wrote no report")
 
