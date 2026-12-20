@@ -114,7 +114,7 @@ exports one for every caller and deliberately leaves it empty for consumers, who
 | setting | default | what |
 |---|---|---|
 | `source_folder` | `src` | the package tree the gates measure |
-| `extra_source_folders` | `()` | more Python the Python gates measure alongside `source_folder`: `typecheck`, `security`, `deps`, `docs-coverage`, `complexity`, `semgrep`, the coverage floor and `rhiza-test`'s doctests. Each entry must be a directory inside the root holding `*.py`, or loading fails |
+| `extra_source_folders` | `()` | more Python the Python gates measure alongside `source_folder`: `typecheck`, `security`, `deps`, `docs-coverage`, `complexity`, `semgrep`, the coverage floor and `rhiza-test`'s doctests. Each entry must be a directory inside the root holding `*.py`, and must not equal, contain or sit inside `source_folder` or another entry, or loading fails |
 | `tests_folder` | `tests` | the test tree |
 | `docs_folder` | `docs` | the prose docs tree, whose examples `docs-examples` checks |
 | `marimo_folder` | `docs/notebooks` | Marimo notebooks, exported into the book |
