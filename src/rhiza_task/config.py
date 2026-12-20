@@ -247,13 +247,17 @@ class Config:
     # an empty value means the bare name -- whatever is newest, which is what both settings
     # replace.
     #
-    # ty is pinned and mypy is not, and the asymmetry belongs to the checkers rather than to
-    # this package. ty is 0.0.x and its diagnostics change between patch releases, so an
-    # unpinned `--with ty` makes the verdict a fact about the day the job ran: a consumer
-    # migrating to this CLI saw one warning locally, where the project's lock supplied ty
-    # 0.0.18 for `--with ty` to reuse, and twenty-four errors on a runner that had no ty to
-    # reuse -- same commit, different checker. mypy is post-1.0 and moves slowly enough that
-    # the same pin would mostly buy staleness. See jebel-quant/rhiza-task#170.
+    # Both checkers are pinned. ty is 0.0.x and its diagnostics change between patch
+    # releases, so an unpinned `--with ty` makes the verdict a fact about the day the job
+    # ran: a consumer migrating to this CLI saw one warning locally, where the project's lock
+    # supplied ty 0.0.18 for `--with ty` to reuse, and twenty-four errors on a runner that had
+    # no ty to reuse -- same commit, different checker. See jebel-quant/rhiza-task#170.
+    #
+    # mypy used to float, on the argument that a post-1.0 checker moves slowly enough that a
+    # pin would mostly buy staleness. mypy 2.5.0 disproved it: its sharper numpy inference
+    # turned `mypy --strict` red on three unchanged consumers (basanos, jquantstats,
+    # quadprog) the first time their CI ran after the release. `--strict` makes every new
+    # inference a possible new error, so the same test applies to it as to ty (#281).
     #
     # Moving the pin is a deliberate edit here, like the `pytest-benchmark` pin in
     # tasks/extras.py: both are places where the tool's *output* is the gate's meaning, so
@@ -287,7 +291,7 @@ class Config:
     # - semgrep (`semgrep`): the rules are the repository's own file. It is the gate a
     #   consumer opts into by shipping one, and it skips otherwise.
     ty_version: str = "==0.0.78"
-    mypy_version: str = ""
+    mypy_version: str = "==2.5.0"
     bandit_version: str = "==1.9.4"
 
     # Matched as substrings -- see ``--partial-match`` in the ``license`` task.
