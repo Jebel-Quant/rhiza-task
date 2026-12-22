@@ -299,7 +299,7 @@ reach the published book.
 | `marimo-validate` | `install` | check that every Marimo notebook runs |
 
 `book` aggregates the report-producing gates, copies `_tests/` into `docs/reports/`,
-exports every Marimo notebook to `docs/notebooks/*.html`, builds the site with
+exports every Marimo notebook to `docs/notebooks/*.html`, up to four at a time, builds the site with
 [zensical](https://github.com/zensical/zensical), and generates a coverage badge. It
 skips entirely without a `mkdocs.yml`.
 

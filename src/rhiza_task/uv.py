@@ -84,14 +84,17 @@ def _run(
     cwd: Path,
     env: Mapping[str, str] | None = None,
     unset: Sequence[str] = (),
+    grouped: bool = False,
 ) -> int:
-    """Run a command, streaming its output, and return the exit status.
+    """Run a command and return the exit status, streaming its output unless ``grouped``.
 
     Args:
         argv: The full argument vector.
         cwd: Working directory.
         env: Extra environment variables, merged over the current environment.
         unset: Variables to remove from the inherited environment, applied after ``env``.
+        grouped: Hold the output back and print it, below the command, once the process has
+            finished. For commands that run at the same time, whose lines would interleave.
 
     Returns:
         The process exit status.
@@ -111,7 +114,9 @@ def _run(
     # handles this with `unexport VIRTUAL_ENV`; this is the same fix.
     merged.pop("VIRTUAL_ENV", None)
     merged.setdefault("UV_NO_MODIFY_PATH", "1")
-    print(f"{BLUE}$ {' '.join(argv)}{RESET}", file=sys.stderr, flush=True)
+    echo = f"{BLUE}$ {' '.join(argv)}{RESET}\n"
+    if not grouped:
+        print(echo, end="", file=sys.stderr, flush=True)
     # `list(argv)` on its own line, not inlined into the call below. Inlined, the line held
     # two call nodes, and bandit runs every test against each: B603 fired on the subprocess
     # call and was suppressed, then returned None for `list(...)` and -- seeing B603 named in
@@ -119,7 +124,21 @@ def _run(
     # every clean run. The suppression is live: B603 is a real finding here, low severity and
     # so below `bandit -ll`'s threshold. Hence one call per line rather than a deletion.
     command = list(argv)
-    return subprocess.call(command, cwd=cwd, env=merged)  # noqa: S603  # nosec B603
+    if not grouped:
+        return subprocess.call(command, cwd=cwd, env=merged)  # noqa: S603  # nosec B603
+    done = subprocess.run(  # noqa: S603  # nosec B603
+        command,
+        cwd=cwd,
+        env=merged,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    # One print of one string, so that two threads finishing together cannot mix their blocks.
+    print(f"{echo}{done.stdout}", end="", file=sys.stderr, flush=True)
+    return done.returncode
 
 
 def uv(
@@ -207,6 +226,7 @@ def uv_run(
     uv_args: Sequence[str] = (),
     check: bool = True,
     env: Mapping[str, str] | None = None,
+    grouped: bool = False,
 ) -> int:
     """Run a tool against the project environment via ``uv run --with``.
 
@@ -233,6 +253,8 @@ def uv_run(
             wanting one of those should keep using them rather than spelling the flag here.
         check: Raise on non-zero rather than returning the status.
         env: Extra environment variables.
+        grouped: Print the output in one block at the end instead of streaming it, for calls
+            made from several threads. The notebook export is the one case.
 
     Returns:
         The exit status.
@@ -248,7 +270,7 @@ def uv_run(
     for w in withs:
         argv += ["--with", w]
     argv += [tool, *args]
-    code = _run(argv, cwd, env)
+    code = _run(argv, cwd, env, grouped=grouped)
     if check and code:
         raise Failed(code, f"{tool} failed")
     return code
