@@ -16,8 +16,10 @@ runner skips unregistered prerequisites, so all four stubs are gone.
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from ..config import Config
@@ -280,8 +282,22 @@ def _scrub_local_paths(root: Path, destination: Path) -> None:
             path.write_text(scrubbed, encoding="utf-8")
 
 
+MAX_NOTEBOOK_EXPORTS = 4
+"""How many notebooks are exported at once, at most.
+
+Each export is a process of its own that runs the whole notebook, with that notebook's
+memory and whatever threads its libraries start. Four matches a standard GitHub runner's
+cores; a workstation with more gains little, because the slowest notebook sets the time.
+"""
+
+
 def _export_notebooks(cfg: Config) -> None:
     """Export each notebook to a self-contained HTML file under ``docs/notebooks``.
+
+    Several run at once, because a book with many notebooks spent most of its build
+    exporting them one by one. They are independent: ``--sandbox`` gives each its own
+    environment, and each writes its own file. A failing export still fails the task, and
+    the exports that have not started by then are dropped.
 
     Args:
         cfg: The resolved config.
@@ -292,7 +308,13 @@ def _export_notebooks(cfg: Config) -> None:
         return
     destination = cfg.root / "docs" / "notebooks"
     destination.mkdir(parents=True, exist_ok=True)
-    for notebook in sorted(folder.glob("*.py")):
+
+    def export(notebook: Path) -> None:
+        """Export one notebook.
+
+        Args:
+            notebook: The notebook's source file.
+        """
         target = destination / f"{notebook.stem}.html"
         print(f"[INFO] exporting {notebook.name} -> {target}")
         uv_run(
@@ -305,7 +327,13 @@ def _export_notebooks(cfg: Config) -> None:
             str(target),
             cwd=folder,
             withs=("marimo",),
+            grouped=True,
         )
+
+    workers = min(MAX_NOTEBOOK_EXPORTS, os.cpu_count() or 1)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        # `list` because `map` is lazy about results: without it a `Failed` would be lost.
+        list(pool.map(export, sorted(folder.glob("*.py"))))
 
 
 _NAV_KEY = re.compile(r"^nav:\s*(?:#.*)?$")

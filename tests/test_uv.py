@@ -93,6 +93,39 @@ def test_uv_run_can_bypass_the_project(spy: list[dict[str, object]], tmp_path: P
     assert spy[0]["argv"][:4] == ["/fake/uv", "run", "--no-project", "--with"]
 
 
+def test_grouped_output_is_printed_in_one_block(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``grouped`` collects both streams, prints them below the command and keeps the status.
+
+    Args:
+        monkeypatch: pytest's patcher.
+        tmp_path: Working directory.
+        capsys: pytest's output capture.
+    """
+    seen: dict[str, object] = {}
+
+    def fake_run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        """Record how the process was started and return a failure with output.
+
+        Args:
+            argv: The argument vector.
+            **kwargs: The options passed to ``subprocess.run``.
+
+        Returns:
+            A completed process with exit status 3.
+        """
+        seen.update(kwargs)
+        return subprocess.CompletedProcess(argv, 3, stdout="first\nsecond\n")
+
+    monkeypatch.setattr(uv_module.subprocess, "run", fake_run)
+    monkeypatch.setattr(uv_module, "_bin", lambda name, env_var: f"/fake/{name}")
+    assert uv_module.uv_run("marimo", "export", cwd=tmp_path, check=False, grouped=True) == 3
+    assert seen["stderr"] == subprocess.STDOUT
+    err = capsys.readouterr().err
+    assert err.index("/fake/uv run marimo export") < err.index("first\nsecond\n")
+
+
 def test_uv_run_can_pin_the_interpreter(spy: list[dict[str, object]], tmp_path: Path) -> None:
     """``--python`` precedes ``--no-project``, which ``update`` relies on together.
 

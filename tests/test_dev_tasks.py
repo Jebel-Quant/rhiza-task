@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+import threading
 from pathlib import Path
 
 import pytest
@@ -338,8 +339,62 @@ class TestBookHelpers:
         (folder / "beta.py").write_text("")
         book_tasks._export_notebooks(cfg)
         exports = [c for c in recorder.calls if c.tool == "marimo"]
-        assert len(exports) == 2
-        assert Path(exports[0].flags[-1]) == cfg.root / "docs" / "notebooks" / "alpha.html"
+        # A set, because the exports run at the same time and may be recorded in either order.
+        assert {Path(call.flags[-1]) for call in exports} == {
+            cfg.root / "docs" / "notebooks" / "alpha.html",
+            cfg.root / "docs" / "notebooks" / "beta.html",
+        }
+        assert all(call.kwargs["grouped"] is True for call in exports)
+
+    def test_notebooks_are_exported_at_the_same_time(self, cfg: Config, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Two exports overlap: each waits for the other, which a plain loop never satisfies.
+
+        Args:
+            cfg: The resolved config.
+            monkeypatch: pytest's patcher.
+        """
+        folder = cfg.path("marimo_folder")
+        folder.mkdir(parents=True)
+        (folder / "alpha.py").write_text("")
+        (folder / "beta.py").write_text("")
+        meeting = threading.Barrier(2, timeout=10)
+        monkeypatch.setattr(book_tasks.os, "cpu_count", lambda: 2)
+        monkeypatch.setattr(book_tasks, "uv_run", lambda *args, **kwargs: meeting.wait())
+        book_tasks._export_notebooks(cfg)
+        assert not meeting.broken
+
+    def test_a_failing_notebook_fails_the_export(self, cfg: Config, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A failure in a worker thread reaches the task instead of being swallowed.
+
+        Args:
+            cfg: The resolved config.
+            monkeypatch: pytest's patcher.
+        """
+        folder = cfg.path("marimo_folder")
+        folder.mkdir(parents=True)
+        (folder / "alpha.py").write_text("")
+        (folder / "beta.py").write_text("")
+
+        def fail_beta(*args: str, **kwargs: object) -> int:
+            """Fail for one notebook only.
+
+            Args:
+                *args: The marimo arguments.
+                **kwargs: Ignored.
+
+            Returns:
+                Zero for the other notebook.
+
+            Raises:
+                Failed: For ``beta.py``.
+            """
+            if "beta.py" in args:
+                raise Failed(1, "marimo failed")
+            return 0
+
+        monkeypatch.setattr(book_tasks, "uv_run", fail_beta)
+        with pytest.raises(Failed, match="marimo failed"):
+            book_tasks._export_notebooks(cfg)
 
     def test_serve_serves_the_built_output(self, cfg: Config, recorder: Recorder) -> None:
         """The HTTP server runs inside the book output folder.
