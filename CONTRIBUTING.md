@@ -100,8 +100,8 @@ reason. Run one layer's cases locally with `uv run --group test pytest integrati
 ## House style
 
 The comments in this repository are unusually dense, and that is the convention. The rule
-they follow: **say why, especially when the code looks wrong.** A flat `if ... raise`
-sequence that radon scores C, a `# nosec`, a version pinned one patch above upstream — each
+they follow: **say why, especially when the code looks wrong.** A `--partial-match`
+flag, a `# nosec`, a version pinned one patch above upstream — each
 carries the bug it prevents or the decision it records. When you change such code, change the
 comment with it; a stale comment is worse than none.
 

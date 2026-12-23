@@ -180,13 +180,6 @@ def run(names: list[str], cfg: Config) -> Run:
     return run_state
 
 
-# This function ranks C, and that is one branch per *outcome* a task can have: already
-# seen, unknown, blocked by a prerequisite, skipped, skipped under --strict, failed, ok.
-# Each writes exactly one line of the run summary, so the branch count is the size of
-# :class:`Status` plus the two early returns -- flat dispatch over a closed set, and
-# deliberate. Splitting it would put the outcomes in two places. What happens *before* an
-# outcome is decided -- guards, the body, a zero count -- is :func:`_measure`'s, which is
-# why the guard loop moved there rather than a zero-count branch being added here.
 def _run_one(name: str, cfg: Config, state: Run) -> None:
     """Run one task after its prerequisites, recording the outcome.
 
@@ -204,24 +197,39 @@ def _run_one(name: str, cfg: Config, state: Run) -> None:
 
     for need in spec.needs:
         _run_one(need, cfg, state)
+    state.results.append(_outcome(spec, cfg, state))
+
+
+# Three functions, one question each: `_run_one` decides whether and when a task runs,
+# `_outcome` which :class:`Status` it ends with, and `_measure` whether it measured anything.
+# Every outcome is decided here and recorded by the single append above, so a new
+# :class:`Status` is one branch in this function. Returning the result rather than appending
+# it is what keeps it that way: each path has to produce exactly one line of the summary.
+def _outcome(spec: Task, cfg: Config, state: Run) -> Result:
+    """Run one task whose prerequisites have been attempted, and say how it ended.
+
+    Args:
+        spec: The task.
+        cfg: The resolved config.
+        state: The invocation state, read for the prerequisites' outcomes.
+
+    Returns:
+        The task's one result.
+    """
     blocked = [n for n in spec.needs if state.status_of(n) in {Status.FAILED, Status.BLOCKED}]
     if blocked:
-        state.results.append(Result(spec.name, Status.BLOCKED, f"prerequisite failed: {', '.join(blocked)}"))
-        return
-
+        return Result(spec.name, Status.BLOCKED, f"prerequisite failed: {', '.join(blocked)}")
     try:
         measured = _measure(spec, cfg)
     except Skip as exc:
         # The strict switch is the whole reason Skip is a distinct outcome rather than a
         # warning printed on the way to exit 0.
         if cfg.strict:
-            state.results.append(Result(spec.name, Status.FAILED, f"skipped under --strict: {exc}"))
-        else:
-            state.results.append(Result(spec.name, Status.SKIPPED, str(exc)))
+            return Result(spec.name, Status.FAILED, f"skipped under --strict: {exc}")
+        return Result(spec.name, Status.SKIPPED, str(exc))
     except Failed as exc:
-        state.results.append(Result(spec.name, Status.FAILED, str(exc), exc.code))
-    else:
-        state.results.append(Result(spec.name, Status.OK, measured=measured))
+        return Result(spec.name, Status.FAILED, str(exc), exc.code)
+    return Result(spec.name, Status.OK, measured=measured)
 
 
 def _measure(spec: Task, cfg: Config) -> Measured | None:
