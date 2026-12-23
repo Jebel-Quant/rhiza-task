@@ -600,17 +600,23 @@ and a count from a glob this package ran itself would only repeat what the guard
 
 ## `all` is not everything
 
-`all` is the aggregate CI runs, and two registered tasks sit outside it on purpose, so a
-reader can tell "skipped deliberately" from "forgotten":
+`all` is the aggregate CI runs, and what it runs is its row in each layer's table above,
+plus the prerequisites of those gates. Everything else sits outside it on purpose, and the
+reasons are here so a reader can tell "skipped deliberately" from "forgotten":
 
 - **`semgrep`** — no `all` names it. Upstream rhiza runs it on a weekly cadence, not per
   pull request.
-- **`complexity`** and **`docs-examples`** — adding either to `all` would fail builds in
-  repositories that changed nothing, so a repo opts in by naming it in its own CI, which
-  is what this one does.
+- **`complexity`**, **`coverage`**, **`docs-examples`**, **`links`**, **`audit`**, **`sbom`**,
+  **`dist-check`**, **`test-lowest`** and **`test-minimal`** — `all` is what every consumer's
+  CI invokes, so adding any of these to it could fail builds in repositories that changed
+  nothing. A repo opts in by naming the ones it wants in its own CI.
+- **`test-pyproject`** — `rhiza-test` already runs the same checks. This is the verbose form,
+  for reading a failure.
+- **the testing extras** — a project can take the gates without also declaring an opinion on
+  benchmarks, stress runs or property-based tests.
+- **the Book and Dev tasks, and `todos`** — they build, serve, report or tidy rather than
+  judge the source. `setup` is the exception that does run, as a prerequisite of `install`.
 - **`update`** — it *changes* the repository rather than measuring it, which is the opposite
   of what an aggregate of gates is for. A sync inside `all` would mean `rhiza-task all`
   rewriting managed files mid-run.
 - **the bundle-owned sections** — none is a gate, as above.
-
-Anything else registered *is* in `all` for its layer.
