@@ -64,8 +64,8 @@ ORDER: list[str] = []
 def test_shared_prerequisite_runs_once(cfg: Config, graph: None) -> None:
     """A diamond runs its base exactly once.
 
-    Without this, ``rhiza-task all`` would sync the environment eight times: eleven tasks
-    name ``install`` and ``all`` names eight of them.
+    Without this, ``rhiza-task all`` would sync the environment once for every gate it
+    names that needs ``install``, which is most of them.
 
     Args:
         cfg: The resolved config.

@@ -299,13 +299,10 @@ jobs:
       # it back; `uvx radon cc src -a -s` was a command a human had to remember to run.
       #
       # The figure the gate compares against that ceiling is the worst *block* radon reports,
-      # and radon's blocks include classes: the highest is currently the `Guard` class at
-      # C (14), one above `Guard.check` and `Config.__post_init__` at C (13). So the headroom
-      # is one, not the two settings' worth the `__post_init__` note's "roughly two more
-      # settings" might suggest -- that sentence is about how many *settings* fit before the
-      # flat form stops paying for itself, which is a different question from how much room
-      # the gate has left. Worth stating which number this tracks, because the class figure
-      # and the worst-function figure differ and only one of them fails the build.
+      # and radon's blocks include classes, so the class figure and the worst-function figure
+      # can differ and either one can fail the build. `uvx radon cc src -a -s` prints the live
+      # figures, and so how much headroom is left; they are not repeated here because nothing
+      # would read them back.
       #
       # `!cancelled()` for the reason the ruff job's two halves have it: a complexity finding
       # and a gate failure are independent, and reporting one at a time costs a round trip.
@@ -393,10 +390,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: uvx --with pytest mypy --strict --exclude 'integration/fixtures/' integration
 
-  # The Rust and Go layers are 165 statements at 100% coverage, and every one of those
-  # statements is covered by an *argument-vector assertion*: conftest.py patches uv.py's four
-  # entry points and the tests assert on what would have run. That is the point of the
-  # package and not a shortcut -- but it means a vector that is well-formed and *wrong*, a
+  # The Rust and Go layers are at 100% coverage, and every one of their statements is
+  # covered by an *argument-vector assertion*: conftest.py patches uv.py's entry points and
+  # the tests assert on what would have run. That is the point of the package and not a
+  # shortcut -- but it means a vector that is well-formed and *wrong*, a
   # flag cargo rejects or a subcommand renamed upstream, passes every gate in this
   # repository and breaks in the first consumer that has the toolchain installed.
   #
