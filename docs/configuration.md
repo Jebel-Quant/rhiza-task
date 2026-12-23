@@ -86,6 +86,11 @@ the file, and exits 2. That catches a misspelled threshold, which would otherwis
 default in force on a green run. The environment and `.rhiza/.env` are not checked, because
 both carry names that belong to other tools.
 
+A *value* of the wrong type is an error in every layer, and the message names the setting. In
+TOML that means quoting text and not quoting numbers: `python_version = "3.13"`, but
+`coverage_fail_under = 95`. In the environment and `.rhiza/.env` everything is text, so the
+setting decides how it is read.
+
 ## Reading a resolved value
 
 `print` replaces make's `print-%` pattern rule, and collapses all six layers to the one

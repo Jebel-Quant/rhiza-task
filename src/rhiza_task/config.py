@@ -57,7 +57,9 @@ looked like.
 
 from __future__ import annotations
 
+import contextlib
 import json
+import math
 import os
 import tomllib
 from collections.abc import Callable, Mapping, Sequence
@@ -410,7 +412,8 @@ class Config:
         validated setting" stop being an open-ended growth rule.
 
         Raises:
-            ValueError: When ``typechecker`` is not one of ty, mypy, both, either of
+            ValueError: When a value is not of its field's type,
+                ``typechecker`` is not one of ty, mypy, both, either of
                 ``coverage_fail_under`` and ``docs_coverage_fail_under`` is outside 0-100,
                 ``complexity_max`` is below 1, ``test_timeout`` is negative,
                 ``layers`` names a layer that does not exist, :attr:`root` is not an
@@ -418,6 +421,8 @@ class Config:
                 for its own settings and documents the message it uses.
         """
         self._coerce_sequence_fields()
+        # Before every other check, because each of those assumes a value of its field's type.
+        self._validate_types()
         self._validate_layers()
         self._validate_typechecker()
         self._validate_coverage()
@@ -432,14 +437,13 @@ class Config:
     def _coerce_sequence_fields(self) -> None:
         """Turn a ``str`` or ``list`` on a ``tuple[str, ...]`` field into a tuple.
 
-        :func:`_coerce` sees a string without knowing which field it is destined for, so it
-        can only recognise the two shapes that announce themselves -- a JSON array and a
-        ``;``-separated list. Everything else it leaves as a ``str``, and a ``str`` reaching
-        a ``tuple[str, ...]`` field is splatted one *character* per argument at the call
-        site: ``UV_SYNC_ARGS="--group test"`` became ``uv sync - - g r o u p``.
+        :func:`_coerce` splits only the two shapes that announce themselves -- a JSON array
+        and a ``;``-separated list. Everything else it leaves as a ``str``, and a ``str``
+        reaching a ``tuple[str, ...]`` field is splatted one *character* per argument at the
+        call site: ``UV_SYNC_ARGS="--group test"`` became ``uv sync - - g r o u p``.
 
-        The field's type is known here and nowhere lower, so this is where a string becomes
-        a tuple. Splitting on whitespace is the make layer's own format -- python.mk
+        A TOML string and a keyword argument never pass through :func:`_coerce`, so this is
+        the one place that sees them all. Splitting on whitespace is the make layer's own format -- python.mk
         documented ``LICENSE_IGNORE_PACKAGES`` as space-separated and ``RHIZA_CHECKS``
         accumulated space-separated module names -- so a ``.rhiza/.env`` written for make
         keeps working, as does the ``UV_SYNC_ARGS`` that rhiza's synced
@@ -453,6 +457,22 @@ class Config:
                 object.__setattr__(self, f.name, tuple(value.split()))
             elif isinstance(value, list):
                 object.__setattr__(self, f.name, tuple(value))
+
+    def _validate_types(self) -> None:
+        """Reject a value that is not of its field's type, naming the field.
+
+        The annotations are not enforced at runtime, and a value of the wrong type used to
+        go wrong wherever it was first used: ``source_folder = 5`` was a ``TypeError`` from
+        :mod:`pathlib`, and ``license_fail_on = 5`` one from the ``license`` task (#296).
+
+        Raises:
+            ValueError: When a value does not fit its field.
+        """
+        for name, kind in _FIELD_TYPES.items():
+            value = getattr(self, name)
+            if kind in _TYPE_CHECKS and not _TYPE_CHECKS[kind][1](value):
+                msg = f"{name} must be {_TYPE_CHECKS[kind][0]} (got {value!r})"
+                raise ValueError(msg)
 
     def _validate_layers(self) -> None:
         """Default :attr:`layers` and :attr:`rhiza_checks` from the repository, then check them.
@@ -484,30 +504,6 @@ class Config:
             msg = f"typechecker must be one of {', '.join(TYPECHECKERS)} (got {self.typechecker!r})"
             raise ValueError(msg)
 
-    def _integer(self, name: str) -> int:
-        """Return a numeric setting as an int, naming the setting when it is not one.
-
-        A bare ``int()`` raises too, but its message quotes the value and not the setting, so
-        ``coverage_fail_under = "high"`` read as a fault in the CLI rather than in the
-        manifest. ``TypeError`` is caught with it because a TOML array arrives here as a
-        tuple, which ``int`` rejects by type rather than by value.
-
-        Args:
-            name: The field to read.
-
-        Returns:
-            The value as an int.
-
-        Raises:
-            ValueError: When the value cannot be read as an int.
-        """
-        value = getattr(self, name)
-        try:
-            return int(value)
-        except (TypeError, ValueError) as exc:
-            msg = f"{name} must be a number (got {value!r})"
-            raise ValueError(msg) from exc
-
     def _validate_coverage(self) -> None:
         """Reject a coverage floor that is not a percentage.
 
@@ -518,11 +514,12 @@ class Config:
 
         Raises:
             ValueError: When ``coverage_fail_under`` or ``docs_coverage_fail_under`` is
-                not a number, or is outside 0-100.
+                outside 0-100.
         """
         for name in ("coverage_fail_under", "docs_coverage_fail_under"):
-            if not 0 <= self._integer(name) <= 100:
-                msg = f"{name} must be a percentage (got {getattr(self, name)!r})"
+            value = getattr(self, name)
+            if not 0 <= value <= 100:
+                msg = f"{name} must be a percentage (got {value!r})"
                 raise ValueError(msg)
 
     def _validate_complexity_max(self) -> None:
@@ -532,9 +529,9 @@ class Config:
         rather than a very strict policy.
 
         Raises:
-            ValueError: When ``complexity_max`` is not a number, or is below 1.
+            ValueError: When ``complexity_max`` is below 1.
         """
-        if self._integer("complexity_max") < 1:
+        if self.complexity_max < 1:
             msg = f"complexity_max must be at least 1 (got {self.complexity_max!r})"
             raise ValueError(msg)
 
@@ -545,9 +542,9 @@ class Config:
         no meaning there, and is a typo rather than a policy.
 
         Raises:
-            ValueError: When ``test_timeout`` is not a number, or is negative.
+            ValueError: When ``test_timeout`` is negative.
         """
-        if self._integer("test_timeout") < 0:
+        if self.test_timeout < 0:
             msg = f"test_timeout must be 0 (off) or a number of seconds (got {self.test_timeout!r})"
             raise ValueError(msg)
 
@@ -822,6 +819,23 @@ def _overlap(target: Path, claimed: Mapping[str, Path]) -> str | None:
 _FIELD_NAMES = frozenset(f.name for f in fields(Config))
 """Every field name, for :meth:`Config.field_for`. Built once rather than per variable."""
 
+_FIELD_TYPES = {f.name: str(f.type) for f in fields(Config)}
+"""Each field's annotation, as the string ``from __future__ import annotations`` makes it."""
+
+_TYPE_CHECKS: dict[str, tuple[str, Callable[[Any], bool]]] = {
+    "str": ("text", lambda v: isinstance(v, str)),
+    # A bool is an int to `isinstance`, and `coverage_fail_under = true` is not a floor of 1.
+    # A float is allowed because coverage accepts one: `99.5` is a floor somebody may have.
+    "int": (
+        "a number",
+        lambda v: not isinstance(v, bool) and (isinstance(v, int) or (isinstance(v, float) and math.isfinite(v))),
+    ),
+    "bool": ("true or false", lambda v: isinstance(v, int) and v in (0, 1)),
+    "tuple[str, ...]": ("a list of text", lambda v: isinstance(v, tuple) and all(isinstance(p, str) for p in v)),
+}
+"""What a message calls each type, and whether a value has it. ``root`` is a ``Path``, set by
+the caller rather than by a settings file, and is checked by :meth:`Config._validate_root`."""
+
 
 def _from_env_file(path: Path) -> dict[str, Any]:
     """Read ``.rhiza/.env``.
@@ -849,7 +863,8 @@ def _from_env_file(path: Path) -> dict[str, Any]:
     """
     if not path.is_file():
         return {}
-    return {Config.field_for(k): _coerce(v) for k, v in dotenv_values(path).items() if v and v.strip()}
+    # `KEY` with no `=` parses as None; an empty string is dropped like any other.
+    return _from_environ({k: v or "" for k, v in dotenv_values(path).items()})
 
 
 def _from_manifest(path: Path) -> dict[str, Any]:
@@ -928,9 +943,7 @@ def _table(path: Path, select: Callable[[dict[str, Any]], Any]) -> dict[str, Any
     if unknown:
         msg = f"unknown setting(s) in {path.name}: {', '.join(unknown)}"
         raise ValueError(msg)
-    return {
-        k.replace("-", "_"): tuple(v) if isinstance(v, list) else v for k, v in table.items() if not isinstance(v, dict)
-    }
+    return {k.replace("-", "_"): tuple(v) if isinstance(v, list) else v for k, v in table.items()}
 
 
 def _from_environ(environ: Mapping[str, str]) -> dict[str, Any]:
@@ -960,29 +973,44 @@ def _from_environ(environ: Mapping[str, str]) -> dict[str, Any]:
 
     """
     settings = ((Config.field_for(k), v) for k, v in environ.items())
-    return {k: _coerce(v) for k, v in settings if k in _FIELD_NAMES and v.strip()}
+    return {k: _coerce(k, v) for k, v in settings if k in _FIELD_NAMES and v.strip()}
 
 
-def _coerce(value: str) -> Any:
-    """Turn a string setting into the field's type.
+def _coerce(name: str, value: str) -> Any:
+    """Turn a string setting into its field's type, as far as the string allows.
 
     Three shapes exist in ``.rhiza/.env`` today and all must keep parsing: a JSON array
     (``RHIZA_CI_OS_MATRIX=["ubuntu-latest","macos-latest"]``), a semicolon-separated list
     (``LICENSE_FAIL_ON=GPL;LGPL;AGPL``), and a plain scalar.
 
+    Which shape applies is decided by the field, not guessed from the text. It used to be
+    guessed, so ``DOCKER_IMAGE=2024`` arrived as an int (#296). A string that does not fit
+    its field is returned as it is, for :meth:`Config._validate_types` to report.
+
     Args:
+        name: The field the value is for.
         value: The raw string.
 
     Returns:
         A ``str``, ``int``, ``bool`` or ``tuple[str, ...]``.
+
+    Raises:
+        ValueError: When a list setting opens with ``[`` and is not a JSON array.
     """
     value = value.strip()
-    if value.startswith("["):
-        return tuple(json.loads(value))
-    if ";" in value:
-        return tuple(p for p in value.split(";") if p)
-    if value.lower() in {"true", "false"}:
+    kind = _FIELD_TYPES[name]
+    if kind == "tuple[str, ...]":
+        if value.startswith("["):
+            try:
+                return tuple(json.loads(value))
+            except ValueError as exc:
+                msg = f"{name} is not a valid JSON list (got {value!r})"
+                raise ValueError(msg) from exc
+        return tuple(p for p in value.split(";") if p) if ";" in value else value
+    if kind == "bool" and value.lower() in {"true", "false"}:
         return value.lower() == "true"
-    if value.lstrip("-").isdigit():
-        return int(value)
+    if kind in {"bool", "int"}:
+        # `1` and `0` stay ints on a bool field, which is how `RHIZA_STRICT=1` is spelled.
+        with contextlib.suppress(ValueError):
+            return int(value)
     return value
