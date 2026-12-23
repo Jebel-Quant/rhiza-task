@@ -92,7 +92,7 @@ updates:
 #     to prevent. There is no `pre-commit` ecosystem here to move the second half, so
 #     neither moves automatically. Bump both in one commit, carrying whatever fixes the
 #     new rules want.
-#   * `version: "0.11.16"` in every setup-uv step, which pins the uv *binary* rather than
+#   * `version: "0.14.0"` in every setup-uv step, which pins the uv *binary* rather than
 #     the action. It must stay equal to the uv that rhiza_release.yml builds and publishes
 #     with, for the reason ci.yml's first job records: a gate that passes on one uv and a
 #     release built on another is a resolver difference nothing would catch.
