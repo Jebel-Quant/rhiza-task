@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import fields
 from pathlib import Path
 
@@ -345,9 +346,9 @@ def test_invalid_coverage_threshold_fails_at_load(tmp_path: Path, field: str) ->
 def test_a_non_numeric_value_names_its_setting(tmp_path: Path, field: str, value: object) -> None:
     """A numeric setting that is not a number is reported by name, not by ``int()``'s message.
 
-    The fields come from the dataclass, so a numeric setting added without going through
-    ``_integer`` fails here. The tuple is what a TOML array becomes, which ``int`` refuses
-    with ``TypeError`` rather than ``ValueError`` (#288).
+    The fields come from the dataclass, so a numeric setting added later is covered. The
+    tuple is what a TOML array becomes, which ``int`` refuses with ``TypeError`` rather than
+    ``ValueError`` (#288).
 
     Args:
         tmp_path: The repository root.
@@ -356,6 +357,120 @@ def test_a_non_numeric_value_names_its_setting(tmp_path: Path, field: str, value
     """
     with pytest.raises(ValueError, match=f"{field} must be a number"):
         Config.load(root=tmp_path, **{field: value})
+
+
+@pytest.mark.parametrize("field", [f.name for f in fields(Config) if f.name != "root"])
+def test_a_table_given_for_a_setting_names_it(tmp_path: Path, field: str) -> None:
+    """``[tool.rhiza-task.coverage_fail_under]`` is an error, not an absent setting.
+
+    Tables used to be filtered out on the way in, so the floor stayed at its default on a
+    green run (#296). No setting is a table, so every field but ``root`` is tried.
+
+    Args:
+        tmp_path: The repository root.
+        field: The setting under test.
+    """
+    (tmp_path / "pyproject.toml").write_text(f"[tool.rhiza-task.{field}]\nvalue = 100\n")
+    with pytest.raises(ValueError, match=f"^{field} must be "):
+        Config.load(root=tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("line", "message"),
+    [
+        ("source_folder = 5", "source_folder must be text (got 5)"),
+        ("python_version = 3.13", "python_version must be text (got 3.13)"),
+        ("license_fail_on = 5", "license_fail_on must be a list of text (got 5)"),
+        ('license_fail_on = ["GPL", 5]', "license_fail_on must be a list of text (got ('GPL', 5))"),
+        ("coverage_fail_under = true", "coverage_fail_under must be a number (got True)"),
+        ("coverage_fail_under = nan", "coverage_fail_under must be a number (got nan)"),
+        ('complexity_max = "15"', "complexity_max must be a number (got '15')"),
+        ('deploy_pages = "no"', "deploy_pages must be true or false (got 'no')"),
+        ("deploy_pages = 2", "deploy_pages must be true or false (got 2)"),
+    ],
+)
+def test_a_toml_value_of_the_wrong_type_names_its_setting(tmp_path: Path, line: str, message: str) -> None:
+    """TOML values arrive typed, so a wrong type is the author's and is reported as such.
+
+    Args:
+        tmp_path: The repository root.
+        line: The setting as written.
+        message: The whole error.
+    """
+    (tmp_path / "rhiza.toml").write_text(f"{line}\n")
+    with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
+        Config.load(root=tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "message"),
+    [
+        ("RHIZA_CI_OS_MATRIX", "[ubuntu-latest]", "ci_os_matrix is not a valid JSON list (got '[ubuntu-latest]')"),
+        ("RHIZA_CI_OS_MATRIX", "[1]", "ci_os_matrix must be a list of text (got (1,))"),
+        ("COVERAGE_FAIL_UNDER", "high", "coverage_fail_under must be a number (got 'high')"),
+        ("RHIZA_STRICT", "yes", "strict must be true or false (got 'yes')"),
+    ],
+)
+@pytest.mark.parametrize("layer", ["dotenv", "environment"])
+def test_a_string_that_does_not_fit_its_setting_names_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, layer: str, name: str, value: str, message: str
+) -> None:
+    """The two string layers report a value they cannot read, by the setting's name.
+
+    Args:
+        tmp_path: The repository root.
+        monkeypatch: pytest's patcher.
+        layer: Which of the two carries the value.
+        name: The variable.
+        value: Its raw text.
+        message: The whole error.
+    """
+    if layer == "dotenv":
+        (tmp_path / ".rhiza").mkdir()
+        (tmp_path / ".rhiza" / ".env").write_text(f"{name}={value}\n")
+    else:
+        monkeypatch.setenv(name, value)
+    with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
+        Config.load(root=tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "field", "expected"),
+    [
+        ("DOCKER_IMAGE", "2024", "docker_image", "2024"),
+        ("TEMPLATE_REF", "true", "template_ref", "true"),
+        ("GO_FLAGS", "5", "go_flags", ("5",)),
+        ("RHIZA_STRICT", "1", "strict", True),
+        ("RHIZA_STRICT", "0", "strict", False),
+        ("RHIZA_STRICT", "True", "strict", True),
+        ("COVERAGE_FAIL_UNDER", "95", "coverage_fail_under", 95),
+    ],
+)
+def test_the_setting_decides_how_a_string_is_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, value: str, field: str, expected: object
+) -> None:
+    """Digits are a number only for a numeric setting; an image may be called ``2024``.
+
+    Args:
+        tmp_path: The repository root.
+        monkeypatch: pytest's patcher.
+        name: The variable.
+        value: Its raw text.
+        field: The setting it reaches.
+        expected: What the setting should hold.
+    """
+    monkeypatch.setenv(name, value)
+    assert getattr(Config.load(root=tmp_path), field) == expected
+
+
+def test_a_fractional_coverage_floor_still_loads(tmp_path: Path) -> None:
+    """``coverage_fail_under = 99.5`` worked before types were checked, and coverage takes it.
+
+    Args:
+        tmp_path: The repository root.
+    """
+    (tmp_path / "rhiza.toml").write_text("coverage_fail_under = 99.5\n")
+    assert Config.load(root=tmp_path).coverage_fail_under == 99.5
 
 
 def test_the_docstring_floor_defaults_to_a_hundred(tmp_path: Path) -> None:
