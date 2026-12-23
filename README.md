@@ -63,13 +63,14 @@ fresh Python clone needs uv and nothing else; the Rust and Go layers call the `c
 
 | section | tasks |
 |---|---|
-| Python | `install` `test` `test-lowest` `test-minimal` `coverage` `typecheck` `security` `deps` `license` `docs-coverage` `dist-check` `sbom` `all` |
-| Rust | `install` `cargo-tools` `test` `coverage` `typecheck` `security` `deps` `license` `docs-coverage` `dist-check` `sbom` `all` |
-| Go | `install` `go-tools` `test` `coverage` `typecheck` `security` `deps` `license` `docs-coverage` `dist-check` `sbom` `all` |
-| Quality | `fmt` `semgrep` `rhiza-test` `test-pyproject` `todos` `complexity` `docs-examples` |
+| Python | `install` `test` `test-lowest` `test-minimal` `coverage` `typecheck` `security` `audit` `deps` `license` `docs-coverage` `dist-check` `sbom` `all` |
+| Rust | `install` `cargo-tools` `test` `coverage` `typecheck` `complexity` `security` `deps` `license` `docs-coverage` `dist-check` `sbom` `all` |
+| Go | `install` `go-tools` `test` `coverage` `typecheck` `complexity` `security` `deps` `license` `docs-coverage` `dist-check` `sbom` `all` |
+| Quality | `fmt` `semgrep` `rhiza-test` `test-pyproject` `todos` `links` `complexity` `docs-examples` |
 | Testing extras | `benchmark` `hypothesis-test` `stress` |
-| Book | `book` `serve` `marimo` `marimo-validate` |
-| Dev | `doctor` `clean` |
+| Book | `book` `book-nav` `serve` `marimo` `marimo-validate` |
+| Dev | `doctor` `clean` `setup` |
+| Template | `update` |
 | GitHub Helpers | `view-prs` `view-issues` `failed-workflows` `workflow-status` `latest-release` `whoami` |
 | Docker | `docker-build` `docker-run` `docker-clean` |
 | Git LFS | `lfs-install` `lfs-pull` `lfs-track` `lfs-status` |
@@ -157,7 +158,7 @@ build rather than quietly outdating this page.
 | page | what is there |
 |---|---|
 | [Getting Started](https://jebel-quant.github.io/rhiza-task/getting_started/) | exit-code semantics, the `Makefile` shim, when `--strict` is the right setting |
-| [Tasks](https://jebel-quant.github.io/rhiza-task/tasks/) | every task in all three layers, what each guards on, and why two sit outside `all` |
+| [Tasks](https://jebel-quant.github.io/rhiza-task/tasks/) | every task in all three layers, what each guards on, and why some sit outside `all` |
 | [Configuration](https://jebel-quant.github.io/rhiza-task/configuration/) | all six layers, and every setting with its default |
 | [Language Layers](https://jebel-quant.github.io/rhiza-task/layers/) | polyglot repos, `rust:test`, and the three contracts every layer must honour |
 | [Adding a Task](https://jebel-quant.github.io/rhiza-task/adding_a_task/) | guards, outcomes, and which of the four provisioning forms to reach for |
@@ -175,13 +176,16 @@ uv run pytest              # the fast inner loop
 uv run rhiza-task all      # every gate `all` names, as CI runs them
 ```
 
-The full pre-push check is `all` plus the two gates deliberately outside it, which is what
-`ci.yml`'s `gates` job runs:
+The full pre-push check is `all` plus the gates deliberately outside it that `ci.yml`'s
+`gates` job names:
 
 ```bash
 uv run rhiza-task all
+uv run rhiza-task coverage
 uv run rhiza-task complexity
 uv run rhiza-task docs-examples
+uv run rhiza-task test-pyproject
+uv run rhiza-task test-minimal --strict
 ```
 
 No test in the suite runs uv or any other tool: each task test asserts the argument vector
