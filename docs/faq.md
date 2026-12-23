@@ -95,7 +95,11 @@ The usual causes, in order of likelihood:
 | set in `rhiza.toml`, but the manifest table also sets it | the manifest wins — layer 4 outranks layer 3 |
 | set in `.rhiza/.env`, and you are looking at CI | that file is gitignored now; a CI checkout never has it |
 | set as an empty string | an empty value is *unset*, and leaves the layer below alone |
-| wrong spelling | both `source_folder` and `SOURCE_FOLDER` work; anything else does not |
+| misspelled in the environment or `.rhiza/.env` | both `source_folder` and `SOURCE_FOLDER` work there; anything else is ignored |
+
+A misspelling in `rhiza.toml` or `[tool.rhiza-task]` is not on that list, because it is an
+error: `unknown setting(s) in pyproject.toml: coverage_fail_undr`. If it appears after
+changing the version you pin, the setting may be newer than that version, or gone from it.
 
 ### Why did `.rhiza/.env` stop working in CI?
 
