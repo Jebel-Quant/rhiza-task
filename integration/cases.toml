@@ -21,6 +21,37 @@
 # prerequisite: under `--strict` a prerequisite that skips is a failure, so `go:all` passing
 # means each gate it names measured something.
 
+# --------------------------------------------------------------------------- release
+# Pure Python, so no `tools`. GITHUB_OUTPUT is set here so a case never writes to its own CI step's.
+
+[[case]]
+id = "validate-publisher"
+task = "validate-publisher"
+fixture = "python/clean"
+flags = ["--strict"]
+env = { RELEASE_PUBLISHER = "", PYPI_REPOSITORY_URL = "", BUILDABLE = "true", TAG = "v1.2.3", GITHUB_OUTPUT = "github-output" }
+status = "ok"
+output = ["publisher=pypi should_publish=true"]
+files = ["github-output"]
+
+# The refusal, because a fixture holding a built wheel would be a binary to keep in step.
+[[case]]
+id = "require-distributions-empty"
+task = "require-distributions"
+fixture = "python/clean"
+env = { ARTIFACTS_DIR = ".", RELEASE_PUBLISHER = "pypi" }
+status = "failed"
+output = ["contains no wheel or sdist"]
+
+[[case]]
+id = "validate-artifact-url"
+task = "validate-artifact-url"
+fixture = "python/clean"
+flags = ["--strict"]
+env = { ARTIFACT_URL = "https://example.org/demo", GITHUB_OUTPUT = "github-output" }
+status = "ok"
+files = ["github-output"]
+
 # ---------------------------------------------------------------------------- python
 # The python cases are the ones `python-layer` runs on Linux, Windows and macOS (#158, #254).
 
