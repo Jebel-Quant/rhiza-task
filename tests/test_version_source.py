@@ -20,9 +20,13 @@ Security Notes:
 
 from __future__ import annotations
 
+import importlib.metadata
 import re
+import runpy
 import tomllib
 from pathlib import Path
+
+import pytest
 
 _ROOT = Path(__file__).resolve().parent.parent
 
@@ -108,6 +112,34 @@ def test_the_dunder_version_is_read_from_the_installed_metadata() -> None:
         "second copy that agrees with the tag only on the day it is written."
     )
     assert "importlib.metadata" in source, "__init__.py no longer reads its version from the package metadata"
+
+
+def test_an_uninstalled_source_tree_says_its_version_is_unknown(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without installed metadata the package still imports, and does not invent a version.
+
+    The file is executed on its own with :mod:`runpy` rather than reloaded, so the
+    ``rhiza_task`` every other test imported keeps its real version. This branch used to be
+    excluded from coverage as needing an uninstalled tree (#291); it needs only a lookup
+    that fails the way one does there.
+
+    Args:
+        monkeypatch: pytest's patcher.
+    """
+
+    def not_installed(name: str) -> str:
+        """Fail as :func:`importlib.metadata.version` does for a missing distribution.
+
+        Args:
+            name: The distribution asked for.
+
+        Raises:
+            PackageNotFoundError: Always.
+        """
+        raise importlib.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(importlib.metadata, "version", not_installed)
+    module = runpy.run_path(str(_ROOT / "src" / "rhiza_task" / "__init__.py"))
+    assert module["__version__"] == "0+unknown"
 
 
 def test_every_release_checkout_fetches_the_full_history() -> None:

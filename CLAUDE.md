@@ -389,10 +389,12 @@ required `reason` argues that per-module coverage is guaranteed by the floor ins
 
 **So lowering the floor invalidates the opt-out.** The two move together, or neither moves.
 
-Two lines are excluded by `# pragma: no cover`, each carrying its reason, and both are
-structural: the `TYPE_CHECKING` guard in `spec.py` and the `__main__` delegation. Neither
-is reachable under test by construction, so there is no exclusion left that a test could
-retire — a new `# pragma: no cover` should be argued for rather than added.
+Every `# pragma: no cover` is structural and carries its reason on the line: a
+`TYPE_CHECKING` guard, or an `if __name__ == "__main__"` delegation. Neither is reachable
+under test by construction, so there is no exclusion left that a test could retire — a new
+`# pragma: no cover` should be argued for rather than added. List the live ones with
+`grep -rn 'pragma: no cover' src .github/scripts`; they are not counted here, because the
+count this paragraph used to give was wrong (#291).
 
 ## Where the gates run
 
