@@ -71,6 +71,7 @@ fresh Python clone needs uv and nothing else; the Rust and Go layers call the `c
 | Book | `book` `book-nav` `serve` `marimo` `marimo-validate` |
 | Dev | `doctor` `clean` `setup` |
 | Template | `update` |
+| Release | `validate-publisher` `require-distributions` `validate-artifact-url` |
 | GitHub Helpers | `view-prs` `view-issues` `failed-workflows` `workflow-status` `latest-release` `whoami` |
 | Docker | `docker-build` `docker-run` `docker-clean` |
 | Git LFS | `lfs-install` `lfs-pull` `lfs-track` `lfs-status` |

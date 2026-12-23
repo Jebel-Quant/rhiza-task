@@ -47,6 +47,9 @@ python = "rhiza_task.tasks.python"
 # every gate there and would have taken python.py past the accumulation ceiling.
 dist = "rhiza_task.tasks.dist"
 rust = "rhiza_task.tasks.rust"
+# The checks around a GitHub release's publish step. Neutral, unlike `dist`: one workflow
+# publishes wheels and crates alike.
+release = "rhiza_task.tasks.release"
 go = "rhiza_task.tasks.go"
 quality = "rhiza_task.tasks.quality"
 extras = "rhiza_task.tasks.extras"
