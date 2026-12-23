@@ -484,6 +484,30 @@ class Config:
             msg = f"typechecker must be one of {', '.join(TYPECHECKERS)} (got {self.typechecker!r})"
             raise ValueError(msg)
 
+    def _integer(self, name: str) -> int:
+        """Return a numeric setting as an int, naming the setting when it is not one.
+
+        A bare ``int()`` raises too, but its message quotes the value and not the setting, so
+        ``coverage_fail_under = "high"`` read as a fault in the CLI rather than in the
+        manifest. ``TypeError`` is caught with it because a TOML array arrives here as a
+        tuple, which ``int`` rejects by type rather than by value.
+
+        Args:
+            name: The field to read.
+
+        Returns:
+            The value as an int.
+
+        Raises:
+            ValueError: When the value cannot be read as an int.
+        """
+        value = getattr(self, name)
+        try:
+            return int(value)
+        except (TypeError, ValueError) as exc:
+            msg = f"{name} must be a number (got {value!r})"
+            raise ValueError(msg) from exc
+
     def _validate_coverage(self) -> None:
         """Reject a coverage floor that is not a percentage.
 
@@ -494,12 +518,11 @@ class Config:
 
         Raises:
             ValueError: When ``coverage_fail_under`` or ``docs_coverage_fail_under`` is
-                outside 0-100.
+                not a number, or is outside 0-100.
         """
         for name in ("coverage_fail_under", "docs_coverage_fail_under"):
-            value = getattr(self, name)
-            if not 0 <= int(value) <= 100:
-                msg = f"{name} must be a percentage (got {value!r})"
+            if not 0 <= self._integer(name) <= 100:
+                msg = f"{name} must be a percentage (got {getattr(self, name)!r})"
                 raise ValueError(msg)
 
     def _validate_complexity_max(self) -> None:
@@ -509,9 +532,9 @@ class Config:
         rather than a very strict policy.
 
         Raises:
-            ValueError: When ``complexity_max`` is below 1.
+            ValueError: When ``complexity_max`` is not a number, or is below 1.
         """
-        if int(self.complexity_max) < 1:
+        if self._integer("complexity_max") < 1:
             msg = f"complexity_max must be at least 1 (got {self.complexity_max!r})"
             raise ValueError(msg)
 
@@ -522,9 +545,9 @@ class Config:
         no meaning there, and is a typo rather than a policy.
 
         Raises:
-            ValueError: When ``test_timeout`` is negative.
+            ValueError: When ``test_timeout`` is not a number, or is negative.
         """
-        if int(self.test_timeout) < 0:
+        if self._integer("test_timeout") < 0:
             msg = f"test_timeout must be 0 (off) or a number of seconds (got {self.test_timeout!r})"
             raise ValueError(msg)
 

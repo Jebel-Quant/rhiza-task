@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import fields
 from pathlib import Path
 
 import pytest
@@ -290,6 +291,24 @@ def test_invalid_coverage_threshold_fails_at_load(tmp_path: Path, field: str) ->
     """
     with pytest.raises(ValueError, match=f"{field} must be a percentage"):
         Config.load(root=tmp_path, **{field: 900})
+
+
+@pytest.mark.parametrize("value", ["high", ("90",)])
+@pytest.mark.parametrize("field", [f.name for f in fields(Config) if f.type == "int"])
+def test_a_non_numeric_value_names_its_setting(tmp_path: Path, field: str, value: object) -> None:
+    """A numeric setting that is not a number is reported by name, not by ``int()``'s message.
+
+    The fields come from the dataclass, so a numeric setting added without going through
+    ``_integer`` fails here. The tuple is what a TOML array becomes, which ``int`` refuses
+    with ``TypeError`` rather than ``ValueError`` (#288).
+
+    Args:
+        tmp_path: The repository root.
+        field: The numeric setting under test.
+        value: Something ``int`` cannot read.
+    """
+    with pytest.raises(ValueError, match=f"{field} must be a number"):
+        Config.load(root=tmp_path, **{field: value})
 
 
 def test_the_docstring_floor_defaults_to_a_hundred(tmp_path: Path) -> None:
