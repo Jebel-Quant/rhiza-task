@@ -37,5 +37,5 @@ __all__ = ["__version__"]
 # matter, so it says what it knows instead.
 try:
     __version__ = _installed_version("rhiza-task")
-except PackageNotFoundError:  # pragma: no cover - requires an uninstalled source tree
+except PackageNotFoundError:
     __version__ = "0+unknown"
