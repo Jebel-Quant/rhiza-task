@@ -446,6 +446,27 @@ to lose.
     *this* repository proves `sync.py` still takes the arguments it is passed. What would is
     a job in rhiza-claude running its scripts against this front door.
 
+## Release
+
+| task | reads | does |
+|---|---|---|
+| `validate-publisher` | `RELEASE_PUBLISHER` `PYPI_REPOSITORY_URL` `BUILDABLE` `TAG` `LAYER` `ARTIFACTS` | decide whether and where a GitHub release publishes |
+| `require-distributions` | `ARTIFACTS_DIR` `RELEASE_PUBLISHER` | refuse to publish an artifact holding no distribution |
+| `validate-artifact-url` | `ARTIFACT_URL` | check the public link a custom publisher reports |
+
+The checks around the publish step of rhiza's `rhiza_release.yml`. They are for that workflow
+rather than a terminal, so they take environment variables instead of settings: each value is
+another job's output or a repository variable. The first and last append their results to
+`GITHUB_OUTPUT`.
+
+None of them skips. A missing variable is a broken workflow, and skipping would let the
+publish go ahead unchecked. A rejected value is never printed, because an endpoint may carry
+credentials.
+
+`RELEASE_PUBLISHER` is `pypi` (also when empty), `custom`, `crates` or `none`. `custom` needs
+the repository's own `.github/actions/release-publish` action, and `crates` needs the Rust
+layer.
+
 ## Bundle-owned sections
 
 The last five sections are the bundle-owned fragments. **None is a gate**: no `all` names
@@ -619,4 +640,6 @@ reasons are here so a reader can tell "skipped deliberately" from "forgotten":
 - **`update`** — it *changes* the repository rather than measuring it, which is the opposite
   of what an aggregate of gates is for. A sync inside `all` would mean `rhiza-task all`
   rewriting managed files mid-run.
+- **the Release tasks** — they check a publish in progress, from inputs only a release
+  workflow has.
 - **the bundle-owned sections** — none is a gate, as above.
