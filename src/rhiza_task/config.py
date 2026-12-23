@@ -876,22 +876,31 @@ def _from_rhiza_toml(path: Path) -> dict[str, Any]:
     are present: the pyproject spelling is what a reader will have seen first, and
     silently ignoring it would be the worst of the three possible behaviours.
 
+    The ``tool`` table itself is left out of the top-level reading: it is a namespace, so
+    another tool's table in this file is not a misspelled setting of ours.
+
     Args:
         path: Path to rhiza.toml.
 
     Returns:
         Parsed settings; empty when the file is absent.
     """
-    return _table(path, lambda data: data.get("tool", {}).get("rhiza-task") or data)
+    return _table(
+        path, lambda data: data.get("tool", {}).get("rhiza-task") or {k: v for k, v in data.items() if k != "tool"}
+    )
 
 
 def _table(path: Path, select: Callable[[dict[str, Any]], Any]) -> dict[str, Any]:
     """Read a TOML file and normalise the selected table's keys and values.
 
     Values here are already typed by TOML, so they bypass :func:`_coerce` -- a TOML array
-    arrives as a list and is tupled, nothing is parsed out of a string. Keys that are not
-    field names are left in place and dropped by :meth:`Config.load`, which is what makes
-    reading ``rhiza.toml``'s top level safe.
+    arrives as a list and is tupled, nothing is parsed out of a string.
+
+    A key that is not a setting is an error, because both tables belong to this tool and
+    the only thing it can be is a mistake. It used to be dropped, so ``coverage_fail_undr =
+    100`` left the floor at the shipped 90 on a green run (#287). The dotenv file and the
+    environment stay lenient: both carry names that were never addressed to this package.
+    ``root`` counts as unknown, since a file cannot say which repository it is in.
 
     Args:
         path: Path to the TOML file.
@@ -901,8 +910,9 @@ def _table(path: Path, select: Callable[[dict[str, Any]], Any]) -> dict[str, Any
         Parsed settings; empty when the file is absent or unreadable.
 
     Raises:
-        ValueError: When the file is not valid TOML. A settings file that does not parse
-            is a mistake worth reporting, not a file to skip -- unlike an absent one.
+        ValueError: When the file is not valid TOML, or names a setting that does not
+            exist. A settings file that does not parse is a mistake worth reporting, not a
+            file to skip -- unlike an absent one.
     """
     if not path.is_file():
         return {}
@@ -914,6 +924,10 @@ def _table(path: Path, select: Callable[[dict[str, Any]], Any]) -> dict[str, Any
     table = select(data)
     if not isinstance(table, dict):
         return {}
+    unknown = [k for k in table if k.replace("-", "_") not in _FIELD_NAMES - {"root"}]
+    if unknown:
+        msg = f"unknown setting(s) in {path.name}: {', '.join(unknown)}"
+        raise ValueError(msg)
     return {
         k.replace("-", "_"): tuple(v) if isinstance(v, list) else v for k, v in table.items() if not isinstance(v, dict)
     }

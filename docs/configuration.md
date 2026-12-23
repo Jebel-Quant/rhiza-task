@@ -81,6 +81,11 @@ repository cannot silently outrank the table already there.
 In `rhiza.toml`, settings sit at the top level; a `[tool.rhiza-task]` table is honoured too
 and wins when both are present.
 
+A name in either place that is not a setting is an error: `rhiza-task` reports the name and
+the file, and exits 2. That catches a misspelled threshold, which would otherwise leave the
+default in force on a green run. The environment and `.rhiza/.env` are not checked, because
+both carry names that belong to other tools.
+
 ## Reading a resolved value
 
 `print` replaces make's `print-%` pattern rule, and collapses all six layers to the one

@@ -155,6 +155,53 @@ def test_unparseable_settings_file_names_itself(tmp_path: Path) -> None:
         Config.load(root=tmp_path)
 
 
+@pytest.mark.parametrize(
+    ("name", "header"),
+    [
+        ("pyproject.toml", "[tool.rhiza-task]\n"),
+        ("Cargo.toml", "[tool.rhiza-task]\n"),
+        ("rhiza.toml", "[tool.rhiza-task]\n"),
+        ("rhiza.toml", ""),
+    ],
+)
+@pytest.mark.parametrize("key", ["coverage_fail_undr", "coverage-fail-undr", "root"])
+def test_an_unknown_setting_in_a_committed_file_is_rejected(tmp_path: Path, name: str, header: str, key: str) -> None:
+    """A misspelled setting is an error naming the key and the file, not a silent default.
+
+    Dropping it left the coverage floor at 90 in a repository that had asked for 100, on a
+    green run (#287). The key is quoted as it was written, so it can be searched for.
+
+    Args:
+        tmp_path: The repository root.
+        name: The settings file.
+        header: The table the setting sits in; empty for ``rhiza.toml``'s top level.
+        key: A name that is not a setting.
+    """
+    (tmp_path / name).write_text(f'{header}source_folder = "src"\n{key} = "100"\n')
+    with pytest.raises(ValueError, match=rf"^unknown setting\(s\) in {name}: {key}$"):
+        Config.load(root=tmp_path)
+
+
+def test_unknown_names_outside_the_committed_files_are_ignored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The dotenv file and the environment carry other tools' names, and stay silent.
+
+    So does another tool's table in ``rhiza.toml``: ``tool`` is a namespace, not a setting.
+
+    Args:
+        tmp_path: The repository root.
+        monkeypatch: pytest's patcher.
+        capsys: Captures anything printed while loading.
+    """
+    (tmp_path / ".rhiza").mkdir()
+    (tmp_path / ".rhiza" / ".env").write_text("RHIZA_NONSENSE=1\nGH_TOKEN=x\n")
+    (tmp_path / "rhiza.toml").write_text('source_folder = "lib"\n\n[tool.other]\nkey = 1\n')
+    monkeypatch.setenv("RHIZA_COVERAGE_FAIL_UNDR", "100")
+    assert Config.load(root=tmp_path).source_folder == "lib"
+    assert capsys.readouterr() == ("", "")
+
+
 def test_environ_beats_pyproject(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """An environment variable outranks the pyproject table.
 
