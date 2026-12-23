@@ -96,7 +96,8 @@ action pin in the repository.
 
 ## The layering invariant
 
-The import graph is strictly layered, and nothing enforces it:
+The import graph is strictly layered. `tests/test_layering.py` enforces rule 4 below; the
+other three are held by discipline:
 
 ```
 config, spec  →  uv  →  tasks/*  →  runner  →  cli
@@ -129,22 +130,19 @@ point that takes the gate's whole body. It has one, `check`, and the helpers sta
 Reach for the same shape rather than promoting a handful of privates the next time a task
 body outgrows its module.
 
-Check the whole invariant in one command:
+Rule 4 is checked in every `test` run. For rule 3, a grep finds the candidates:
 
 ```bash
 grep -rnE '^\s+(from|import) ' src/          # deferred imports
-grep -rnE 'from \.{1,2}[a-z_.]* import .*\b_[a-z]' src/   # private cross-module imports
 ```
 
-The first returns **two** lines, and only one is an import: `spec.py`'s `TYPE_CHECKING`
+It returns **two** lines, and only one is an import: `spec.py`'s `TYPE_CHECKING`
 guard, which rule 1 permits. The other is prose inside a `config.py` docstring that happens
 to begin with the word "from" — a false positive of matching text rather than syntax, and
-worth knowing so it is not read as a violation to fix. The second command should return
-nothing at all.
+worth knowing so it is not read as a violation to fix.
 
-**Both greps read `src/`, and the two rules do not carry over to `tests/` identically.**
-Worth stating, because running them repo-wide returns about twenty-five hits and nothing
-explains them:
+**Rules 3 and 4 do not carry over to `tests/` identically.** Worth stating, because running
+that grep over `tests/` returns many hits and nothing explains them:
 
 - **Rule 3 (no deferred imports) does not apply to `tests/`, and should not.** A test that
   registers a task with `@task` wants that import *inside* the test, so the registry is
@@ -154,8 +152,8 @@ explains them:
   a cycle for years — a test function has no cycle to hide.
 - **Rule 4 (no private name crosses a module boundary) *does* carry over**, because its
   reason is about callers rather than layers. `tests/test_uv.py` importing `_task_modules`
-  from `conftest.py` was the one violation, introduced by #118 and caught by running the
-  second grep over `tests/` rather than by any gate. It is now `task_modules`, public with a
+  from `conftest.py` was the one violation, introduced by #118 and caught by running a grep
+  for private relative imports over `tests/` rather than by any gate. It is now `task_modules`, public with a
   docstring saying why — the promotion the rule asks for. **The grep stopped being enough for
   `tests/`, and #224 is why.** It needs a leading dot, so it only matches *relative* imports,
   and a test reaches `src/` through an absolute one. `from rhiza_task.config import _coerce`
@@ -628,7 +626,7 @@ already states for a block's own figure. The lesson generalises past radon: when
 the convention it runs beside pull in opposite directions, one of them is measuring the wrong
 thing, and it is worth finding out which before adjusting either.
 
-Unlike the layering invariant above, this one **is** gated: `rhiza-task complexity` fails on
+Unlike most of the layering invariant above, this one **is** gated: `rhiza-task complexity` fails on
 any block above `complexity_max`, which `pyproject.toml` leaves at the shipped 15, and
 `ci.yml`'s `gates` job names it. So a ceiling a comment commits to is read back by a build
 rather than by a reader who remembers to — which is the whole reason
