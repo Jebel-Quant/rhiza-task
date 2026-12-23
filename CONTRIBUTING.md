@@ -23,10 +23,20 @@ rhiza-managed*.
 `uv run rhiza-task all` is the same entry point `ci.yml`'s `gates` job uses, so a green run
 locally means the same thing it means on CI.
 
-Two gates sit deliberately **outside** `all` and are named separately by CI —
-`rhiza-task complexity` and `rhiza-task docs-examples`. A third, `rhiza-task book-nav`, runs
-only on the branch that publishes the book. Running `all` alone will not exercise any of
-them.
+Some gates sit deliberately **outside** `all`, so running it alone does not exercise them.
+`ci.yml`'s `gates` job names each one, and the full pre-push check does the same:
+
+```bash
+uv run rhiza-task all
+uv run rhiza-task coverage
+uv run rhiza-task complexity
+uv run rhiza-task docs-examples
+uv run rhiza-task test-pyproject
+uv run rhiza-task test-minimal --strict
+```
+
+`rhiza-task book-nav` is outside `all` too, and runs only on the branch that publishes the
+book.
 
 ## Getting set up
 
@@ -57,30 +67,31 @@ The coverage floor is load-bearing rather than decorative: it is what justifies 
 test-layout opt-out in `pyproject.toml`, so **lowering it invalidates that opt-out**. The
 two move together or neither moves.
 
-## Two invariants no gate checks
+## Invariants the gates do not fully check
 
 These are the ones a newcomer breaks first, which is why they are here rather than left to
 the tooling.
 
-**The import graph is strictly layered**, and nothing enforces it:
+**The import graph is strictly layered**:
 
 ```text
 config, spec  →  uv  →  tasks/*  →  runner  →  cli
 ```
 
-A lower layer never imports an upper one; there are no cycles; there are no function-local
-(deferred) imports; and no underscore-prefixed name crosses a module boundary. Check all
-four in two commands:
+One of its rules is enforced: no underscore-prefixed name crosses a module boundary, in
+`src/` or `tests/`. `tests/test_layering.py` checks that in every `rhiza-task test` run, by
+reading the syntax tree rather than matching text.
+
+The others are held by discipline, so check them when you touch an import: a lower layer
+never imports an upper one, there are no cycles, and `src/` has no function-local (deferred)
+imports. A grep finds candidates for the last:
 
 ```bash
-grep -rnE '^\s+(from|import) ' src/                          # deferred imports
-grep -rnE 'from \.{1,2}[a-z_.]* import .*\b_[a-z]' src/      # private cross-module imports
+grep -rnE '^\s+(from|import) ' src/
 ```
 
-The first returns **two** lines, of which only one is an import — `spec.py`'s
-`TYPE_CHECKING` guard, which the rules permit. The other is prose in a `config.py` docstring
-that happens to begin with the word "from", so it is a false positive of matching text
-rather than syntax. The second should return nothing.
+Two of its hits are not violations: `spec.py`'s `TYPE_CHECKING` guard, which the rules
+permit, and a line of prose in a `config.py` docstring that begins with the word "from".
 
 **No test runs `uv`, or any other tool.** Every test patches `rhiza_task.uv`'s entry points
 through the `Recorder` fixture in `tests/conftest.py` and asserts on the argument vector that
