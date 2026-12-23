@@ -3,9 +3,9 @@
 Small on purpose. make gave four behaviours for free, and this module is what buys them
 back; nothing else belongs here.
 
-1. **Dedup within one invocation.** Eleven tasks name ``install`` as a prerequisite and
-   ``all`` names eight of those. Without a seen-set, ``rhiza-task all`` would sync the
-   environment eight times.
+1. **Dedup within one invocation.** Most gates name ``install`` as a prerequisite, and
+   ``all`` aggregates several of those. Without a seen-set, ``rhiza-task all`` would sync
+   the environment once for each.
 2. **Depth-first ordering.** ``book`` needs ``test``, which needs ``install``.
 3. **A failed prerequisite stops its dependents.** As make does, rather than running a
    gate against a half-built environment.

@@ -383,7 +383,7 @@ question over the real files.
 
 It is not a vanity number — **it is what justifies the test-layout opt-out.** The suite is
 organised by *behaviour*, not as a 1:1 mirror of `src/`: `test_tasks.py`,
-`test_bundle_tasks.py`, `test_dev_tasks.py` and `test_language_layers.py` cover the twelve
+`test_bundle_tasks.py`, `test_dev_tasks.py` and `test_language_layers.py` cover the
 task modules as groups. `[tool.check_test_layout] enforce = false` declares that, and its
 required `reason` argues that per-module coverage is guaranteed by the floor instead.
 

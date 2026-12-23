@@ -269,8 +269,8 @@ class Task:
         run: The task body. Takes a config, raises :class:`Failed` or :class:`Skip`, and
             returns a :class:`Measured` when the tool reported a count, else None.
         needs: Tasks to run first. The runner dedupes within one invocation, which is what
-            make gave for free and the reason ``install`` can be named by eleven tasks
-            without being run eleven times.
+            make gave for free and the reason ``install`` can be named by many tasks
+            and still run once.
         guards: Evaluated in order before the body.
         hidden: Omit from ``list``.
         applies: Whether the repository uses what this task operates on, asked by ``list``
