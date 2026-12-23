@@ -108,17 +108,25 @@ def test_unknown_task_exits_two_and_suggests_list(repo: Path, monkeypatch: pytes
     assert result.exit_code == 2
 
 
-def test_invalid_config_exits_two(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A bad setting is a usage error, reported before any tool is provisioned.
+@pytest.mark.parametrize("args", [["run", "typecheck"], ["print", "source_folder"], ["ci-os-matrix"]])
+def test_invalid_config_exits_two(repo: Path, monkeypatch: pytest.MonkeyPatch, args: list[str]) -> None:
+    """A bad setting is a one-line usage error, reported before any tool is provisioned.
+
+    Every command that needs a config, not only ``run``: ``print`` and ``ci-os-matrix`` let
+    the ``ValueError`` escape as a traceback with status 1 (#288).
 
     Args:
         repo: The throwaway repository.
         monkeypatch: pytest's patcher.
+        args: The command line under test.
     """
     (repo / ".rhiza").mkdir()
     (repo / ".rhiza" / ".env").write_text("TYPECHECKER=tpye\n")
     monkeypatch.chdir(repo)
-    assert runner.invoke(cli.app, ["run", "typecheck"]).exit_code == 2
+    result = runner.invoke(cli.app, args)
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert result.stderr.splitlines() == ["typechecker must be one of ty, mypy, both (got 'tpye')"]
 
 
 def test_bare_task_is_rewritten_to_run(monkeypatch: pytest.MonkeyPatch) -> None:
