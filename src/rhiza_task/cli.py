@@ -125,6 +125,33 @@ def _config() -> Config | None:
         return None
 
 
+def _load_or_exit(root: Path | None = None, *, strict: bool | None = None) -> Config:
+    """Resolve the config, turning an invalid one into a usage error.
+
+    Shared by every command that cannot do its job without a config, so that
+    ``typechecker = "tpye"`` is one line and status 2 whichever of them meets it first.
+    ``list`` is the exception and has :func:`_config` instead: it can still be useful.
+
+    ``markup=False`` because the message quotes the user's own value, which may contain
+    square brackets; ``soft_wrap=True`` so it stays one line in a CI log.
+
+    Args:
+        root: Repository root; defaults to the current directory.
+        strict: The ``--strict`` flag, or None when it was not given.
+
+    Returns:
+        The resolved config.
+
+    Raises:
+        typer.Exit: With status 2 when the configuration is invalid.
+    """
+    try:
+        return Config.load(root=root, strict=strict)
+    except ValueError as exc:  # invalid configuration, e.g. typechecker=tpye
+        err.print(str(exc), style="red", markup=False, highlight=False, soft_wrap=True)
+        raise typer.Exit(2) from exc
+
+
 @app.command("print")
 def print_setting(name: str) -> None:
     """Print one resolved setting, replacing make's ``print-%`` pattern rule.
@@ -133,9 +160,9 @@ def print_setting(name: str) -> None:
         name: A config field, spelled either way -- ``source_folder`` or ``SOURCE_FOLDER``.
 
     Raises:
-        typer.Exit: With status 2 when the setting does not exist.
+        typer.Exit: With status 2 when the setting does not exist, or the config is invalid.
     """
-    cfg = Config.load()
+    cfg = _load_or_exit()
     field = Config.field_for(name)
     if not hasattr(cfg, field):
         err.print(f"[red]unknown setting: {name}[/red]")
@@ -162,8 +189,11 @@ def ci_os_matrix() -> None:
     ["ubuntu-latest"])`` and this is the same floor: after :func:`~rhiza_task.config`
     resolution an empty value can only come from an explicit ``RHIZA_CI_OS_MATRIX=[]``,
     which is a mistake in every case a caller has ever meant.
+
+    Raises:
+        typer.Exit: With status 2 when the configuration is invalid.
     """
-    print(json.dumps(list(Config.load().ci_os_matrix) or list(DEFAULT_CI_OS_MATRIX)))
+    print(json.dumps(list(_load_or_exit().ci_os_matrix) or list(DEFAULT_CI_OS_MATRIX)))
 
 
 @app.command("version")
@@ -192,11 +222,7 @@ def run_tasks(
             therefore share a status; the run summary above distinguishes them, and the
             alternative is discarding the code every consumer's CI wants.
     """
-    try:
-        cfg = Config.load(root=root, strict=strict or None)
-    except ValueError as exc:  # invalid configuration, e.g. typechecker=tpye
-        err.print(f"[red]{exc}[/red]")
-        raise typer.Exit(2) from exc
+    cfg = _load_or_exit(root, strict=strict or None)
 
     try:
         state = runner.run(names, cfg)
