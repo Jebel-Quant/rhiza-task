@@ -559,16 +559,20 @@ no exclusion, while the fixtures must be excluded — they are projects the case
 ## House style
 
 The comments here are unusually dense, and that is the convention rather than an accident.
-The rule they follow: **say why, especially when the code looks wrong.** A flat
-`if ... raise` sequence that radon scores C, a `--partial-match` flag, a `# nosec`, a
+The rule they follow: **say why, especially when the code looks wrong.** A
+`--partial-match` flag, a `# nosec`, a
 version pinned one patch above upstream — each carries the bug it prevents or the decision
-it records. **One** block ranks C on cyclomatic complexity, and it states why the flat form
-is preferred over a decomposition that would satisfy the metric.
+it records. No block ranks C on cyclomatic complexity; one that has to should state why the
+flat form is preferred over a decomposition.
 
 The rule it is held to: **if the branch count grows, the comment states a ceiling.**
-`_run_one` is bounded by a closed set — the size of `Status` — so its figure cannot drift
-far and "deliberate" is a complete answer. A growth rule without a limit is an open licence
-rather than a decision.
+A growth rule without a limit is an open licence rather than a decision.
+
+`_run_one` was the last C block, defended because its branches were one per `Status`, a closed
+set. It is now three functions (#299): `_run_one` decides whether and when a task runs,
+`_outcome` which `Status` it ends with, and `_measure` whether it measured anything. The
+defence was that a split would put the outcomes in two places. Returning the `Result` avoids
+that: `_outcome` decides every one, and `_run_one` records it in a single append.
 
 Two earlier cases were the other C blocks, and both are now worked examples of a ceiling
 being *honoured* rather than restated — which is the outcome this rule is for.
@@ -628,9 +632,8 @@ any block above `complexity_max`, which `pyproject.toml` leaves at the shipped 1
 rather than by a reader who remembers to — which is the whole reason
 `Config.__post_init__`'s note could say "roughly two more settings" and be held to it.
 `uvx radon cc src -a -s` remains how you read the figures by hand, and the gate reports the
-worst *block*, classes included. **`_run_one` is the block to watch** — it is the only one
-still ranking C, and the one whose comment claims a closed set rather than a ceiling. No
-class ranks worse than A. Both of those are claims a refactor either preserves or visibly
+worst *block*, classes included. No block ranks worse than B, and no
+class worse than A. Both of those are claims a refactor either preserves or visibly
 breaks; the integers behind them are not restated here, because that is what the command
 above is for.
 
