@@ -217,10 +217,11 @@ relative_files = true
 # what makes it a gate rather than a note.
 #
 # What 100 does *not* claim is that every line is meaningfully asserted -- only that none
-# is unvisited. Two lines stay excluded by `# pragma: no cover`, each carrying its reason:
-# the TYPE_CHECKING guard in spec.py and the `__main__` delegation. Both are structural --
-# unreachable under test by construction rather than merely awkward to reach -- so every
-# exclusion left is one no test could retire, and a third would need that argument made.
+# is unvisited. Every `# pragma: no cover` carries its reason on the line and is structural:
+# a TYPE_CHECKING guard or an `if __name__ == "__main__"` delegation, unreachable under test
+# by construction rather than merely awkward to reach. So every exclusion left is one no
+# test could retire, and a new one would need that argument made. List them with
+# `grep -rn 'pragma: no cover' src .github/scripts`.
 [tool.rhiza-task]
 coverage_fail_under = 100
 
