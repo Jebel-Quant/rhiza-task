@@ -401,7 +401,7 @@ deliberately not written here: the list *is* the enumeration, so a reader can co
 an integer in this sentence would be one more measured figure with nothing reading it back
 (see the rule further down). In short:
 
-- **`test`** — a 12-cell `pytest` matrix (3 OS × Python 3.11–3.14). **Windows is
+- **`test`** — a 15-cell `pytest` matrix (3 OS × Python 3.11–3.15). **Windows is
   deliberate**, as the assertion that the shell dependency is gone, and the job carries a
   CLI smoke step because the suite stubs every subprocess and so never starts the CLI.
 - **`lint`** — `ruff check` and `ruff format --check`, both halves always running.
