@@ -270,7 +270,7 @@ PYCON_FENCE_LANGUAGE = "pycon"
 # it so a fence copied between README.md and the docs tree keeps its meaning.
 SKIP_FLAG = "+RHIZA_SKIP"
 
-# `tomllib` is stdlib at the floor this package declares (`requires-python = ">=3.11"`), so
+# `tomllib` is stdlib at the floor this package declares (`requires-python = ">=3.12"`), so
 # the toml half costs nothing to provision -- and it is the half that matters most here: the
 # toml fences under `docs/` are this package's own `[tool.rhiza-task]` and `[tool.bumpversion]`
 # examples, which is precisely the class that goes stale when a setting is renamed or a
@@ -582,7 +582,7 @@ def _toml_violations(fences: list[Fence]) -> list[str]:
     """Return one message per toml fence that does not parse.
 
     In this process and with no subprocess, unlike every other checker here, because
-    :mod:`tomllib` is stdlib from 3.11 and this package declares ``requires-python = ">=3.11"``.
+    :mod:`tomllib` is stdlib from 3.11 and this package declares ``requires-python = ">=3.12"``.
     So there is nothing to provision and nothing to skip for: a toml fence is checked on every
     machine that can run the gate at all, which is not true of the shell or yaml halves.
 

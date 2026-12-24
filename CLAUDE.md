@@ -361,7 +361,7 @@ than passed over in silence, because a green line with no numbers reads as full 
 
 `toml` and `yaml` used to be in that uncheckable list and are now parsed, which is worth
 knowing for two reasons beyond the drop in the uncheckable count. The `toml` half is
-in-process `tomllib` — stdlib at this package's `>=3.11` floor, so it is checked on every
+in-process `tomllib` — stdlib at this package's `>=3.12` floor, so it is checked on every
 machine that can run the gate — and it covers every fence quoting this repo's *own*
 `[tool.rhiza-task]` and `[tool.bumpversion]` settings, which is the class that goes stale
 when a setting is renamed. The `yaml` half is a **provisioned subprocess**
@@ -401,7 +401,7 @@ deliberately not written here: the list *is* the enumeration, so a reader can co
 an integer in this sentence would be one more measured figure with nothing reading it back
 (see the rule further down). In short:
 
-- **`test`** — a 15-cell `pytest` matrix (3 OS × Python 3.11–3.15). **Windows is
+- **`test`** — a 12-cell `pytest` matrix (3 OS × Python 3.12–3.15). **Windows is
   deliberate**, as the assertion that the shell dependency is gone, and the job carries a
   CLI smoke step because the suite stubs every subprocess and so never starts the CLI.
 - **`lint`** — `ruff check` and `ruff format --check`, both halves always running.

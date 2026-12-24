@@ -23,7 +23,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         # Mirrors the Programming Language :: Python :: X.Y classifiers in pyproject.toml.
-        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        python-version: ["3.12", "3.13", "3.14", "3.15"]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -589,7 +589,7 @@ jobs:
           [project]
           name = "demo"
           version = "0.1.0"
-          requires-python = ">=3.11"
+          requires-python = ">=3.12"
 
           [build-system]
           requires = ["hatchling"]
@@ -608,7 +608,7 @@ jobs:
           # UV_EXTRA_INDEX_URL is deliberately left unset, so the same build also asserts
           # that an unset variable produces no flag, which buildx would otherwise reject.
           cat > docker/Dockerfile <<'EOF'
-          ARG PYTHON_VERSION=3.11
+          ARG PYTHON_VERSION=3.12
           FROM alpine:3.22
           RUN echo "built for python ${PYTHON_VERSION}"
           RUN --mount=type=secret,id=gh_pat [ -s /run/secrets/gh_pat ] && echo "gh_pat mounted"
@@ -870,7 +870,7 @@ jobs:
           [project]
           name = "demo"
           version = "0.1.0"
-          requires-python = ">=3.11"
+          requires-python = ">=3.12"
 
           [build-system]
           requires = ["hatchling"]
@@ -941,7 +941,7 @@ jobs:
       # in the failure itself, which is the moment anyone wants them.
       #
       # Against a real manifest with real floors, which is what this job adds over
-      # `python-layer`'s scratch project: `requires-python >=3.11` is resolved here too, so
+      # `python-layer`'s scratch project: `requires-python >=3.12` is resolved here too, so
       # the suite runs on the oldest interpreter the package claims to support.
       - name: Run the tests against the declared floors
         run: uv run rhiza-task test-lowest

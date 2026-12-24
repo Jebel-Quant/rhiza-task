@@ -247,7 +247,7 @@ Windows runner), and the yaml parser is *provisioned* rather than depended on â€
 is a published CLI, so a runtime dependency is an install cost every consumer pays on every
 invocation, which two fences do not justify. In either case those fences are counted out of
 the checked total, never assumed sound. `toml` has no such caveat: `tomllib` is stdlib at
-this package's `>=3.11` floor.
+this package's `>=3.12` floor.
 
 Parsing is not validation. A `toml` fence that parses may still name a setting that does not
 exist, and a `yaml` fence that parses may still be an invalid workflow; checking either would

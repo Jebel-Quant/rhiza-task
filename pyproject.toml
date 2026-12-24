@@ -6,14 +6,13 @@ name = "rhiza-task"
 dynamic = ["version"]
 description = "The rhiza developer tasks as a pinned CLI: one set of task names across Python, Rust and Go, replacing a synced make layer"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 authors = [{ name = "Jebel Quant Research" }]
 keywords = ["rhiza", "task-runner", "make", "uv", "ci"]
 classifiers = [
     "Environment :: Console",
     "Intended Audience :: Developers",
     "Topic :: Software Development :: Build Tools",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
@@ -89,7 +88,7 @@ Issues = "https://github.com/jebel-quant/rhiza-task/issues"
 # `gates` job's `uv sync --all-extras --all-groups` picks it up too.
 #
 # The floor is what ci.yml's `lowest-deps` job installs, so it has to be a version that
-# works with `pytest>=8.0` resolved to 8.0.0 on Python 3.11. 6.98 is the first that does.
+# works with `pytest>=8.0` resolved to 8.0.0. 6.98 is the first that does (measured on Python 3.11).
 test = ["pytest>=8.0", "pytest-cov>=6.0", "hypothesis>=6.98"]
 
 [build-system]
