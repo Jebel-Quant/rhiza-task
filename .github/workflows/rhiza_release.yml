@@ -183,7 +183,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.11.16"
+          version: "0.14.0"
 
       - name: Ensure release version is newer than latest published
         env:
@@ -250,7 +250,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.11.16"
+          version: "0.14.0"
 
       - name: Configure git auth for private packages
         uses: jebel-quant/actions/configure-git-auth@6d52725ca371d609489c5b50236965ad70bbe528 # v1
@@ -407,7 +407,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.11.16"
+          version: "0.14.0"
 
       - name: Generate release notes with git-cliff
         run: uvx git-cliff --latest --output RELEASE_NOTES.md
@@ -535,7 +535,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.11.16"
+          version: "0.14.0"
 
       - name: "Sync the virtual environment for ${{ github.repository }}"
         shell: bash

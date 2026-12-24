@@ -163,7 +163,7 @@ same configuration the tasks read:
 ```yaml
 - uses: astral-sh/setup-uv@v10
   with:
-    version: "0.11.16"
+    version: "0.14.0"
     enable-cache: true
 
 - name: Gates

@@ -91,7 +91,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         if: ${{ steps.check_tex.outputs.tex_present == 'true' }}
         with:
-          version: "0.11.16"
+          version: "0.14.0"
           enable-cache: true
 
       # The same engine as rhiza_book.yml, and not merely the same intent: that workflow
