@@ -140,6 +140,12 @@ def marimo(cfg: Config) -> None:
 def marimo_validate(cfg: Config) -> None:
     """Run each notebook as a script, reporting per-notebook pass or fail.
 
+    ``--script`` runs a notebook in the environment its PEP 723 header declares, as the
+    ``book`` export (``--sandbox``) and rhiza's marimo workflow do. Running it in the project
+    environment failed a notebook whose imports only its header names, and passed one whose
+    header was missing an import the project happened to have (#310). uv falls back to the
+    project environment for a notebook with no header.
+
     Args:
         cfg: The resolved config.
 
@@ -157,9 +163,9 @@ def marimo_validate(cfg: Config) -> None:
         artefacts.mkdir(parents=True, exist_ok=True)
         print(f"[INFO] validating {notebook.name} (artefacts -> {artefacts})")
         code = uv_run(
-            "python",
             str(notebook),
             cwd=cfg.root,
+            uv_args=("--script",),
             check=False,
             env={"NOTEBOOK_OUTPUT_FOLDER": str(artefacts)},
         )

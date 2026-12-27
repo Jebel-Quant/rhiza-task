@@ -628,14 +628,29 @@ jobs:
           # marimo-validate runs each notebook as a plain script and reads
           # NOTEBOOK_OUTPUT_FOLDER, so a script that writes there is the smallest fixture that
           # exercises the env-var half of the vector rather than just the exit status.
-          cat > docs/notebooks/demo.py <<'EOF'
+          # Its header names a package the project does not declare, so it only runs if the
+          # header decides the environment (#310).
+          cat > docs/notebooks/with_header.py <<'EOF'
+          # /// script
+          # requires-python = ">=3.11"
+          # dependencies = ["iniconfig"]
+          # ///
           import os
           import pathlib
+
+          import iniconfig
 
           out = pathlib.Path(os.environ["NOTEBOOK_OUTPUT_FOLDER"])
           out.mkdir(parents=True, exist_ok=True)
           (out / "ran.txt").write_text("ok\n")
-          print("notebook ran")
+          print("notebook ran", iniconfig.__name__)
+          EOF
+          # And one with no header, which uv runs in the project environment: `demo` is the
+          # project's own package, so this fails if that fallback ever goes away.
+          cat > docs/notebooks/no_header.py <<'EOF'
+          import demo
+
+          print("notebook ran", demo.__name__)
           EOF
           git init --quiet .
           git config user.email ci@example.com
