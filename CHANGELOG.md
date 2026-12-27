@@ -1,5 +1,53 @@
 # Changelog
 
+## [1.18.0] - 2026-12-27
+
+> ⚠️ **Upgrade note.** Two changes reject configuration that used to be accepted, and one gate can
+> now fail where it passed -- the check working, not a regression. A name in `rhiza.toml` or
+> `[tool.rhiza-task]` that is not a setting is an error, where it used to be ignored and leave
+> the default in force; the environment and `.rhiza/.env` stay lenient about names. A value of
+> the wrong type is an error in every layer: quote text (`python_version = "3.13"`), not numbers
+> (`coverage_fail_under = 95`). And `marimo-validate` runs each notebook in the environment its
+> PEP 723 header declares, so a notebook whose header lacks an import now fails even if the
+> project has it; add the dependency to the header. To defer all three, pin `rhiza-task<1.18`.
+
+### 🚀 Features
+
+- *(book)* Export up to four notebooks at the same time (#286)
+- *(config)* Reject unknown settings in rhiza.toml and [tool.rhiza-task] (#287) (#294)
+- *(config)* Reject a setting whose value has the wrong type (#296) (#301)
+- *(release)* Add the publisher guards as tasks (#300)
+- Support Python 3.15 (#306)
+
+### 🐛 Bug Fixes
+
+- *(cli)* Report invalid config in one line from every command (#288) (#292)
+- *(marimo-validate)* Run notebooks from their PEP 723 header (#311)
+
+### 📚 Documentation
+
+- Match the task table and the 'outside all' prose to the registry (#290) (#293)
+- Drop the stale counts from comments and docstrings (#297) (#302)
+- Say which gates sit outside all and what enforces the layering (#298) (#304)
+
+### 🚜 Refactor
+
+- *(runner)* Decide a task's outcome in one function, below rank C (#299) (#305)
+
+### 🧪 Testing
+
+- Cover the uninstalled-version fallback and drop its coverage exclusion (#291) (#295)
+
+### 🛡️ Security
+
+- Bump step-security/harden-runner (#308)
+
+### 💼 Other
+
+- Bump the python group with 2 updates (#284)
+- Bump actions/upload-pages-artifact (#285)
+- Bump typer from 0.29.4 to 0.29.5 in the python group (#307)
+
 ## [1.17.1] - 2026-12-20
 
 ### 🐛 Bug Fixes
