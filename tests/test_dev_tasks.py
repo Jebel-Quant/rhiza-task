@@ -283,6 +283,22 @@ class TestMarimo:
         (folder / "one.py").write_text("")
         book_tasks.marimo_validate(cfg)
 
+    def test_validate_runs_each_notebook_from_its_own_header(self, cfg: Config, recorder: Recorder) -> None:
+        """``uv run --script <notebook>``, so the PEP 723 header decides the environment (#310).
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+        """
+        folder = cfg.path("marimo_folder")
+        folder.mkdir(parents=True)
+        notebook = folder / "one.py"
+        notebook.write_text("")
+        book_tasks.marimo_validate(cfg)
+        call = recorder.find(str(notebook))
+        assert call.kwargs["uv_args"] == ("--script",)
+        assert call.kwargs["env"] == {"NOTEBOOK_OUTPUT_FOLDER": str(cfg.root / "results" / "one")}
+
     def test_editor_runs_in_the_notebook_folder(self, cfg: Config, recorder: Recorder) -> None:
         """The editor is started with the notebook folder as its working directory.
 
