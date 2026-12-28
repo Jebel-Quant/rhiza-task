@@ -119,6 +119,9 @@ exports one for every caller and deliberately leaves it empty for consumers, who
 
 ## Settings
 
+A `.python-version` file wins over `python_version`, wherever that is set. It is read as uv
+reads it: comments are ignored, and the first version listed is the one used.
+
 ### Layout and versions
 
 | setting | default | what |

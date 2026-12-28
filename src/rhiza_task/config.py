@@ -832,12 +832,30 @@ class Config:
         # .python-version wins over a configured python_version for the reason python.mk
         # reads it: it is what uv itself honours, so a second source of truth could only
         # ever disagree.
-        pv = root / ".python-version"
-        if pv.is_file() and (text := pv.read_text(encoding="utf-8").strip()):
-            raw["python_version"] = text
+        if pinned := _pinned_python(root / ".python-version"):
+            raw["python_version"] = pinned
 
         known = {f.name for f in fields(cls)} - {"root"}
         return cls(root=root, **{k: v for k, v in raw.items() if k in known})
+
+
+def _pinned_python(path: Path) -> str | None:
+    """Return the version a ``.python-version`` file pins, read the way uv reads it.
+
+    uv ignores blank lines and lines starting with ``#``, and takes the first of several
+    versions as the one to use. The whole text used to be passed on instead, so either made
+    ``uv venv`` fail on a file uv itself accepts (#361).
+
+    Args:
+        path: The file, which need not exist.
+
+    Returns:
+        The first version, or None when there is no file or it names none.
+    """
+    if not path.is_file():
+        return None
+    lines = (line.strip() for line in path.read_text(encoding="utf-8").splitlines())
+    return next((line for line in lines if line and not line.startswith("#")), None)
 
 
 def _overlap(target: Path, claimed: Mapping[str, Path]) -> str | None:
