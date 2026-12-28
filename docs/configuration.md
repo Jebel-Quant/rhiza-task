@@ -226,7 +226,7 @@ not a property of the repository:
 | `mkdocs_extra_packages` | `("mkdocstrings[python]",)` | provisioned into the zensical build |
 | `zensical_version` | `>=0.0.36` | the book builder |
 | `paper_folder` | `docs/paper` | the LaTeX root |
-| `presentation_file` | `PRESENTATION.md` | the Marp source |
+| `presentation_file` | `PRESENTATION.md` | the Marp source, relative to the repository root; the slides are written beside it |
 | `marp_package` | `@marp-team/marp-cli` | unpinned, as `npm install -g` was; set `@marp-team/marp-cli@4.2.3` to pin |
 
 !!! info "Why `mkdocs_extra_packages` defaults to something"

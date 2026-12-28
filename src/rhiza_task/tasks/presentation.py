@@ -16,7 +16,8 @@ because ``npm install -g @marp-team/marp-cli`` was unpinned too. Pin it to
 
 ``PRESENTATION.md`` becomes a setting rather than a constant, and the output name is
 derived from it -- lower-cased, so the default still produces ``presentation.html`` and
-``presentation.pdf`` exactly as the fragment does.
+``presentation.pdf`` exactly as the fragment does. A deck in a subfolder is written beside
+its source, so the relative image links in the HTML still resolve.
 """
 
 from __future__ import annotations
@@ -51,39 +52,43 @@ def marp_argv(cfg: Config) -> tuple[str, tuple[str, ...]]:
     raise Skip(f"neither marp nor npx found; install Node.js ({NODE_URL})")
 
 
-def source(cfg: Config) -> Path:
-    """Return the slide deck's source file.
+def source(cfg: Config) -> str:
+    """Return the slide deck's source file, as the argument Marp is given.
+
+    The whole configured path, not its last component: Marp runs at the repository root, so
+    a deck at ``slides/talk.md`` passed as ``talk.md`` was not found (#343). Forward slashes
+    on every OS, because Marp reads the argument as a glob, where a backslash is an escape.
 
     Args:
         cfg: The resolved config.
 
     Returns:
-        The absolute path to the configured Markdown file.
+        The configured path, relative to the repository root.
 
     Raises:
         Skip: When the file does not exist.
     """
-    path = cfg.root / cfg.presentation_file
-    if not path.is_file():
+    if not (cfg.root / cfg.presentation_file).is_file():
         raise Skip(f"no {cfg.presentation_file}")
-    return path
+    return Path(cfg.presentation_file).as_posix()
 
 
 def output(cfg: Config, suffix: str) -> str:
     """Return the output filename for a format.
 
-    Lower-cased so that the default ``PRESENTATION.md`` yields ``presentation.html``,
-    which is the name presentation.mk hard-codes and the one a consumer's ``.gitignore``
-    and links already point at.
+    Beside the source, with only the filename lower-cased, so that the default
+    ``PRESENTATION.md`` yields ``presentation.html``, which is the name presentation.mk
+    hard-codes and the one a consumer's ``.gitignore`` and links already point at.
 
     Args:
         cfg: The resolved config.
         suffix: The output extension, with its dot.
 
     Returns:
-        A repository-relative filename.
+        A repository-relative path.
     """
-    return Path(cfg.presentation_file).with_suffix(suffix).name.lower()
+    deck = Path(cfg.presentation_file)
+    return deck.with_name(deck.with_suffix(suffix).name.lower()).as_posix()
 
 
 def has_presentation(cfg: Config) -> bool:
@@ -107,7 +112,7 @@ def presentation(cfg: Config) -> None:
     """
     binary, prefix = marp_argv(cfg)
     target = output(cfg, ".html")
-    tool(binary, *prefix, source(cfg).name, "-o", target, cwd=cfg.root)
+    tool(binary, *prefix, source(cfg), "-o", target, cwd=cfg.root)
     print(f"[SUCCESS] {target} — open it in a browser to view the slides")
 
 
@@ -124,7 +129,7 @@ def presentation_pdf(cfg: Config) -> None:
     """
     binary, prefix = marp_argv(cfg)
     target = output(cfg, ".pdf")
-    tool(binary, *prefix, source(cfg).name, "-o", target, "--allow-local-files", cwd=cfg.root)
+    tool(binary, *prefix, source(cfg), "-o", target, "--allow-local-files", cwd=cfg.root)
     print(f"[SUCCESS] {target}")
 
 

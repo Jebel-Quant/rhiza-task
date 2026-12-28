@@ -730,7 +730,7 @@ class TestGoGates:
     def test_typecheck_passes_the_configured_go_flags(
         self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """``go_flags`` reaches vet, as it reaches every other go invocation.
+        """``go_flags`` reaches vet, before the pattern that ends its flags (#342).
 
         Args:
             module: A Go module root.
@@ -739,7 +739,7 @@ class TestGoGates:
         """
         monkeypatch.setattr(go_tasks.shutil, "which", lambda name: f"/usr/local/bin/{name}")
         go_tasks.typecheck(Config.load(root=module, go_flags=("-tags=integration",)))
-        assert recorder.find("go").flags == ["vet", "./...", "-tags=integration"]
+        assert recorder.find("go").flags == ["vet", "-tags=integration", "./..."]
 
     def test_docs_coverage_sets_the_exit_status(
         self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
