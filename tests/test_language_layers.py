@@ -273,6 +273,31 @@ class TestRustGates:
         assert measure[3:] == ["--fail-under-lines", "85", "--cobertura", "--output-path", "_tests/coverage.xml"]
         assert report == ["llvm-cov", "report", "--html", "--output-dir", "_tests/html-coverage"]
 
+    @pytest.mark.parametrize(
+        ("flags", "passed"),
+        [
+            (("--release", "--all-features"), ["--release"]),
+            (("--locked", "-r"), ["-r"]),
+            (("--target", "wasm32-wasip1", "--locked"), ["--target", "wasm32-wasip1"]),
+            (("--target=wasm32-wasip1",), ["--target=wasm32-wasip1"]),
+        ],
+    )
+    def test_the_html_report_looks_where_the_run_built(
+        self, crate: Path, recorder: Recorder, flags: tuple[str, ...], passed: list[str]
+    ) -> None:
+        """The profile and target choose the build folder, so the report needs them too (#349).
+
+        Args:
+            crate: A Rust project root.
+            recorder: The command recorder.
+            flags: The configured ``cargo_flags``.
+            passed: The ones the report is given.
+        """
+        rust_tasks.coverage(Config.load(root=crate, cargo_flags=flags))
+        measure, report = (c.flags for c in recorder.calls)
+        assert measure[3 : 3 + len(flags)] == list(flags)
+        assert report == ["llvm-cov", "report", *passed, "--html", "--output-dir", "_tests/html-coverage"]
+
     def test_coverage_returns_the_files_the_cobertura_report_lists(
         self, crate: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
     ) -> None:

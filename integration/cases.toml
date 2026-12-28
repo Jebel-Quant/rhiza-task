@@ -268,6 +268,31 @@ status = "ok"
 files = ["_tests/coverage.xml"]
 tools = ["cargo"]
 
+# `cargo_flags` is empty in every other case, and cargo's commands do not accept the same
+# flags (#349). The report step needs `--release` to find what the measuring step built.
+[[case]]
+id = "rust-coverage-release"
+task = "rust:coverage"
+fixture = "rust/clean"
+flags = ["--strict"]
+env = { CARGO_FLAGS = "--release" }
+status = "ok"
+files = ["_tests/coverage.xml", "_tests/html-coverage/html/index.html"]
+tools = ["cargo"]
+
+# The overlay adds the Cargo.lock that makes the task pass `--locked` itself. `cargo package`
+# refuses it twice, and refuses `--release` at all.
+[[case]]
+id = "rust-dist-check-flags"
+task = "rust:dist-check"
+fixture = "rust/clean"
+overlay = "rust/locked"
+flags = ["--strict"]
+env = { CARGO_FLAGS = "--locked --release" }
+status = "ok"
+files = ["dist/*.crate"]
+tools = ["cargo"]
+
 [[case]]
 id = "rust-dist-check"
 task = "rust:dist-check"
