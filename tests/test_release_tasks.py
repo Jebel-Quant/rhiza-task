@@ -171,7 +171,27 @@ class TestRustDistCheck:
         built = crate / "target" / "package" / "demo-0.3.1.crate"
         monkeypatch.setattr(rust_tasks, "tool", _writing(recorder.make("tool"), (built, "crate")))
         rust_tasks.dist_check(Config.load(root=crate, cargo_flags=("--all-features",)))
-        assert _runs(recorder, "cargo") == [["package", "--locked", "-p", "demo", "--all-features"]]
+        assert _runs(recorder, "cargo") == [["package", "-p", "demo", "--locked", "--all-features"]]
+
+    @pytest.mark.parametrize("lock_file", [True, False])
+    def test_flags_cargo_package_refuses_are_left_out(
+        self, crate: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch, lock_file: bool
+    ) -> None:
+        """``--locked`` may appear once, and there is no profile to choose (#349).
+
+        Args:
+            crate: A crate root.
+            recorder: The command recorder.
+            monkeypatch: pytest's patcher.
+            lock_file: Whether the crate has a ``Cargo.lock``.
+        """
+        if lock_file:
+            (crate / "Cargo.lock").write_text("")
+        recorder.outputs.append(_metadata(crate, {"name": "demo", "version": "0.3.1", "license": "MIT"}))
+        built = crate / "target" / "package" / "demo-0.3.1.crate"
+        monkeypatch.setattr(rust_tasks, "tool", _writing(recorder.make("tool"), (built, "crate")))
+        rust_tasks.dist_check(Config.load(root=crate, cargo_flags=("--release", "--locked", "-r")))
+        assert _runs(recorder, "cargo") == [["package", "-p", "demo", "--locked"]]
 
     def test_unpublished_packages_are_left_out(
         self, crate: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
