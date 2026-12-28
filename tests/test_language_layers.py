@@ -14,6 +14,7 @@ the contract rust.mk and go.mk expressed in shell.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -736,6 +737,15 @@ class TestGoGates:
         assert all("revive" not in spec for spec in installed)
         assert len(installed) == len(go_tasks.GO_TOOLS) - 1
         assert recorder.calls[0].kwargs["env"] == {"GOBIN": str(module / "bin")}
+
+    @pytest.mark.parametrize("spec", go_tasks.GO_TOOLS)
+    def test_go_tools_are_pinned(self, spec: str) -> None:
+        """``@latest`` lets a tool release change a gate without a commit (jebel-quant/rhiza#2029).
+
+        Args:
+            spec: One ``go install`` argument.
+        """
+        assert re.fullmatch(r"[^@]+@v\d+\.\d+\.\d+", spec)
 
     def test_a_tool_on_path_is_preferred(
         self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
