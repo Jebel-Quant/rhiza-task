@@ -946,7 +946,7 @@ class TestPresentation:
         present.add("marp")
         state = runner.run(["presentation"], Config.load(root=repo))
         assert state.results[0].status is Status.OK
-        assert recorder.find("marp").flags == ["PRESENTATION.md", "-o", "presentation.html"]
+        assert recorder.find("marp").flags == ["--no-stdin", "PRESENTATION.md", "-o", "presentation.html"]
 
     def test_pdf_allows_local_files(self, repo, recorder: Recorder, present: set[str], deck: None) -> None:
         """Without the flag, headless Chrome drops every local image from the PDF.
@@ -960,7 +960,7 @@ class TestPresentation:
         present.add("marp")
         presentation_tasks.presentation_pdf(Config.load(root=repo))
         flags = recorder.find("marp").flags
-        assert flags == ["PRESENTATION.md", "-o", "presentation.pdf", "--allow-local-files"]
+        assert flags == ["--no-stdin", "PRESENTATION.md", "-o", "presentation.pdf", "--allow-local-files"]
 
     def test_a_deck_in_a_subfolder_keeps_its_folder(self, repo, recorder: Recorder, present: set[str]) -> None:
         """Marp runs at the root, so it needs the whole path, and writes beside the source (#343).
@@ -977,8 +977,8 @@ class TestPresentation:
         presentation_tasks.presentation(cfg)
         presentation_tasks.presentation_pdf(cfg)
         assert [call.flags for call in recorder.calls] == [
-            ["Slides/Talk.md", "-o", "Slides/talk.html"],
-            ["Slides/Talk.md", "-o", "Slides/talk.pdf", "--allow-local-files"],
+            ["--no-stdin", "Slides/Talk.md", "-o", "Slides/talk.html"],
+            ["--no-stdin", "Slides/Talk.md", "-o", "Slides/talk.pdf", "--allow-local-files"],
         ]
 
     def test_missing_deck_skips(self, cfg: Config, recorder: Recorder, present: set[str]) -> None:

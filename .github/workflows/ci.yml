@@ -746,6 +746,11 @@ jobs:
         env:
           PRESENTATION_FILE: slides/talk.md
 
+      # Marp waits for stdin to close when it is a pipe, so a caller holding one open got a
+      # task that never ended (#351). `sleep` is that caller, and outlives the timeout.
+      - name: rhiza-task presentation (stdin held open)
+        run: timeout 60 uv run rhiza-task presentation --root "$RUNNER_TEMP/bundle" < <(sleep 90)
+
       - name: rhiza-task marimo-validate
         run: uv run rhiza-task marimo-validate --root "$RUNNER_TEMP/bundle"
 
