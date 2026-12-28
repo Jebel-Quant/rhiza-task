@@ -849,6 +849,63 @@ class TestHypothesis:
 class TestBook:
     """book.mk's ``book``."""
 
+    @pytest.fixture(autouse=True)
+    def zensical(self, recorder: Recorder, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Have the recorded build write a page to ``_book``, as ``site_dir: _book`` makes it.
+
+        Args:
+            recorder: The uv recorder, which must be patched in first.
+            monkeypatch: pytest's patcher.
+        """
+        recorded = recorder.make("uvx")
+
+        def fake_uvx(tool: str, *args: str, **kwargs: object) -> int:
+            """Record the call, and write the site when it is the build.
+
+            Args:
+                tool: The tool name.
+                *args: Its arguments.
+                **kwargs: The keyword arguments, notably ``cwd``.
+
+            Returns:
+                The recorder's canned exit status.
+            """
+            if tool.startswith("zensical"):
+                site = Path(str(kwargs["cwd"])) / "_book"
+                site.mkdir(exist_ok=True)
+                (site / "index.html").write_text("<p>built</p>")
+            return recorded(tool, *args, **kwargs)
+
+        monkeypatch.setattr(book_tasks, "uvx", fake_uvx)
+
+    @pytest.mark.parametrize("leftover", [False, True], ids=["fresh", "over-an-earlier-build"])
+    def test_fails_when_the_site_went_to_another_folder(self, cfg: Config, leftover: bool) -> None:
+        """``site_dir`` and ``book_output`` disagree: no book was built where it was promised (#360).
+
+        Args:
+            cfg: The resolved config.
+            leftover: Whether an earlier book is still in ``book_output``.
+        """
+        (cfg.root / "mkdocs.yml").write_text("site_dir: _book\n")
+        if leftover:
+            (cfg.root / "public").mkdir()
+            (cfg.root / "public" / "index.html").write_text("<p>old</p>")
+        with pytest.raises(Failed, match=r"wrote nothing to 'public' -- set `site_dir: public` in mkdocs\.yml"):
+            book_tasks.book(replace(cfg, book_output="public"))
+        assert not (cfg.root / "public").exists()
+
+    def test_fails_when_the_build_leaves_an_empty_folder(self, cfg: Config, monkeypatch: pytest.MonkeyPatch) -> None:
+        """An empty folder is no more a book than a missing one.
+
+        Args:
+            cfg: The resolved config.
+            monkeypatch: pytest's patcher.
+        """
+        (cfg.root / "mkdocs.yml").write_text("site_dir: _book\n")
+        monkeypatch.setattr(book_tasks, "uvx", lambda *a, **k: cfg.path("book_output").mkdir())
+        with pytest.raises(Failed, match="wrote nothing to '_book'"):
+            book_tasks.book(cfg)
+
     def test_names_the_paper_as_a_prerequisite(self) -> None:
         """The book publishes the paper's PDF, so building the book must compile it.
 
