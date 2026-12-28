@@ -1089,6 +1089,44 @@ extra:
             "bare.md",
         ]
 
+    @pytest.mark.parametrize(
+        ("item", "expected"),
+        [
+            ('- Home: "index.md"', "index.md"),
+            ("- Home: 'index.md'", "index.md"),
+            ('- "index.md"', "index.md"),
+            ('- "FAQ: short": faq.md', "faq.md"),
+            ("- 'It''s here': faq.md", "faq.md"),
+            ("- FAQ: faq.md # note", "faq.md"),
+            ("- faq.md  # note", "faq.md"),
+            ("- C#: csharp.md", "csharp.md"),
+            ("- FAQ & Troubleshooting: my page.md", "my page.md"),
+            ("- Guides: # a section", None),
+            ('- "Guides":', None),
+            ('- Upstream: "https://example.com/x.pdf"', None),
+            ("- https://example.com/ # note", None),
+        ],
+    )
+    def test_reads_quotes_and_comments_as_yaml_does(self, item: str, expected: str | None) -> None:
+        """Quotes and comments are YAML's, not part of the path (#335).
+
+        Kept in the target, they reported pages that were built as missing.
+
+        Args:
+            item: One line of the nav block, stripped.
+            expected: The target it names, or None when it names no file.
+        """
+        assert book_tasks._nav_target(item) == expected
+
+    def test_reads_a_list_at_the_key_s_own_indentation(self) -> None:
+        """Valid YAML, and it used to end the block at its first item (#335).
+
+        The gate then skipped with "no nav targets", so a missing page went unreported. The
+        next top-level key still ends the block.
+        """
+        text = "nav:\n- Home: index.md\n- Guides:\n  - Deep: guides/deep.md\nplugins:\n- search\n"
+        assert book_tasks._nav_targets(text) == ["index.md", "guides/deep.md"]
+
     def test_returns_nothing_without_a_nav_block(self) -> None:
         """A config with no ``nav:`` declares no targets, which is not an error."""
         assert book_tasks._nav_targets("site_name: demo\nextra: {}\n") == []
