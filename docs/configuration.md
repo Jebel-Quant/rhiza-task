@@ -128,7 +128,7 @@ exports one for every caller and deliberately leaves it empty for consumers, who
 | `tests_folder` | `tests` | the test tree |
 | `docs_folder` | `docs` | the prose docs tree, whose examples `docs-examples` checks |
 | `marimo_folder` | `docs/notebooks` | Marimo notebooks, exported into the book |
-| `book_output` | `_book` | where `book` writes the built site. `book` deletes this folder before building, so it must be inside the root and must not overlap any other folder setting, or loading fails |
+| `book_output` | `_book` | where `book` writes the built site. `book` deletes this folder before building, so it must be inside the root and must not overlap any other folder setting, or loading fails. `clean` removes it too, unless it holds files tracked by git |
 | `python_version` | `3.13` | the interpreter tasks provision |
 
 ### Gates and thresholds

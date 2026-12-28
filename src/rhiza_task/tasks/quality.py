@@ -257,7 +257,7 @@ def todos(cfg: Config) -> None:
         cfg: The resolved config.
     """
     hits = 0
-    for path in sorted(_walk(cfg.root)):
+    for path in sorted(_walk(cfg.root, cfg.path("book_output"))):
         try:
             lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         except OSError:
@@ -338,7 +338,7 @@ def clean(cfg: Config) -> None:
     git = shutil.which("git") or "git"
     _git(git, ["clean", "-d", "-X", "-f", "-e", "!.env", "-e", "!.env.*"], cfg.root)
 
-    for name in CLEAN_ARTIFACTS:
+    for name in (*CLEAN_ARTIFACTS, *_custom_book_output(git, cfg)):
         target = cfg.root / name
         if target.is_dir():
             shutil.rmtree(target, ignore_errors=True)
@@ -359,6 +359,28 @@ def clean(cfg: Config) -> None:
         # deleted, and attempting it is how the make recipe's xargs used to fail.
         if track == "[gone]" and not worktree:
             _git(git, ["branch", "-D", branch], cfg.root)
+
+
+def _custom_book_output(git: str, cfg: Config) -> tuple[str, ...]:
+    """Return the configured ``book_output`` when ``clean`` should remove it too.
+
+    :data:`CLEAN_ARTIFACTS` names the default, so a custom folder was left behind unless git
+    ignored it (#352). One that holds tracked files is kept: somebody committed the built
+    site, and ``clean`` has never removed a file the repository tracks.
+
+    Args:
+        git: The git executable.
+        cfg: The resolved config.
+
+    Returns:
+        The folder, or nothing when it is already covered or must be kept.
+    """
+    if cfg.book_output in CLEAN_ARTIFACTS:
+        return ()
+    if _git(git, ["ls-files", "--", cfg.book_output], cfg.root, capture=True):
+        print(f"[INFO] keeping {cfg.book_output}: it holds files tracked by git")
+        return ()
+    return (cfg.book_output,)
 
 
 def _provider(cfg: Config) -> tuple[str, ...]:
@@ -391,11 +413,12 @@ def _provider(cfg: Config) -> tuple[str, ...]:
     return (cfg.pytest_rhiza,) if cfg.pytest_rhiza.strip() else ()
 
 
-def _walk(root: Path) -> list[Path]:
+def _walk(root: Path, book_output: Path) -> list[Path]:
     """Return the files worth scanning for TODO comments.
 
     Args:
         root: Repository root.
+        book_output: The built site, skipped wherever it is configured to be.
 
     Returns:
         Matching files, with skipped directories pruned.
@@ -406,7 +429,7 @@ def _walk(root: Path) -> list[Path]:
         current = stack.pop()
         for entry in current.iterdir():
             if entry.is_dir():
-                if entry.name not in TODO_SKIP_DIRS:
+                if entry.name not in TODO_SKIP_DIRS and entry != book_output:
                     stack.append(entry)
             elif entry.suffix in TODO_SUFFIXES:
                 found.append(entry)
