@@ -135,7 +135,7 @@ class TestClean:
 
     @pytest.fixture
     def git_spy(self, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
-        """Record git invocations and fake a branch listing with one gone branch.
+        """Record git invocations and fake a branch listing with one deletable branch.
 
         Args:
             monkeypatch: pytest's patcher.
@@ -145,9 +145,11 @@ class TestClean:
         """
         seen: list[list[str]] = []
         listing = (
-            "* main          abc1234 [origin/main] head\n"
-            "  merged-branch def5678 [origin/merged-branch: gone] old\n"
-            "+ worktree-br   999aaaa [origin/worktree-br: gone] other\n"
+            "main\t\t/repo\n"
+            "merged-branch\t[gone]\t\n"
+            "worktree-br\t[gone]\t/elsewhere\n"
+            "ahead-branch\t[ahead 1]\t\n"
+            "never-pushed\t\t\n"
         )
 
         def fake_run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
@@ -158,10 +160,10 @@ class TestClean:
                 **kwargs: Ignored.
 
             Returns:
-                A completed process, carrying the listing only for ``branch -vv``.
+                A completed process, carrying the listing only for ``for-each-ref``.
             """
             seen.append(argv[1:])
-            out = listing if argv[1:3] == ["branch", "-vv"] else ""
+            out = listing if argv[1] == "for-each-ref" else ""
             return subprocess.CompletedProcess(argv, 0, stdout=out, stderr="")
 
         monkeypatch.setattr(quality.subprocess, "run", fake_run)
@@ -190,8 +192,9 @@ class TestClean:
     def test_deletes_only_deletable_gone_branches(self, cfg: Config, git_spy: list[list[str]]) -> None:
         """A branch whose remote is gone is deleted -- unless it is checked out.
 
-        The leading ``*`` and ``+`` markers mean current and worktree-checked-out; git
-        refuses to delete either, which is how the make recipe's ``xargs`` used to fail.
+        A worktree path means current or checked out elsewhere; git refuses to delete
+        either, which is how the make recipe's ``xargs`` used to fail. A branch ahead of its
+        upstream, or with none, holds work that exists nowhere else and is kept.
 
         Args:
             cfg: The resolved config.
@@ -200,6 +203,22 @@ class TestClean:
         quality.clean(cfg)
         deleted = [c[2] for c in git_spy if c[:2] == ["branch", "-D"]]
         assert deleted == ["merged-branch"]
+
+    def test_never_asks_git_for_a_commit_subject(self, cfg: Config, git_spy: list[list[str]]) -> None:
+        """No free text reaches the decision, so a subject cannot mark a branch as gone (#325).
+
+        ``git branch -vv`` ends each line in the subject, and one quoting ``[origin/x: gone]``
+        got a never-pushed branch force-deleted. ``ci.yml`` asks real git the same question.
+
+        Args:
+            cfg: The resolved config.
+            git_spy: The git recorder.
+        """
+        quality.clean(cfg)
+        assert ["for-each-ref", f"--format={quality.BRANCH_FIELDS}", "refs/heads"] in git_spy
+        assert not any(c[:2] == ["branch", "-vv"] for c in git_spy)
+        assert "subject" not in quality.BRANCH_FIELDS
+        assert "contents" not in quality.BRANCH_FIELDS
 
 
 class TestSemgrep:
