@@ -200,10 +200,14 @@ def coverage(cfg: Config) -> Measured | None:
 def typecheck(cfg: Config) -> None:
     """Run ``go vet`` and golangci-lint.
 
+    The go flags precede ``./...``, as in ``dist-check``: ``go vet`` stops reading flags at
+    the first package pattern and takes the rest as package paths, so any configured flag
+    failed the gate (#342). ``go test`` accepts either order.
+
     Args:
         cfg: The resolved config.
     """
-    tool("go", "vet", "./...", *cfg.go_flags, cwd=cfg.root)
+    tool("go", "vet", *cfg.go_flags, "./...", cwd=cfg.root)
     tool(_tool_path(cfg, "golangci-lint"), "run", cwd=cfg.root)
 
 
