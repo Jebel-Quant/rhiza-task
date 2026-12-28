@@ -54,6 +54,13 @@ TODO_SKIP_DIRS = frozenset(
 )
 
 PYTHON_SOURCE = Guard("source_folder", glob="*.py")
+
+TEST_FILES = Guard("tests_folder", glob=("test_*.py", "*_test.py"), reason="no test files found")
+"""The files pytest collects by default, in both of its spellings.
+
+Only the first was asked for once, so a suite named ``*_test.py`` throughout was skipped and
+its failing tests passed (#371). A repository that sets its own ``python_files`` is not read.
+"""
 """The guard every gate scanning ``source_folder`` for Python shares (#236).
 
 It carries a ``glob`` because the folder existing is not the thing those gates need: a
