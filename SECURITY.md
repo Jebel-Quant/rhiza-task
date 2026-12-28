@@ -21,12 +21,12 @@ We take security vulnerabilities seriously. If you discover a security issue, pl
 Instead, please report them via one of the following methods:
 
 1. **GitHub Security Advisories** (Preferred)
-   - Go to the Security Advisories page of this repository
-   - Click "New draft security advisory"
+   - Go to the [Security Advisories page](https://github.com/Jebel-Quant/rhiza-task/security/advisories) of this repository
+   - Click "Report a vulnerability"
    - Fill in the details and submit
 
 2. **Email**
-   - Send details to the repository maintainers
+   - Send details to [thomas@jqr.ae](mailto:thomas@jqr.ae)
    - Include "SECURITY" in the subject line
 
 ### What to Include
@@ -70,17 +70,18 @@ This project implements several security measures:
 ### Code Scanning
 - **CodeQL**: Automated code scanning for Python and GitHub Actions
 - **Bandit**: Python security linter integrated in CI and pre-commit
-- **Secret Scanning**: GitHub secret scanning enabled on this repository
+- **Secret Scanning**: GitHub secret scanning with push protection, and the `betterleaks` pre-commit hook for staged changes
 
 ### Supply Chain Security
 - **SLSA Provenance**: Build attestations for release artifacts (public repositories only)
 - **Locked Dependencies**: `uv.lock` ensures reproducible builds
-- **Dependabot**: Automated dependency updates with security patches (version and security updates)
+- **Dependabot**: Weekly version updates for GitHub Actions and Python dependencies, plus alerts and security updates
+- **Advisory Scan**: A weekly `pip-audit` run over the dependencies in `uv.lock`
 
 ### Release Security
 - **OIDC Publishing**: PyPI trusted publishing without stored credentials
 - **SBOM Attestations**: CycloneDX SBOMs generated and attested for release artifacts (public repositories only)
-- **Tag Protection**: `.github/rulesets/tag-protection.json` defines immutable `v*` tags
+- **Tag Protection**: A repository ruleset stops an existing `v*` tag from being moved or deleted
 
 ## Security Best Practices
 
