@@ -670,6 +670,21 @@ jobs:
       - name: rhiza-task docker-clean
         run: uv run rhiza-task docker-clean --root "$RUNNER_TEMP/bundle"
 
+      # The default image name comes from the folder, and docker refuses capitals and spaces
+      # that a folder may have (#341). `inspect` asserts the name docker was given, and the
+      # clean after it that the other tasks derive the same one.
+      - name: rhiza-task docker-build (a folder name docker refuses)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/Tiny Repo/docker"
+          cp "$RUNNER_TEMP/bundle/docker/Dockerfile" "$RUNNER_TEMP/Tiny Repo/docker/"
+          uv run rhiza-task docker-build --root "$RUNNER_TEMP/Tiny Repo"
+          docker image inspect tiny-repo:latest > /dev/null
+          uv run rhiza-task docker-clean --root "$RUNNER_TEMP/Tiny Repo"
+          test -z "$(docker images --quiet tiny-repo:latest)"
+        env:
+          GH_PAT: not-a-real-token
+
       # `joss` (#147) against the real inara image, at the tag JOSS_IMAGE pins -- so a bump of
       # that pin is exercised on its own pull request rather than in a consumer's. The
       # manuscript carries the front matter a JOSS submission has (authors, affiliations,
