@@ -461,7 +461,7 @@ an integer in this sentence would be one more measured figure with nothing readi
   an rmtree plus `git branch -D`, covered by unit tests that patch `subprocess.run` and so
   cannot ask whether real git agrees a branch is gone. The fixture is a real repository with
   a real remote, and the branch is made gone the way it goes gone in life: pushed, then
-  deleted upstream. Its three assertions separate the halves that a zero exit cannot —
+  deleted upstream. Its four assertions separate the halves that a zero exit cannot —
   and the ignored file it looks for is `scratch.log` rather than `dist/` on purpose, because
   `dist` is in `CLEAN_ARTIFACTS` and the rmtree would remove it whether `git clean` ran or
   not.

@@ -317,6 +317,14 @@ def docs_examples(cfg: Config) -> None:
     fences.check(cfg)
 
 
+BRANCH_FIELDS = "%(refname:lstrip=2)%09%(upstream:track)%09%(worktreepath)"
+"""What ``clean`` asks git about each local branch: its name, upstream state and worktree.
+
+``lstrip=2`` rather than ``:short``, which answers ``heads/x`` when a tag is also named ``x``,
+and ``git branch -D`` does not accept that spelling.
+"""
+
+
 @task("clean", "remove build artifacts and stale local branches", section="Dev")
 def clean(cfg: Config) -> None:
     """Remove ignored files, build artifacts, and local branches whose remote is gone.
@@ -341,12 +349,15 @@ def clean(cfg: Config) -> None:
 
     print("[INFO] removing local branches with no remote counterpart")
     _git(git, ["fetch", "--prune"], cfg.root)
-    listing = _git(git, ["branch", "-vv"], cfg.root, capture=True)
+    # Fields rather than `git branch -vv`, whose lines end in the commit subject: a subject
+    # quoting `[origin/x: gone]` got a never-pushed branch force-deleted (#325). No field here
+    # is free text, and a ref name cannot hold a tab.
+    listing = _git(git, ["for-each-ref", f"--format={BRANCH_FIELDS}", "refs/heads"], cfg.root, capture=True)
     for line in listing.splitlines():
-        # A leading * or + marks the current or a worktree-checked-out branch; neither can
-        # be deleted, and attempting it is how the make recipe's xargs used to fail.
-        if ": gone]" in line and not line.startswith(("*", "+")):
-            branch = line.strip().split()[0]
+        branch, track, worktree = line.split("\t", 2)
+        # A worktree path marks the current or a worktree-checked-out branch; neither can be
+        # deleted, and attempting it is how the make recipe's xargs used to fail.
+        if track == "[gone]" and not worktree:
             _git(git, ["branch", "-D", branch], cfg.root)
 
 

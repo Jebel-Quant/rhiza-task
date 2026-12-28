@@ -789,14 +789,17 @@ jobs:
       #
       # So the fixture is a real repository with a real remote, and the branch is made gone
       # the way it goes gone in life: pushed, then deleted upstream. `--prune` inside the task
-      # is what turns that into the `: gone]` marker it greps for.
+      # is what turns that into the `[gone]` upstream state it looks for.
       #
-      # Three assertions, because `clean` exiting 0 says nothing about which half ran: the
+      # `local-only` is the opposite case (#325): never pushed, with a commit subject quoting
+      # git's own marker for a gone upstream. Matching text used to delete it.
+      #
+      # Four assertions, because `clean` exiting 0 says nothing about which half ran: the
       # ignored file is gone (the `git clean` path), `.env` survived it (the `-e !.env`
-      # exclusion, which is the part a reader would not guess), and the gone branch was
-      # deleted (the `branch -vv` walk). `scratch.log` rather than `dist/` deliberately --
-      # `dist` is in CLEAN_ARTIFACTS and would be removed by the rmtree even if git clean
-      # never ran, so it cannot tell the two paths apart.
+      # exclusion, which is the part a reader would not guess), the gone branch was deleted
+      # and the never-pushed one was not (the `for-each-ref` walk). `scratch.log` rather than
+      # `dist/` deliberately -- `dist` is in CLEAN_ARTIFACTS and would be removed by the rmtree
+      # even if git clean never ran, so it cannot tell the two paths apart.
       - name: Build a throwaway git repository with a gone branch
         run: |
           git init -q --bare "$RUNNER_TEMP/cleanremote.git"
@@ -814,6 +817,9 @@ jobs:
           git push -q -u origin doomed
           git checkout -q main
           git push -q origin --delete doomed
+          git checkout -q -b local-only
+          git commit -q --allow-empty -m "fix: handle [origin/x: gone] in branch output"
+          git checkout -q main
           printf 'ignored\n' > scratch.log
           printf 'SECRET=keep-me\n' > .env
 
@@ -822,6 +828,9 @@ jobs:
           uv run rhiza-task clean --root "$RUNNER_TEMP/cleanrepo"
           test ! -e "$RUNNER_TEMP/cleanrepo/scratch.log"
           test -s "$RUNNER_TEMP/cleanrepo/.env"
+          git -C "$RUNNER_TEMP/cleanrepo" rev-parse --verify local-only
+          # Last on purpose: `bash -e` ignores the status of a negated command, so this one
+          # fails the step only by being the step's own exit status.
           ! git -C "$RUNNER_TEMP/cleanrepo" rev-parse --verify doomed 2>/dev/null
 
   # bundle-layer's argument, carried to the one family it stopped short of. Cross-referencing
