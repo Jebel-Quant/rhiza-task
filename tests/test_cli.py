@@ -524,6 +524,48 @@ def test_list_survives_a_config_it_cannot_resolve(repo: Path, monkeypatch: pytes
         assert expected in result.stdout
 
 
+def test_print_keeps_a_long_value_on_one_line(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A script reading a setting gets it in one piece, whatever the console width (#373).
+
+    Args:
+        tmp_path: The repository root.
+        monkeypatch: pytest's patcher.
+    """
+    value = " ".join(f"package-{number}" for number in range(40))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("COLUMNS", "80")
+    monkeypatch.setenv("MKDOCS_EXTRA_PACKAGES", value)
+    assert runner.invoke(cli.app, ["print", "mkdocs_extra_packages"]).stdout == f"{value}\n"
+
+
+def test_a_long_message_stays_on_its_summary_row(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The summary has one row per task, so a CI log can be searched by line (#373).
+
+    Args:
+        tmp_path: The repository root.
+        monkeypatch: pytest's patcher.
+    """
+    from rhiza_task.spec import Skip, task
+
+    reason = " ".join(["because"] * 40)
+
+    @task("t-long", "skip at length", section="Test")
+    def long(cfg: object) -> None:
+        """Skip with a long reason.
+
+        Args:
+            cfg: Unused.
+
+        Raises:
+            Skip: Always.
+        """
+        raise Skip(reason)
+
+    monkeypatch.setenv("COLUMNS", "80")
+    result = runner.invoke(cli.app, ["run", "t-long", "--root", str(tmp_path)])
+    assert f" skipped  t-long  {reason}\n" in result.stdout
+
+
 def test_output_the_console_cannot_encode_is_escaped(monkeypatch: pytest.MonkeyPatch) -> None:
     """An emoji on a cp1252 stdout is escaped rather than ending the run (#363).
 

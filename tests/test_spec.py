@@ -101,3 +101,41 @@ def test_prerequisites_that_exist_are_registered_tasks() -> None:
             # Resolved against every layer, not the repository's: a Rust `all` naming
             # `test` is right even when the check runs from a Python checkout.
             assert lookup(need, LAYERS) is not None, f"{spec.key} needs unknown task {need!r}"
+
+
+@pytest.mark.parametrize("name", ["test", "coverage", "test-lowest", "hypothesis-test"])
+@pytest.mark.parametrize(
+    ("filename", "found"), [("test_demo.py", True), ("demo_test.py", True), ("demo.py", False), ("conftest.py", False)]
+)
+def test_the_suite_is_found_in_both_of_pytest_s_spellings(
+    tmp_path: Path, name: str, filename: str, found: bool
+) -> None:
+    """A suite named ``*_test.py`` throughout is run, not skipped with a green summary (#371).
+
+    Args:
+        tmp_path: The repository root.
+        name: The task whose guard is checked.
+        filename: The only file in the tests folder.
+        found: Whether pytest would collect it.
+    """
+    (tmp_path / "tests" / "unit").mkdir(parents=True)
+    (tmp_path / "tests" / "unit" / filename).write_text("")
+    spec = lookup(name, ("python",))
+    assert spec is not None
+    folders = Config(root=tmp_path).folders
+    if found:
+        spec.guards[0].check(tmp_path, folders)
+        return
+    with pytest.raises(Skip, match="no test files found"):
+        spec.guards[0].check(tmp_path, folders)
+
+
+def test_a_guard_with_several_patterns_names_them_all(tmp_path: Path) -> None:
+    """The generated message lists every pattern that was looked for.
+
+    Args:
+        tmp_path: The repository root.
+    """
+    (tmp_path / "rules").mkdir()
+    with pytest.raises(Skip, match=r"no \*\.yml or \*\.yaml below 'rules'"):
+        Guard("rules", glob=("*.yml", "*.yaml")).check(tmp_path, {})
