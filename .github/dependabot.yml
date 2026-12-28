@@ -109,6 +109,9 @@ updates:
 #   * The `<tool>_version` defaults in src/rhiza_task/config.py: ty, mypy, bandit, deptry,
 #     interrogate, pip-licenses, radon and semgrep. No ecosystem reads a version out of a
 #     dataclass default, and each decides a gate's verdict, so a bump is a deliberate edit.
+#   * `GO_TOOLS` in src/rhiza_task/tasks/go.py, the seven tools `go-tools` installs. The
+#     `gomod` ecosystem reads a go.mod, not a string in Python, and each tool decides a Go
+#     gate's verdict, so a bump is a deliberate edit (jebel-quant/rhiza#2029).
 #   * `JOSS_IMAGE` in src/rhiza_task/tasks/paper.py, the inara image `joss` runs. The
 #     `docker` ecosystem reads Dockerfiles and compose files, not a string in Python, and
 #     the reason it is pinned at all is the tectonic one: the image decides what the PDF
