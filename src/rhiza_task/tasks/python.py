@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from pathlib import Path
 
 from ..config import Config
 from ..spec import REGISTRY, Failed, Guard, Measured, Skip, task
@@ -169,7 +170,7 @@ def test(cfg: Config) -> Measured | None:
     for attempt in range(1, MAX_ATTEMPTS + 1):
         # Stale data first: a crashed run can leave a corrupt .coverage file, which then
         # reports a false 0% on the next run.
-        for stale in cfg.root.glob(".coverage*"):
+        for stale in _coverage_data(cfg.root):
             stale.unlink(missing_ok=True)
         (reports / "html-coverage").mkdir(parents=True, exist_ok=True)
         (reports / "html-report").mkdir(parents=True, exist_ok=True)
@@ -220,7 +221,7 @@ def coverage(cfg: Config) -> Measured | None:
     """
     (cfg.root / "_tests" / "html-coverage").mkdir(parents=True, exist_ok=True)
     report = cfg.root / "_tests" / "coverage.xml"
-    for stale in (*cfg.root.glob(".coverage*"), report):
+    for stale in (*_coverage_data(cfg.root), report):
         stale.unlink(missing_ok=True)
     uv_run("pytest", *_pytest_args(cfg), *coverage_args(cfg), cwd=cfg.root, withs=PYTEST_WITHS)
     return cobertura_files(report)
@@ -352,6 +353,21 @@ def test_minimal(cfg: Config) -> Measured | None:
         uv_args=MINIMAL_ENVIRONMENT,
     )
     return junit_tests(report)
+
+
+def _coverage_data(root: Path) -> list[Path]:
+    """List the data files a previous coverage run left at the repository root.
+
+    Two patterns rather than ``.coverage*``, which also matches ``.coveragerc``: every
+    ``test`` run deleted a consumer's committed configuration, and measured without it (#333).
+
+    Args:
+        root: The repository root.
+
+    Returns:
+        ``.coverage`` and the per-process ``.coverage.<host>.<pid>`` shards, where present.
+    """
+    return [path for pattern in (".coverage", ".coverage.*") for path in root.glob(pattern)]
 
 
 def _pytest_args(cfg: Config) -> list[str]:

@@ -419,7 +419,8 @@ class Config:
                 ``coverage_fail_under`` and ``docs_coverage_fail_under`` is outside 0-100,
                 ``complexity_max`` is below 1, ``test_timeout`` is negative,
                 ``layers`` names a layer that does not exist, :attr:`root` is not an
-                existing directory, or a ``*_folder`` escapes it. Each helper below raises
+                existing directory, a ``*_folder`` escapes it, or ``book_output`` names a
+                folder ``book`` must not delete. Each helper below raises
                 for its own settings and documents the message it uses.
         """
         self._coerce_sequence_fields()
@@ -435,6 +436,7 @@ class Config:
         self._validate_root()
         self._validate_folders()
         self._validate_extra_source_folders()
+        self._validate_book_output()
 
     def _coerce_sequence_fields(self) -> None:
         """Turn a ``str`` or ``list`` on a ``tuple[str, ...]`` field into a tuple.
@@ -632,6 +634,45 @@ class Config:
                 continue
             msg = f"extra_source_folders entry {value!r} {problem}"
             raise ValueError(msg)
+
+    def _validate_book_output(self) -> None:
+        """Reject a :attr:`book_output` that ``book`` could not safely delete.
+
+        Stricter than :meth:`_validate_folders`, because the other folders are read and this
+        one is *removed* before every build. ``.`` deleted the whole repository, ``.git``
+        included; ``docs`` deleted the pages the build was about to read, and reported ok
+        (#334).
+
+        Raises:
+            ValueError: When ``book_output`` is the root, escapes it, or overlaps ``.git`` or
+                a folder another setting names.
+        """
+        root = self.root.resolve()
+        output = (root / self.book_output).resolve()
+        if output == root or not output.is_relative_to(root):
+            problem = "must be a folder inside the repository root"
+        elif clash := _overlap(output, self._kept_folders(root)):
+            problem = f"must not overlap {clash}, because `book` deletes it before building"
+        else:
+            return
+        msg = f"book_output {problem} (got {self.book_output!r})"
+        raise ValueError(msg)
+
+    def _kept_folders(self, root: Path) -> dict[str, Path]:
+        """Return the folders a build must not delete, labelled for a message.
+
+        A setting that names the root itself is left out. ``tests_folder = "."`` is allowed,
+        and everything is inside the root, so keeping it would refuse every output.
+
+        Args:
+            root: The resolved repository root.
+
+        Returns:
+            Resolved folders, by the label a message names them with.
+        """
+        named = [*self.folders.items(), *(("extra_source_folders", value) for value in self.extra_source_folders)]
+        kept = {f"{name} {value!r}": (root / value).resolve() for name, value in named}
+        return {".git": root / ".git"} | {label: path for label, path in kept.items() if path != root}
 
     @property
     def source_folders(self) -> tuple[str, ...]:

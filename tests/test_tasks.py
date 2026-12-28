@@ -190,6 +190,17 @@ class TestTest:
         python.test(cfg)
         assert not list(cfg.root.glob(".coverage*"))
 
+    def test_keeps_the_coverage_configuration(self, cfg: Config, recorder: Recorder) -> None:
+        """``.coveragerc`` is the consumer's file, not stale data (#333).
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+        """
+        (cfg.root / ".coveragerc").write_text("[run]\n")
+        python.test(cfg)
+        assert (cfg.root / ".coveragerc").is_file()
+
 
 class TestCoverage:
     """The ``coverage`` gate the Python layer was missing."""
@@ -255,6 +266,17 @@ class TestCoverage:
         assert not (cfg.root / ".coverage").exists()
         assert not (cfg.root / ".coverage.host.4711").exists()
         assert (cfg.root / "_tests" / "html-coverage").is_dir()
+
+    def test_keeps_the_coverage_configuration(self, cfg: Config, recorder: Recorder) -> None:
+        """``.coveragerc`` is the consumer's file, not stale data (#333).
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+        """
+        (cfg.root / ".coveragerc").write_text("[run]\n")
+        python.coverage(cfg)
+        assert (cfg.root / ".coveragerc").is_file()
 
 
 class TestTestLowest:
