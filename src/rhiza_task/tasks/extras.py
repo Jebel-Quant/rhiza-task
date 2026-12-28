@@ -15,6 +15,7 @@ from __future__ import annotations
 from ..config import Config
 from ..spec import Failed, Guard, Skip, task
 from ..uv import uv_run
+from .quality import TEST_FILES
 
 PYTEST_NO_TESTS_COLLECTED = 5
 """pytest's "no tests collected".
@@ -60,7 +61,7 @@ def benchmark(cfg: Config) -> None:
     section="Testing extras",
     layer="python",
     needs=("install",),
-    guards=(Guard("tests_folder", glob="test_*.py", reason="no test files found"),),
+    guards=(TEST_FILES,),
 )
 def hypothesis_test(cfg: Config) -> None:
     """Run the Hypothesis-marked tests with statistics and a fixed seed.
