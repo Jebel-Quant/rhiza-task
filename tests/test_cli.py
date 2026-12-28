@@ -581,6 +581,32 @@ def test_output_the_console_cannot_encode_is_escaped(monkeypatch: pytest.MonkeyP
     assert raw.getvalue().strip() == b"ship it \\U0001f680, J\xfcrgen"
 
 
+def test_a_key_error_inside_a_task_is_not_an_unknown_task(tmp_path: Path) -> None:
+    """A bug in a task body is raised as itself, not blamed on the command line (#374).
+
+    Args:
+        tmp_path: The repository root.
+    """
+    from rhiza_task.spec import task
+
+    @task("t-key-error", "look up a missing key", section="Test")
+    def broken(cfg: object) -> None:
+        """Raise the way a missing environment variable does.
+
+        Args:
+            cfg: Unused.
+
+        Raises:
+            KeyError: Always.
+        """
+        raise KeyError("DEPLOY_TOKEN")
+
+    result = runner.invoke(cli.app, ["run", "t-key-error", "--root", str(tmp_path)])
+    assert isinstance(result.exception, KeyError)
+    assert result.exit_code == 1
+    assert "rhiza-task list" not in result.output
+
+
 def test_output_that_is_not_a_text_wrapper_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     """A program that replaced stdout with a plain stream still gets the output.
 
