@@ -279,6 +279,29 @@ def test_python_version_file_wins(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        pytest.param("3.13\n3.12\n", "3.13", id="first-of-several"),
+        pytest.param("# pinned for CI\n\n  3.12  \n", "3.12", id="comment-and-blank-line"),
+        pytest.param("3.12\r\n3.11\r\n", "3.12", id="windows-line-endings"),
+        pytest.param("# nothing pinned yet\n", "3.9", id="only-a-comment"),
+        pytest.param("", "3.9", id="empty"),
+    ],
+)
+def test_python_version_file_is_read_as_uv_reads_it(tmp_path: Path, text: str, expected: str) -> None:
+    """The first version counts, comments do not, and a file naming none is as good as absent (#361).
+
+    Args:
+        tmp_path: The repository root.
+        text: The contents of ``.python-version``.
+        expected: The version the tasks should use.
+    """
+    (tmp_path / ".python-version").write_bytes(text.encode())
+    (tmp_path / "rhiza.toml").write_text('python_version = "3.9"\n')
+    assert Config.load(root=tmp_path).python_version == expected
+
+
+@pytest.mark.parametrize(
     ("var", "field", "raw", "expected"),
     [
         ("RHIZA_CI_OS_MATRIX", "ci_os_matrix", '["ubuntu-latest","macos-latest"]', ("ubuntu-latest", "macos-latest")),

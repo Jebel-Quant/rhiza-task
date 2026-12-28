@@ -66,6 +66,18 @@ status = "ok"
 files = [".coveragerc"]
 tools = ["uv"]
 
+# uv accepts a comment and several versions in `.python-version`. The whole text used to reach
+# `uv venv --python`, which refused it (#361).
+[[case]]
+id = "python-install-pinned"
+task = "python:install"
+fixture = "python/clean"
+overlay = "python/pinned"
+flags = ["--strict"]
+status = "ok"
+output = ["venv --python 3.13 "]
+tools = ["uv"]
+
 # The only place `PYTEST_WITHS`'s floors are read back: the fixture declares pytest and
 # pytest-cov and nothing else, so `-n auto` fails here if the injected xdist floor is wrong.
 [[case]]
