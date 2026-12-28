@@ -175,6 +175,17 @@ flags = ["--strict"]
 status = "ok"
 tools = ["go"]
 
+# `go-all` runs with `go_flags` empty, so it cannot tell where in the vector they land.
+# `go vet` reads a flag after `./...` as a package path, and the gate failed on it (#342).
+[[case]]
+id = "go-typecheck-flags"
+task = "go:typecheck"
+fixture = "go/clean"
+flags = ["--strict"]
+env = { GO_FLAGS = "-tags=integration" }
+status = "ok"
+tools = ["go"]
+
 # Not an `all` prerequisite, and it ran nowhere before #253. The file is the point: it is
 # what the book's badge reads, and here it comes from a `go test` profile piped through
 # gocover-cobertura, the step most likely to produce nothing without failing.
