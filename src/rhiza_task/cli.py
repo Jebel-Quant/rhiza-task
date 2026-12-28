@@ -228,7 +228,7 @@ def run_tasks(
 
     try:
         state = runner.run(names, cfg)
-    except KeyError as exc:
+    except runner.UnknownTaskError as exc:
         err.print(f"[red]{escape(exc.args[0])}[/red]  (try `rhiza-task list`)")
         raise typer.Exit(2) from exc
 
