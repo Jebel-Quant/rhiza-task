@@ -880,9 +880,15 @@ jobs:
           # The same folder with a tracked file in it is somebody's commit, and stays (#352).
           mkdir "$RUNNER_TEMP/cleanrepo/site"
           printf 'committed\n' > "$RUNNER_TEMP/cleanrepo/site/index.html"
-          git -C "$RUNNER_TEMP/cleanrepo" add site
+          # So does `build/`, which clean names itself (#358); an untracked `dist/` still goes.
+          mkdir "$RUNNER_TEMP/cleanrepo/build" "$RUNNER_TEMP/cleanrepo/dist"
+          printf 'FROM scratch\n' > "$RUNNER_TEMP/cleanrepo/build/Dockerfile"
+          printf 'built\n' > "$RUNNER_TEMP/cleanrepo/dist/demo.whl"
+          git -C "$RUNNER_TEMP/cleanrepo" add site build
           uv run rhiza-task clean --root "$RUNNER_TEMP/cleanrepo"
           test -s "$RUNNER_TEMP/cleanrepo/site/index.html"
+          test -s "$RUNNER_TEMP/cleanrepo/build/Dockerfile"
+          test ! -e "$RUNNER_TEMP/cleanrepo/dist"
           test ! -e "$RUNNER_TEMP/cleanrepo/scratch.log"
           test -s "$RUNNER_TEMP/cleanrepo/.env"
           git -C "$RUNNER_TEMP/cleanrepo" rev-parse --verify local-only
