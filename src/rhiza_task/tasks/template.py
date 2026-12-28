@@ -169,12 +169,12 @@ def _bump_ref(path: Path, ref: str) -> None:
         Failed: When the file holds neither key at top level. Appending one would be a guess
             about a file this module has already said it does not parse.
     """
-    lines = path.read_text().splitlines(keepends=True)
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
     for key in REF_KEYS:
         if not any(line.startswith(f"{key}:") for line in lines):
             continue
         rewritten = [f'{key}: "{ref}"\n' if line.startswith(f"{key}:") else line for line in lines]
-        path.write_text("".join(rewritten))
+        path.write_text("".join(rewritten), encoding="utf-8")
         return
     msg = f"{TEMPLATE_YML} has no top-level {' or '.join(REF_KEYS)} line to bump"
     raise Failed(2, msg)
