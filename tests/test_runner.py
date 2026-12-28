@@ -5,11 +5,14 @@ Each test here corresponds to a numbered claim in :mod:`rhiza_task.runner`'s doc
 
 from __future__ import annotations
 
+from dataclasses import replace
+from pathlib import Path
+
 import pytest
 
 from rhiza_task.config import Config
 from rhiza_task.runner import Status, run
-from rhiza_task.spec import Failed, Guard, Measured, Skip, task
+from rhiza_task.spec import REGISTRY, Failed, Guard, Measured, Skip, task
 
 
 @pytest.fixture
@@ -484,3 +487,76 @@ def test_a_zero_count_is_a_skip_and_red_under_strict(repo: Config) -> None:
     assert strict.results[0].status is Status.FAILED
     assert strict.results[0].detail == "skipped under --strict: measured 0 tests"
     assert strict.exit_code() == 1
+
+
+@pytest.fixture
+def mixed(repo: Path) -> Config:
+    """Resolve a repository with two manifests, every task's body recording its key instead.
+
+    The real registry rather than a small graph, because the names the layers share are the
+    subject. ``registered`` restores the bodies afterwards.
+
+    Args:
+        repo: The throwaway repository root, which already has a ``pyproject.toml``.
+
+    Returns:
+        The config, whose layers are Python and then Rust.
+    """
+    (repo / "Cargo.toml").write_text('[package]\nname = "demo"\nversion = "0.1.0"\n')
+    ORDER.clear()
+    for key, spec in list(REGISTRY.items()):
+        REGISTRY[key] = replace(spec, guards=(), run=lambda cfg, key=key: ORDER.append(key))
+    cfg = Config.load(root=repo)
+    assert cfg.layers == ("python", "rust")
+    return cfg
+
+
+@pytest.mark.parametrize(("layer", "other"), [("rust", "python"), ("python", "rust")])
+def test_a_layered_aggregate_runs_its_own_layers_gates(mixed: Config, layer: str, other: str) -> None:
+    """``rust:all`` runs the Rust gates where Python wins the bare names, and the reverse.
+
+    It used to run every Python gate, no Rust one, and report ok (#314).
+
+    Args:
+        mixed: The two-manifest config.
+        layer: The layer asked for.
+        other: The layer whose gates must not run.
+    """
+    cfg = replace(mixed, layers=(other, layer))
+    assert not run([f"{layer}:all"], cfg).failed
+
+    shared = {n for n in REGISTRY[f"{layer}:all"].needs if f"{layer}:{n}" in REGISTRY}
+    assert {f"{layer}:{n}" for n in shared} <= set(ORDER)
+    # The one task from the other layer is the install a *neutral* gate asks for: rhiza-test
+    # has no layer of its own, so its prerequisites follow the repository's order.
+    assert [k for k in ORDER if k.startswith(f"{other}:")] == [f"{other}:install"]
+
+
+@pytest.mark.parametrize(("broken", "healthy"), [("python", "rust"), ("rust", "python")])
+def test_a_failed_install_blocks_only_its_own_layer(mixed: Config, broken: str, healthy: str) -> None:
+    """Two layers' ``install`` can share a run, and one failing says nothing of the other.
+
+    Args:
+        mixed: The two-manifest config.
+        broken: The layer whose install fails.
+        healthy: The layer whose install succeeds.
+    """
+
+    def fail(cfg: Config) -> None:
+        """Fail.
+
+        Args:
+            cfg: Unused.
+
+        Raises:
+            Failed: Always.
+        """
+        raise Failed(2, "boom")
+
+    key = f"{broken}:install"
+    REGISTRY[key] = replace(REGISTRY[key], run=fail)
+
+    state = run([f"{broken}:test", f"{healthy}:test"], mixed)
+    assert state.statuses[f"{broken}:test"] is Status.BLOCKED
+    assert state.statuses[f"{healthy}:test"] is Status.OK
+    assert f"{healthy}:install" in ORDER
