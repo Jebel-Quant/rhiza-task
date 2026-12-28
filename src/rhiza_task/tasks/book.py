@@ -345,6 +345,16 @@ def _export_notebooks(cfg: Config) -> None:
 _NAV_KEY = re.compile(r"^nav:\s*(?:#.*)?$")
 """The ``nav:`` mapping's own line: top-level, so no leading whitespace."""
 
+_NAV_SCALAR = r"""(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^\s"'#](?:[^:#]|:(?=\S)|(?<=\S)#)*)"""
+"""A YAML scalar: double-quoted, single-quoted or plain.
+
+A plain one ends where YAML ends it, at a colon followed by a space or a ``#`` preceded by
+one, so ``C#: x.md`` keeps its title whole and ``x.md # note`` loses its comment (#335).
+"""
+
+_NAV_ITEM = re.compile(rf"^-\s+(?P<first>{_NAV_SCALAR})(?P<colon>\s*:(?:\s+(?P<value>{_NAV_SCALAR}))?)?\s*(?:#.*)?$")
+"""One list item: ``- path``, ``- Title: path``, or the section header ``- Title:``."""
+
 
 def _nav_targets(text: str) -> list[str]:
     """Extract the file targets from a mkdocs ``nav:`` block.
@@ -353,7 +363,8 @@ def _nav_targets(text: str) -> list[str]:
     :func:`~rhiza_task.tasks.quality.docs_examples` hand-parses fences instead of pulling a
     markdown parser: this package declares three runtime dependencies and adding a fourth to
     read eleven lines of one file is the wrong trade. The subset relied on is the one mkdocs
-    documents -- ``- Title: path`` and ``- path``, nested under section keys -- and the
+    documents -- ``- Title: path`` and ``- path``, quoted or not, commented or not, nested
+    under section keys -- and the
     parser is deliberately shallow: it collects targets and does not reconstruct the tree,
     because the tree is not what a missing file is about.
 
@@ -378,8 +389,9 @@ def _nav_targets(text: str) -> list[str]:
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
             continue
-        # A non-indented line is the next top-level key, which ends the nav block.
-        if not line[:1].isspace():
+        # A non-indented line is the next top-level key, which ends the nav block -- unless it
+        # is a list item, since YAML lets a list sit at its key's own indentation (#335).
+        if not line[:1].isspace() and not line.startswith("- "):
             break
         target = _nav_target(stripped)
         if target:
@@ -403,13 +415,13 @@ def _nav_target(item: str) -> str | None:
         The target, or None for a line that names no file -- a nested key with no ``- ``, a
         section header carrying no value, or an external URL.
     """
-    if not item.startswith("- "):
+    match = _NAV_ITEM.match(item)
+    if match is None:
         return None
-    value = item[2:].strip()
-    if "://" in value:
+    target = (match["value"] if match["colon"] else match["first"]) or ""
+    if "://" in target:
         return None
-    target = value.rsplit(":", 1)[-1].strip() if ":" in value else value
-    return target or None
+    return target.strip().strip("\"'") or None
 
 
 def _built_candidates(target: str) -> tuple[str, ...]:
