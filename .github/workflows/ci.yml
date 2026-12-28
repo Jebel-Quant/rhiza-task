@@ -735,6 +735,17 @@ jobs:
       - name: rhiza-task presentation
         run: uv run rhiza-task presentation --root "$RUNNER_TEMP/bundle"
 
+      # Marp was handed the bare filename, so a deck below the root was not found (#343).
+      - name: rhiza-task presentation (a deck in a subfolder)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bundle/slides"
+          cp "$RUNNER_TEMP/bundle/PRESENTATION.md" "$RUNNER_TEMP/bundle/slides/talk.md"
+          uv run rhiza-task presentation --root "$RUNNER_TEMP/bundle"
+          test -s "$RUNNER_TEMP/bundle/slides/talk.html"
+        env:
+          PRESENTATION_FILE: slides/talk.md
+
       - name: rhiza-task marimo-validate
         run: uv run rhiza-task marimo-validate --root "$RUNNER_TEMP/bundle"
 
