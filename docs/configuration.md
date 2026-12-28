@@ -247,7 +247,7 @@ not a property of the repository:
 | setting | default | what |
 |---|---|---|
 | `docker_folder` | `docker` | the build context |
-| `docker_image` | *(empty)* | resolved in the task body when unset |
+| `docker_image` | *(empty)* | when unset, the repository folder's name, lowercased and with characters docker refuses replaced |
 
 `docker.mk`'s `DOCKER_FOLDER` was a `:=` rather than a `?=` — not configurable at all.
 Both are ordinary settings now, because there is no longer a cost to making one.
