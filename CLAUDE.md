@@ -66,7 +66,7 @@ knowing:
   run's own jobs are the authority.
 - **The OSSF Scorecard badge and SARIF upload are gone with the scorecard workflow.**
   `rhiza_release.yml` still generates SBOMs and build attestations, and `CODEOWNERS` still
-  gates review — but those are kept for consumers rather than for a scorer, and their
+  requests review, though no ruleset requires one — but those are kept for consumers rather than for a scorer, and their
   comments now say so on their own terms. Nothing here is scored by Scorecard; a comment
   that implies otherwise is stale and should be rewritten, not left as a hint that a run
   exists somewhere.
