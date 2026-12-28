@@ -1042,3 +1042,13 @@ jobs:
           test -f .rhiza/template.lock
           git diff --cached --quiet && { echo "nothing was staged"; exit 1; }
           echo "staged $(git diff --cached --name-only | wc -l) file(s)"
+
+      # The same command again, once the sync is committed. The pointer already names this ref,
+      # so there is no bump to commit, and git's exit 1 for that used to stop the task before
+      # the sync (#336). The unit tests stub git's answer; this asks git.
+      - name: Run it again at the same ref
+        env:
+          TEMPLATE_REF: v1.7.1
+        run: |
+          git -C "$RUNNER_TEMP/managed" commit -qm "chore: apply rhiza sync"
+          uv run rhiza-task update --root "$RUNNER_TEMP/managed"

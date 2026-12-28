@@ -21,6 +21,9 @@ from rhiza_task.tasks import template
 
 from .conftest import Recorder
 
+MODIFIED = f" M {template.TEMPLATE_YML}"
+"""What ``git status --porcelain`` prints for a bumped pointer that is not committed yet."""
+
 
 @pytest.fixture
 def managed(cfg: Config) -> Config:
@@ -121,6 +124,7 @@ class TestUpdateVectors:
             scripts: The scripts directory.
             recorder: The uv recorder.
         """
+        recorder.outputs = [MODIFIED]
         recorder.codes = [0, 2]
         with pytest.raises(Failed, match=r"the bump to v1\.8\.0 is already committed"):
             template.update(replace(managed, template_ref="v1.8.0"))
@@ -271,12 +275,30 @@ class TestTemplateRef:
             scripts: The scripts directory.
             recorder: The uv recorder.
         """
+        recorder.outputs = [MODIFIED]
         template.update(replace(managed, template_ref="v1.8.0"))
-        order = [c.tool for c in recorder.calls]
-        assert order.index("git") < order.index("python")
-        commit = recorder.find("git")
-        assert commit.args[1] == "commit"
-        assert commit.args[-2:] == ("--", template.TEMPLATE_YML)
+        ran = [c.args[:2] for c in recorder.calls]
+        commit = ran.index(("git", "commit"))
+        assert commit < [c.tool for c in recorder.calls].index("python")
+        assert recorder.calls[commit].args[-2:] == ("--", template.TEMPLATE_YML)
+
+    def test_a_retry_at_the_same_ref_goes_straight_to_the_sync(
+        self, managed: Config, scripts: Path, recorder: Recorder
+    ) -> None:
+        """A bump that is already committed leaves nothing to commit, which is fine (#336).
+
+        ``git commit`` exits 1 there, so running it stopped the task before the sync -- on
+        the very retry a refused sync asks for. An empty ``git status`` is the evidence.
+
+        Args:
+            managed: A config whose repository carries a template pointer.
+            scripts: The scripts directory.
+            recorder: The uv recorder.
+        """
+        template.update(replace(managed, template_ref="v1.8.0"))
+        assert recorder.find("git").args == ("git", "status", "--porcelain", "--", template.TEMPLATE_YML)
+        assert ("git", "commit") not in [c.args[:2] for c in recorder.calls]
+        assert "python" in recorder.tools()
 
     def test_no_commit_is_made_without_a_ref(self, managed: Config, scripts: Path, recorder: Recorder) -> None:
         """A re-sync at the pinned ref writes no file, so it has nothing to commit.

@@ -51,7 +51,7 @@ from pathlib import Path
 
 from ..config import Config
 from ..spec import Failed, Guard, task
-from ..uv import tool, uv_run
+from ..uv import capture, tool, uv_run
 
 SCRIPTS_REPO = "https://github.com/Jebel-Quant/rhiza-claude"
 """Where the sync scripts come from. Not a setting: which implementation of the template
@@ -196,9 +196,16 @@ def _commit_bump(cfg: Config) -> None:
     reasons is then still refused by ``sync.py``, which is upstream's call to make and not
     this module's to pre-empt.
 
+    **Nothing to commit is not a failure.** After a refused sync the bump is already in the
+    history, so the retry rewrites the same line, and ``git commit`` exits 1 on an unchanged
+    path -- which stopped the task before the sync it was being retried for (#336).
+
     Args:
         cfg: The resolved config.
     """
+    if not capture("git", "status", "--porcelain", "--", TEMPLATE_YML, cwd=cfg.root):
+        print(f"[INFO] {TEMPLATE_YML} is already committed at {cfg.template_ref}")
+        return
     tool("git", "commit", "-m", f"chore: bump rhiza to {cfg.template_ref}", "--", TEMPLATE_YML, cwd=cfg.root)
 
 
