@@ -17,6 +17,7 @@ import json
 import os
 import shutil
 import tomllib
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -180,7 +181,16 @@ def coverage(cfg: Config) -> Measured | None:
         "_tests/coverage.xml",
         cwd=cfg.root,
     )
-    tool("cargo", "llvm-cov", "report", "--html", "--output-dir", "_tests/html-coverage", cwd=cfg.root)
+    tool(
+        "cargo",
+        "llvm-cov",
+        "report",
+        *_report_flags(cfg.cargo_flags),
+        "--html",
+        "--output-dir",
+        "_tests/html-coverage",
+        cwd=cfg.root,
+    )
     return cobertura_files(cfg.root / "_tests" / "coverage.xml")
 
 
@@ -418,9 +428,9 @@ def dist_check(cfg: Config) -> Measured:
     dist.mkdir(parents=True, exist_ok=True)
     for stale in dist.glob("*.crate"):
         stale.unlink()
-    locked = ["--locked"] if (cfg.root / "Cargo.lock").is_file() else []
+    flags = _package_flags(cfg.cargo_flags, locked=(cfg.root / "Cargo.lock").is_file())
     selected = [arg for p in packages for arg in ("-p", p["name"])]
-    tool("cargo", "package", *locked, *selected, *cfg.cargo_flags, cwd=cfg.root)
+    tool("cargo", "package", *selected, *flags, cwd=cfg.root)
 
     built = Path(metadata["target_directory"]) / "package"
     missing = []
@@ -478,6 +488,47 @@ def all_(cfg: Config) -> None:
     Args:
         cfg: Unused; the prerequisites do the work.
     """
+
+
+def _report_flags(flags: Sequence[str]) -> list[str]:
+    """Return the ``cargo_flags`` that ``cargo llvm-cov report`` needs.
+
+    The report reads what the measuring run built, so it has to be told where that is: a
+    ``--release`` or ``--target`` build has its own folder under ``target/``, and without the
+    flag the report looked in the debug one and failed (#349). The rest select what to
+    compile, which a report does not do, and some of them it rejects.
+
+    Args:
+        flags: The configured ``cargo_flags``.
+
+    Returns:
+        The profile and target flags among them, in order.
+    """
+    kept: list[str] = []
+    for position, flag in enumerate(flags):
+        if flag in ("--release", "-r") or flag.startswith("--target="):
+            kept.append(flag)
+        elif flag == "--target":
+            kept += flags[position : position + 2]
+    return kept
+
+
+def _package_flags(flags: Sequence[str], locked: bool) -> list[str]:
+    """Return the ``cargo_flags`` to pass to ``cargo package``, with ``--locked`` at most once.
+
+    ``cargo package`` takes no profile, so ``--release`` is left out: the ``.crate`` holds
+    source, and is the same file either way. cargo also refuses a repeated ``--locked``, which
+    is what a repository that sets it for every command used to get (#349).
+
+    Args:
+        flags: The configured ``cargo_flags``.
+        locked: Whether to add ``--locked``, because there is a ``Cargo.lock`` to hold to.
+
+    Returns:
+        The flags to pass.
+    """
+    kept = [flag for flag in flags if flag not in ("--release", "-r")]
+    return ["--locked", *kept] if locked and "--locked" not in kept else kept
 
 
 def _publishable(metadata: dict[str, Any]) -> list[dict[str, Any]]:

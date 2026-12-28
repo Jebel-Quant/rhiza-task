@@ -85,11 +85,11 @@ jobs:
       # The committed lockfile is the subject, so `--frozen`: resolving afresh would scan
       # versions this repository has not pinned and miss the ones it has. `--all-extras
       # --all-groups` because a vulnerable test-only dependency still executes in CI, and
-      # `--no-emit-project` drops rhiza-task itself, which is the thing being audited rather
+      # `--no-emit-workspace` drops rhiza-task itself, which is the thing being audited rather
       # than an input to the audit.
       - name: Export the locked dependency set
         run: >
-          uv export --frozen --all-extras --all-groups --no-emit-project
+          uv export --frozen --all-extras --all-groups --no-emit-workspace
           --format requirements-txt -o requirements.txt
 
       # This is the same scan as `rhiza-task audit` (#247), the same export and the same

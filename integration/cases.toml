@@ -163,6 +163,16 @@ fixture = "python/audit"
 status = "ok"
 tools = ["uv"]
 
+# A workspace whose root depends on a member, still with nothing an advisory can name. The
+# member was exported as an editable package, which pip-audit refuses (#350).
+[[case]]
+id = "python-audit-workspace"
+task = "python:audit"
+fixture = "python/audit"
+overlay = "python/audit-workspace"
+status = "ok"
+tools = ["uv"]
+
 # -------------------------------------------------------------------------------- go
 
 # The whole layer (#252). `go:all` pulls in `go:install` and `go-tools`, so this also
@@ -256,6 +266,31 @@ fixture = "rust/clean"
 flags = ["--strict"]
 status = "ok"
 files = ["_tests/coverage.xml"]
+tools = ["cargo"]
+
+# `cargo_flags` is empty in every other case, and cargo's commands do not accept the same
+# flags (#349). The report step needs `--release` to find what the measuring step built.
+[[case]]
+id = "rust-coverage-release"
+task = "rust:coverage"
+fixture = "rust/clean"
+flags = ["--strict"]
+env = { CARGO_FLAGS = "--release" }
+status = "ok"
+files = ["_tests/coverage.xml", "_tests/html-coverage/html/index.html"]
+tools = ["cargo"]
+
+# The overlay adds the Cargo.lock that makes the task pass `--locked` itself. `cargo package`
+# refuses it twice, and refuses `--release` at all.
+[[case]]
+id = "rust-dist-check-flags"
+task = "rust:dist-check"
+fixture = "rust/clean"
+overlay = "rust/locked"
+flags = ["--strict"]
+env = { CARGO_FLAGS = "--locked --release" }
+status = "ok"
+files = ["dist/*.crate"]
 tools = ["cargo"]
 
 [[case]]
