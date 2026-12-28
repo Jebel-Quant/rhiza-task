@@ -1,5 +1,59 @@
 # Changelog
 
+## [1.19.0] - 2026-12-28
+
+> ⚠️ **Upgrade note.** Three changes reject what used to pass -- the check working, not a
+> regression. A `book_output` that is the repository root, lies outside it, or overlaps `.git`
+> or another configured folder is an error, and it stops every task that loads the config:
+> `book` deletes that folder before building, so such a value deleted the repository or its
+> sources. `book-nav` reads unindented lists, quoted paths and trailing comments, so it can now
+> fail on a missing page in an `mkdocs.yml` it used to skip. And `hypothesis-test` skips when no
+> property test is collected, so it fails under `--strict`, `book --strict` included. Two more
+> change what runs: `clean` also removes a custom `book_output`, unless it holds files tracked
+> by git, and `deptry`, `interrogate`, `pip-licenses`, `radon` and `semgrep` are pinned by
+> default, each with a `*_version` setting. To defer all of it, pin `rhiza-task<1.19` -- but
+> 1.18.0 and earlier have three bugs that delete what they should not: `clean` can delete
+> unpushed branches (#325), `test` and `coverage` delete `.coveragerc` (#333), and `book` acts
+> on an unsafe `book_output` (#334).
+
+### 🚀 Features
+
+- Pin deptry, interrogate, pip-licenses, radon and semgrep (Jebel-Quant/rhiza#2003) (#313)
+- Resolve a layered task's prerequisites in its own layer (#314) (#320)
+- Refuse a book_output that book could not safely delete (#334) (#338)
+- Read unindented, quoted and commented nav entries in book-nav (#335) (#339)
+- Skip hypothesis-test when no property test is collected (#344) (#348)
+
+### 🐛 Bug Fixes
+
+- Read and write text files as UTF-8 (#315) (#321)
+- Stop clean deleting unpushed branches by commit subject (#325) (#329)
+- Keep square brackets in CLI messages (#326) (#330)
+- Keep .coveragerc when clearing stale coverage data (#333) (#337)
+- Let update be retried at the same template ref (#336) (#340)
+- Derive a docker image name docker accepts from the folder (#341) (#345)
+- Pass go_flags to go vet before the package pattern (#342) (#346)
+- Find a presentation_file in a subfolder (#343) (#347)
+- Pass each cargo command the cargo_flags it accepts (#349) (#353)
+- Leave every workspace member out of the audit export (#350) (#354)
+- Stop Marp waiting on stdin (#351) (#355)
+- Clean and skip the configured book_output (#352) (#356)
+
+### 📚 Documentation
+
+- Correct stale maintainer notes in CLAUDE.md and spec.py (#318) (#322)
+- Say that typechecker = "both" fails when either checker does (#317) (#323)
+- Make SECURITY.md match the repository's settings (#316) (#324)
+- Remove stale pin counts from the bumpversion comment (#327) (#331)
+
+### 🧪 Testing
+
+- Move the docs-examples tests to their own file (#328) (#332)
+
+### 💼 Other
+
+- Bump hypothesis from 6.177.1 to 6.179.0 in the python group (#319)
+
 ## [1.18.0] - 2026-12-27
 
 > ⚠️ **Upgrade note.** Two changes reject configuration that used to be accepted, and one gate can
