@@ -928,6 +928,25 @@ class TestPresentation:
         flags = recorder.find("marp").flags
         assert flags == ["PRESENTATION.md", "-o", "presentation.pdf", "--allow-local-files"]
 
+    def test_a_deck_in_a_subfolder_keeps_its_folder(self, repo, recorder: Recorder, present: set[str]) -> None:
+        """Marp runs at the root, so it needs the whole path, and writes beside the source (#343).
+
+        Args:
+            repo: The repository root.
+            recorder: The uv recorder.
+            present: The installed-tool set.
+        """
+        present.add("marp")
+        (repo / "Slides").mkdir()
+        (repo / "Slides" / "Talk.md").write_text("# Slide\n")
+        cfg = Config.load(root=repo, presentation_file="Slides/Talk.md")
+        presentation_tasks.presentation(cfg)
+        presentation_tasks.presentation_pdf(cfg)
+        assert [call.flags for call in recorder.calls] == [
+            ["Slides/Talk.md", "-o", "Slides/talk.html"],
+            ["Slides/Talk.md", "-o", "Slides/talk.pdf", "--allow-local-files"],
+        ]
+
     def test_missing_deck_skips(self, cfg: Config, recorder: Recorder, present: set[str]) -> None:
         """No PRESENTATION.md is a skip, not a Marp error.
 
