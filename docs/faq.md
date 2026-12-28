@@ -131,10 +131,11 @@ layers = ["rust"]
 Setting `layers` switches detection off for that field. The other layer stays reachable as
 `rhiza-task python:test`.
 
-### `typechecker = "both"` hides errors
+### `typechecker = "both"` stopped before mypy ran
 
-Known, documented, and unchanged from `python.mk`: `both` masks `ty`'s exit status behind
-mypy's. Set `typechecker = "ty"` if you want `ty`'s status to matter.
+`both` runs `ty` first and then `mypy --strict`, and either one failing fails the gate. A `ty`
+failure stops the run there, so fix what `ty` reports to see what mypy says. This differs from
+`python.mk`, where `both` masked `ty`'s exit status behind mypy's.
 
 A typo — `typechecker = "tpye"` — now fails *before* any tool is provisioned rather than
 after, so a misconfiguration is immediate instead of a five-minute CI wait.

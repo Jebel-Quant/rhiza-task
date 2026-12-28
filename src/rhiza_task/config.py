@@ -238,10 +238,11 @@ class Config:
     # pyproject.toml is a use the flag would not have served.
     template_ref: str = ""
 
-    # ty | mypy | both. python.mk documents that ``both`` masks ty's exit status behind
-    # mypy's, and jointview sets ``ty`` in .rhiza/.env for that reason. The shell ``case``
-    # whose fourth branch validated this is replaced by __post_init__, so a typo now fails
-    # before any tool is provisioned rather than after.
+    # ty | mypy | both. ``both`` runs ty and then mypy, and either one failing fails the gate:
+    # a ty failure stops the run before mypy. python.mk differed, masking ty's exit status
+    # behind mypy's, and jointview set ``ty`` in .rhiza/.env for that reason. The shell
+    # ``case`` whose fourth branch validated this is replaced by __post_init__, so a typo now
+    # fails before any tool is provisioned rather than after.
     typechecker: str = "ty"
 
     # What ``typecheck`` provisions each checker *as*: appended to the checker's own name, so
