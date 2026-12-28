@@ -568,6 +568,65 @@ def test_folder_inside_the_root_is_accepted(tmp_path: Path) -> None:
     assert cfg.path("source_folder") == tmp_path / "packages" / "core" / "src"
 
 
+@pytest.mark.parametrize("value", [".", "", "docs/..", "../outside", "/outside"])
+def test_book_output_must_be_a_folder_inside_the_root(tmp_path: Path, value: str) -> None:
+    """``book`` deletes this folder, so the root and anything outside it are refused (#334).
+
+    Args:
+        tmp_path: The repository root.
+        value: The unsafe output.
+    """
+    with pytest.raises(ValueError, match="book_output must be a folder inside the repository root"):
+        Config.load(root=tmp_path, book_output=value)
+
+
+@pytest.mark.parametrize(
+    ("value", "clash"),
+    [
+        ("docs", "docs_folder 'docs'"),
+        ("docs/guides", "docs_folder 'docs'"),
+        ("src/demo", "source_folder 'src'"),
+        ("tests", "tests_folder 'tests'"),
+        ("scripts", "extra_source_folders 'scripts'"),
+        (".git", ".git"),
+    ],
+)
+def test_book_output_must_not_overlap_a_folder_with_sources(tmp_path: Path, value: str, clash: str) -> None:
+    """An output equal to or inside a folder of sources would delete them (#334).
+
+    Args:
+        tmp_path: The repository root.
+        value: The unsafe output.
+        clash: What the message names.
+    """
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "run.py").write_text("")
+    with pytest.raises(ValueError, match=re.escape(f"book_output must not overlap {clash}")):
+        Config.load(root=tmp_path, book_output=value, extra_source_folders=("scripts",))
+
+
+def test_book_output_must_not_contain_a_folder_with_sources(tmp_path: Path) -> None:
+    """The overlap is refused from the other side too: an output holding the package.
+
+    Args:
+        tmp_path: The repository root.
+    """
+    with pytest.raises(ValueError, match="book_output must not overlap source_folder"):
+        Config.load(root=tmp_path, book_output="packages", source_folder="packages/core/src")
+
+
+@pytest.mark.parametrize("value", ["_book", "build/site"])
+def test_an_ordinary_book_output_is_accepted(tmp_path: Path, value: str) -> None:
+    """The default and a nested output load, even where another setting names the root.
+
+    Args:
+        tmp_path: The repository root.
+        value: The output.
+    """
+    cfg = Config.load(root=tmp_path, book_output=value, tests_folder=".")
+    assert cfg.path("book_output") == tmp_path / value
+
+
 def test_folders_and_path_resolve(tmp_path: Path) -> None:
     """``folders`` exposes exactly the folder fields, and ``path`` makes them absolute.
 

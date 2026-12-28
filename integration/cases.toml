@@ -56,12 +56,14 @@ files = ["github-output"]
 # The python cases are the ones `python-layer` runs on Linux, Windows and macOS (#158, #254).
 
 # `--strict`, so `python:install` and `setup` are covered too rather than allowed to skip.
+# `.coveragerc` is listed because `test` used to delete it with the stale data (#333).
 [[case]]
 id = "python-test"
 task = "python:test"
 fixture = "python/clean"
 flags = ["--strict"]
 status = "ok"
+files = [".coveragerc"]
 tools = ["uv"]
 
 # The only place `PYTEST_WITHS`'s floors are read back: the fixture declares pytest and
@@ -80,7 +82,7 @@ id = "python-coverage"
 task = "python:coverage"
 fixture = "python/clean"
 status = "ok"
-files = ["_tests/coverage.xml"]
+files = ["_tests/coverage.xml", ".coveragerc"]
 tools = ["uv"]
 
 # The one task that reads what a real build backend wrote; `dist/` is what a release uploads.
