@@ -259,7 +259,7 @@ def todos(cfg: Config) -> None:
     hits = 0
     for path in sorted(_walk(cfg.root)):
         try:
-            lines = path.read_text(errors="replace").splitlines()
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         except OSError:
             # Skip, not fail: a file the gate cannot open is not a TODO, and one unreadable
             # path in a tree must not cost the report every hit after it. `errors="replace"`
@@ -446,7 +446,7 @@ def _generated_by_pre_commit(path: Path) -> bool:
         preceded by an ``is_file`` check.
     """
     try:
-        return PRE_COMMIT_SHIM in path.read_text(errors="replace")
+        return PRE_COMMIT_SHIM in path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return False
 

@@ -791,7 +791,7 @@ class Config:
         # reads it: it is what uv itself honours, so a second source of truth could only
         # ever disagree.
         pv = root / ".python-version"
-        if pv.is_file() and (text := pv.read_text().strip()):
+        if pv.is_file() and (text := pv.read_text(encoding="utf-8").strip()):
             raw["python_version"] = text
 
         known = {f.name for f in fields(cls)} - {"root"}
@@ -933,7 +933,7 @@ def _table(path: Path, select: Callable[[dict[str, Any]], Any]) -> dict[str, Any
     if not path.is_file():
         return {}
     try:
-        data = tomllib.loads(path.read_text())
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
     except tomllib.TOMLDecodeError as exc:
         msg = f"{path.name} is not valid TOML: {exc}"
         raise ValueError(msg) from exc

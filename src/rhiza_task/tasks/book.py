@@ -475,7 +475,7 @@ def book_nav(cfg: Config) -> None:
     if not output.is_dir():
         raise Skip(f"no built book at '{cfg.book_output}'; run `rhiza-task book` first")
 
-    targets = _nav_targets((cfg.root / "mkdocs.yml").read_text(errors="replace"))
+    targets = _nav_targets((cfg.root / "mkdocs.yml").read_text(encoding="utf-8", errors="replace"))
     if not targets:
         raise Skip("mkdocs.yml declares no nav targets")
 
