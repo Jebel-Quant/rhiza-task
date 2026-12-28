@@ -30,23 +30,25 @@ from .quality import install_hooks
 from .reports import cobertura_files, cyclonedx_documents
 
 GO_TOOLS = (
-    "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest",
-    "golang.org/x/vuln/cmd/govulncheck@latest",
-    "github.com/google/go-licenses@latest",
-    "github.com/boumenot/gocover-cobertura@latest",
-    "github.com/mgechev/revive@latest",
-    "github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@latest",
-    "github.com/fzipp/gocyclo/cmd/gocyclo@latest",
+    "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0",
+    "golang.org/x/vuln/cmd/govulncheck@v1.11.0",
+    "github.com/google/go-licenses@v1.6.0",
+    "github.com/boumenot/gocover-cobertura@v1.6.0",
+    "github.com/mgechev/revive@v1.18.0",
+    "github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.12.0",
+    "github.com/fzipp/gocyclo/cmd/gocyclo@v0.6.0",
 )
 """What ``go-tools`` installs, as go.mk lists them, plus ``gocyclo``.
 
-``gocyclo`` is the one go.mk never listed: ``complexity`` needs it (#245), and it is
-``@latest`` for the same reason as the rest.
+``gocyclo`` is the one go.mk never listed: ``complexity`` needs it (#245).
 
-The versions are ``@latest`` because go.mk's are: it holds each in its own
-``*_VERSION ?=`` variable so that Renovate has one line to bump, and every one of those
-lines currently says ``latest``. Pinning them is a decision for the template to make in
-one place, not for this port to make silently on the way past.
+Each names an exact version (jebel-quant/rhiza#2029), for the reason ``ty_version`` in
+:mod:`rhiza_task.config` gives: a tool release must not change a gate's verdict on an
+unchanged repository. go.mk held them at ``latest`` and left pinning to the template, which
+has now asked for it.
+
+A tool already in ``bin/`` is not reinstalled, so a bump here reaches a fresh checkout, CI
+included, and an existing one once its ``bin/`` is cleared.
 """
 
 COVERAGE_PROFILE = "_tests/coverage.out"
