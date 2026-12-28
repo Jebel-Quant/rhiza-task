@@ -284,7 +284,7 @@ project environment's own copy when the setting is empty.
 | `stress` | `install` | run the stress and load tests |
 
 No `all` names the three, and each is guarded on the folder convention it needs —
-`benchmarks/`, `stress/`, or any test file at all — so a project without one skips rather
+`benchmarks/`, `stress/`, or any test file at all (`test_*.py` or `*_test.py`) — so a project without one skips rather
 than fails. `hypothesis-test` also skips when there are test files but none is marked
 `hypothesis` or `property`, so `--strict` fails it. `book` is the one aggregate that does
 name them, which is how their reports reach the published book.
@@ -302,7 +302,10 @@ name them, which is how their reports reach the published book.
 `book` aggregates the report-producing gates, copies `_tests/` into `docs/reports/`,
 exports every Marimo notebook to `docs/notebooks/*.html`, up to four at a time, builds the site with
 [zensical](https://github.com/zensical/zensical), and generates a coverage badge. It
-skips entirely without a `mkdocs.yml`.
+skips entirely without a `mkdocs.yml`. Both folders are below `docs_folder`, which has to
+name the same folder as `docs_dir` in `mkdocs.yml`. `book` lists the reports it copied in
+`.copied-by-rhiza-task` and removes those before the next copy, so a page you add to that
+folder yourself is kept.
 
 `paper` is a prerequisite but needs no copy step, unlike `_tests/`: tectonic writes the PDF
 beside its source, and `paper_folder` (default `docs/paper`) is already inside `docs_dir`,

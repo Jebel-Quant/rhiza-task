@@ -18,7 +18,7 @@ from pathlib import Path
 from ..config import Config
 from ..spec import REGISTRY, Failed, Guard, Measured, Skip, task
 from ..uv import uv, uv_run, uvx
-from .quality import PYTHON_SOURCE, install_hooks
+from .quality import PYTHON_SOURCE, TEST_FILES, install_hooks
 from .reports import cobertura_files, cyclonedx_documents, junit_tests
 
 PYTEST_WITHS = (
@@ -133,7 +133,7 @@ def install(cfg: Config) -> None:
     section="Python",
     layer="python",
     needs=("install",),
-    guards=(Guard("tests_folder", glob="test_*.py", reason="no test files found"),),
+    guards=(TEST_FILES,),
 )
 def test(cfg: Config) -> Measured | None:
     """Run the suite with coverage, retrying once on a pytest-internal teardown error.
@@ -196,7 +196,7 @@ def test(cfg: Config) -> Measured | None:
     layer="python",
     needs=("install",),
     guards=(
-        Guard("tests_folder", glob="test_*.py", reason="no test files found"),
+        TEST_FILES,
         PYTHON_SOURCE,
     ),
 )
@@ -233,7 +233,7 @@ def coverage(cfg: Config) -> Measured | None:
     section="Python",
     layer="python",
     needs=("install",),
-    guards=(Guard("tests_folder", glob="test_*.py", reason="no test files found"),),
+    guards=(TEST_FILES,),
 )
 def test_lowest(cfg: Config) -> None:
     """Run the suite with every direct dependency resolved to its declared floor.

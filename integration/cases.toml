@@ -80,6 +80,16 @@ tools = ["uv"]
 
 # The only place `PYTEST_WITHS`'s floors are read back: the fixture declares pytest and
 # pytest-cov and nothing else, so `-n auto` fails here if the injected xdist floor is wrong.
+# pytest collects `*_test.py` as well, and a suite named that way throughout was skipped (#371).
+[[case]]
+id = "python-test-suffix"
+task = "python:test"
+fixture = "python/suffix"
+flags = ["--strict"]
+status = "ok"
+output = ["1 test"]
+tools = ["uv"]
+
 [[case]]
 id = "python-test-lowest"
 task = "python:test-lowest"
