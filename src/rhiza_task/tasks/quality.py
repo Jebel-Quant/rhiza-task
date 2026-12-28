@@ -330,7 +330,7 @@ def clean(cfg: Config) -> None:
     """Remove ignored files, build artifacts, and local branches whose remote is gone.
 
     ``.env`` files are preserved: they hold local configuration that is expensive to
-    reconstruct and is not an artifact.
+    reconstruct and is not an artifact. So is anything git tracks, whatever it is called.
 
     Args:
         cfg: The resolved config.
@@ -338,14 +338,10 @@ def clean(cfg: Config) -> None:
     git = shutil.which("git") or "git"
     _git(git, ["clean", "-d", "-X", "-f", "-e", "!.env", "-e", "!.env.*"], cfg.root)
 
-    for name in (*CLEAN_ARTIFACTS, *_custom_book_output(git, cfg)):
-        target = cfg.root / name
-        if target.is_dir():
-            shutil.rmtree(target, ignore_errors=True)
-        elif target.exists():
-            target.unlink(missing_ok=True)
-    for egg in cfg.root.glob("*.egg-info"):
-        shutil.rmtree(egg, ignore_errors=True)
+    eggs = sorted(egg.name for egg in cfg.root.glob("*.egg-info"))
+    # A dict rather than a set, to drop a `book_output` the tuple already names and keep the order.
+    for name in dict.fromkeys((*CLEAN_ARTIFACTS, cfg.book_output, *eggs)):
+        _remove_artifact(git, cfg.root, name)
 
     print("[INFO] removing local branches with no remote counterpart")
     _git(git, ["fetch", "--prune"], cfg.root)
@@ -361,26 +357,27 @@ def clean(cfg: Config) -> None:
             _git(git, ["branch", "-D", branch], cfg.root)
 
 
-def _custom_book_output(git: str, cfg: Config) -> tuple[str, ...]:
-    """Return the configured ``book_output`` when ``clean`` should remove it too.
+def _remove_artifact(git: str, root: Path, name: str) -> None:
+    """Remove one build artifact, unless git tracks it or something inside it.
 
-    :data:`CLEAN_ARTIFACTS` names the default, so a custom folder was left behind unless git
-    ignored it (#352). One that holds tracked files is kept: somebody committed the built
-    site, and ``clean`` has never removed a file the repository tracks.
+    The names are only a guess at what a build wrote. ``build/`` is also where many Go
+    projects commit their packaging files, and removing it lost any uncommitted edit in there
+    (#358). Asking git settles it: what is tracked is somebody's work and not an artifact.
 
     Args:
         git: The git executable.
-        cfg: The resolved config.
-
-    Returns:
-        The folder, or nothing when it is already covered or must be kept.
+        root: Repository root.
+        name: The file or folder, relative to the root.
     """
-    if cfg.book_output in CLEAN_ARTIFACTS:
-        return ()
-    if _git(git, ["ls-files", "--", cfg.book_output], cfg.root, capture=True):
-        print(f"[INFO] keeping {cfg.book_output}: it holds files tracked by git")
-        return ()
-    return (cfg.book_output,)
+    target = root / name
+    if not target.exists():
+        return
+    if _git(git, ["ls-files", "--", name], root, capture=True):
+        print(f"[INFO] keeping {name}: git tracks it, or files in it")
+    elif target.is_dir():
+        shutil.rmtree(target, ignore_errors=True)
+    else:
+        target.unlink(missing_ok=True)
 
 
 def _provider(cfg: Config) -> tuple[str, ...]:
