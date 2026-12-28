@@ -15,7 +15,9 @@ back; nothing else belongs here.
 
 Every name goes through :func:`~rhiza_task.spec.lookup` rather than a dict subscript, so
 ``test`` means pytest in a Python repository and ``cargo nextest`` in a crate. That is the
-question the make layer answered by syncing exactly one language fragment.
+question the make layer answered by syncing exactly one language fragment. A prerequisite is
+looked up in the layer of the task that names it first, so ``rust:all`` runs the Rust gates in
+a repository whose Python layer would win the bare names (#314).
 """
 
 from __future__ import annotations
@@ -77,10 +79,18 @@ class Result:
 
 @dataclass
 class Run:
-    """One invocation: the results so far, and the tasks already attempted."""
+    """One invocation: the results so far, and the tasks already attempted.
+
+    Attributes:
+        results: One entry per attempted task, in the order they finished.
+        seen: Registry keys of the tasks already attempted.
+        statuses: Each finished task's outcome by registry key. A bare name is not enough to
+            find a prerequisite's: ``python:install`` and ``rust:install`` can share a run.
+    """
 
     results: list[Result] = field(default_factory=list)
     seen: set[str] = field(default_factory=set)
+    statuses: dict[str, Status] = field(default_factory=dict)
 
     @property
     def failed(self) -> bool:
@@ -169,35 +179,57 @@ def run(names: list[str], cfg: Config) -> Run:
             layers*. Only for requested names -- an unknown prerequisite is skipped,
             whereas an unknown request is a typo and should say so.
     """
-    unknown = [n for n in names if lookup(n, cfg.layers) is None]
+    specs = {n: lookup(n, cfg.layers) for n in names}
+    unknown = [n for n in names if specs[n] is None]
     if unknown:
         msg = f"unknown task{'s' if len(unknown) > 1 else ''}: {', '.join(unknown)}"
         raise KeyError(msg)
 
     run_state = Run()
-    for name in names:
-        _run_one(name, cfg, run_state)
+    for spec in specs.values():
+        if spec is not None:
+            _run_one(spec, cfg, run_state)
     return run_state
 
 
-def _run_one(name: str, cfg: Config, state: Run) -> None:
+def _needs(spec: Task, cfg: Config) -> list[Task]:
+    """Resolve a task's prerequisites, trying its own layer before the repository's order.
+
+    Without the first step, ``rust:all`` in a repository with both manifests resolved every
+    shared name to the Python gate, ran no Rust gate, and reported ``ok`` (#314). A neutral
+    task has no layer of its own, so its prerequisites follow the repository's order.
+
+    Args:
+        spec: The task whose prerequisites to resolve.
+        cfg: The resolved config.
+
+    Returns:
+        The registered prerequisites, in declaration order. A name nothing registers is left
+        out, since a missing prerequisite is not an error.
+    """
+    layers = (spec.layer, *cfg.layers) if spec.layer else cfg.layers
+    return [need for name in spec.needs if (need := lookup(name, layers)) is not None]
+
+
+def _run_one(spec: Task, cfg: Config, state: Run) -> None:
     """Run one task after its prerequisites, recording the outcome.
 
     Args:
-        name: Task name.
+        spec: The task.
         cfg: The resolved config.
         state: The invocation state, appended to in place.
     """
-    spec = lookup(name, cfg.layers)
     # The registry key, not the requested name: `rust:test` and `test` are one task in a
     # crate, and a run that named both would otherwise run it twice.
-    if spec is None or spec.key in state.seen:
+    if spec.key in state.seen:
         return
     state.seen.add(spec.key)
 
-    for need in spec.needs:
+    for need in _needs(spec, cfg):
         _run_one(need, cfg, state)
-    state.results.append(_outcome(spec, cfg, state))
+    result = _outcome(spec, cfg, state)
+    state.results.append(result)
+    state.statuses[spec.key] = result.status
 
 
 # Three functions, one question each: `_run_one` decides whether and when a task runs,
@@ -216,7 +248,7 @@ def _outcome(spec: Task, cfg: Config, state: Run) -> Result:
     Returns:
         The task's one result.
     """
-    blocked = [n for n in spec.needs if state.status_of(n) in {Status.FAILED, Status.BLOCKED}]
+    blocked = [n.name for n in _needs(spec, cfg) if state.statuses.get(n.key) in {Status.FAILED, Status.BLOCKED}]
     if blocked:
         return Result(spec.name, Status.BLOCKED, f"prerequisite failed: {', '.join(blocked)}")
     try:

@@ -62,6 +62,12 @@ that did not win:
 uvx rhiza-task@1.18.0 rust:test
 ```
 
+The layer carries over to the task's prerequisites. Each one is looked up in the layer of the
+task that names it first, and in the repository's order only when that layer has no such task,
+so `rust:all` runs the Rust gates in a repository where bare `test` means pytest. A
+language-neutral prerequisite such as `rhiza-test` has no layer of its own, so what *it* needs
+still follows the repository's order.
+
 Pinning the layer list does the same thing globally:
 
 ```toml
