@@ -52,6 +52,15 @@ def marp_argv(cfg: Config) -> tuple[str, tuple[str, ...]]:
     raise Skip(f"neither marp nor npx found; install Node.js ({NODE_URL})")
 
 
+NO_STDIN = "--no-stdin"
+"""Tells Marp not to read a deck from standard input as well.
+
+It does whenever stdin is not a terminal, and waits for it to close before converting, so a
+task started by a program that holds the pipe open never finished (#351). Both conversions
+pass it; ``presentation-serve`` does not need it, because the server never reads stdin.
+"""
+
+
 def source(cfg: Config) -> str:
     """Return the slide deck's source file, as the argument Marp is given.
 
@@ -112,7 +121,7 @@ def presentation(cfg: Config) -> None:
     """
     binary, prefix = marp_argv(cfg)
     target = output(cfg, ".html")
-    tool(binary, *prefix, source(cfg), "-o", target, cwd=cfg.root)
+    tool(binary, *prefix, NO_STDIN, source(cfg), "-o", target, cwd=cfg.root)
     print(f"[SUCCESS] {target} — open it in a browser to view the slides")
 
 
@@ -129,7 +138,7 @@ def presentation_pdf(cfg: Config) -> None:
     """
     binary, prefix = marp_argv(cfg)
     target = output(cfg, ".pdf")
-    tool(binary, *prefix, source(cfg), "-o", target, "--allow-local-files", cwd=cfg.root)
+    tool(binary, *prefix, NO_STDIN, source(cfg), "-o", target, "--allow-local-files", cwd=cfg.root)
     print(f"[SUCCESS] {target}")
 
 
