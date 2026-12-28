@@ -13,6 +13,7 @@ the contract rust.mk and go.mk expressed in shell.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -62,6 +63,20 @@ def module(tmp_path: Path) -> Path:
     (root / "go.mod").write_text("module example.com/demo\n\ngo 1.23\n")
     (root / "main.go").write_text("package main\n\nfunc main() {}\n")
     return root
+
+
+def _workspace(default: tuple[str, ...], **doctests: bool) -> str:
+    """Return ``cargo metadata`` output for packages that do or do not have doctests.
+
+    Args:
+        default: The packages cargo selects without a flag.
+        **doctests: Each package's name, and whether its one target has doctests.
+
+    Returns:
+        The JSON text cargo would print.
+    """
+    packages = [{"id": name, "name": name, "targets": [{"doctest": value}]} for name, value in doctests.items()]
+    return json.dumps({"packages": packages, "workspace_default_members": list(default)})
 
 
 class TestDetection:
@@ -181,6 +196,7 @@ class TestResolution:
             monkeypatch: pytest's patcher.
         """
         monkeypatch.setattr(rust_tasks, "have", lambda _: True)
+        recorder.outputs = [_workspace(("demo",), demo=True)]
         state = runner.run(["rust:test", "test"], Config.load(root=crate))
         # `setup` leads because every layer's `install` names it -- the repo-owned
         # environment hook, which skips here since the crate ships none. Spelled out rather
@@ -188,7 +204,8 @@ class TestResolution:
         assert [r.name for r in state.results] == ["setup", "install", "cargo-tools", "test"]
         # One `test`, not two: `install` and `cargo-tools` ran once each, and the two
         # spellings of the gate itself resolved to the same registry key.
-        assert [c.flags[0] for c in recorder.calls if c.tool == "cargo"] == ["fetch", "nextest", "test"]
+        cargo = [c.flags[0] for c in recorder.calls if c.tool == "cargo" and c.kind == "tool"]
+        assert cargo == ["fetch", "nextest", "test"]
 
     def test_an_unknown_task_names_itself(self, module: Path) -> None:
         """A Python-only gate requested in a Go module is an unknown task, not a silent pass.
@@ -251,11 +268,39 @@ class TestRustGates:
             crate: A Rust project root.
             recorder: The command recorder.
         """
+        recorder.outputs = [_workspace(("demo",), demo=True)]
         rust_tasks.test(Config.load(root=crate))
-        assert [c.flags for c in recorder.calls] == [
+        assert [c.flags for c in recorder.calls if c.kind == "tool"] == [
             ["nextest", "run", "--all-targets"],
             ["test", "--doc"],
         ]
+
+    @pytest.mark.parametrize(
+        ("metadata", "flags", "runs"),
+        [
+            pytest.param(_workspace(("app",), app=False), (), False, id="binary-only"),
+            pytest.param(_workspace(("app", "core"), app=False, core=True), (), True, id="mixed-workspace"),
+            pytest.param(_workspace(("app",), app=False, core=True), (), False, id="library-not-selected"),
+            pytest.param(_workspace(("app",), app=False, core=True), ("--workspace",), True, id="workspace-flag"),
+            pytest.param(_workspace(("app",), app=False, core=True), ("-p", "core"), True, id="package-flag"),
+            pytest.param('{"packages": [{"targets": [{"doctest": true}]}]}', (), True, id="older-cargo"),
+        ],
+    )
+    def test_doctests_run_only_where_cargo_has_some(
+        self, crate: Path, recorder: Recorder, metadata: str, flags: tuple[str, ...], runs: bool
+    ) -> None:
+        """``cargo test --doc`` fails without a library, so it is asked for only with one (#359).
+
+        Args:
+            crate: A Rust project root.
+            recorder: The command recorder.
+            metadata: What ``cargo metadata`` prints.
+            flags: The configured ``cargo_flags``.
+            runs: Whether the doctest command is expected.
+        """
+        recorder.outputs = [metadata]
+        rust_tasks.test(Config.load(root=crate, cargo_flags=flags))
+        assert (["test", "--doc", *flags] in [c.flags for c in recorder.calls]) is runs
 
     def test_coverage_writes_the_path_the_badge_reads(self, crate: Path, recorder: Recorder) -> None:
         """Cobertura XML at ``_tests/coverage.xml``, and the floor is the shared setting.
