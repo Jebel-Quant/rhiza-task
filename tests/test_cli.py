@@ -560,3 +560,87 @@ def test_run_prints_what_a_gate_measured(repo: Path, monkeypatch: pytest.MonkeyP
     result = runner.invoke(cli.app, ["run", "t-cli-measures"])
     assert result.exit_code == 0
     assert "t-cli-measures  42 files" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [(["run", "nope[/x]"], "unknown task: nope[/x]"), (["print", "nope[/x]"], "unknown setting: nope[/x]")],
+)
+def test_a_name_in_brackets_is_a_usage_error_not_a_traceback(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, args: list[str], message: str
+) -> None:
+    """An unmatched closing tag in what the user typed used to raise ``MarkupError`` (#326).
+
+    Args:
+        repo: The throwaway repository.
+        monkeypatch: pytest's patcher.
+        args: The command line.
+        message: The error expected on stderr, brackets intact.
+    """
+    monkeypatch.chdir(repo)
+    result = runner.invoke(cli.app, args)
+    assert result.exit_code == 2
+    assert message in result.stderr
+
+
+def test_the_run_summary_keeps_bracketed_text(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """``dist-check`` names ``[build-system]``, which rich dropped as a style tag (#326).
+
+    Args:
+        repo: The throwaway repository.
+        monkeypatch: pytest's patcher.
+    """
+    from rhiza_task.config import Config
+    from rhiza_task.spec import Skip, task
+
+    @task("bracketed", "skip naming a table", section="Test")
+    def bracketed(cfg: Config) -> None:
+        """Skip with a message that holds a TOML table name.
+
+        Args:
+            cfg: The resolved config.
+
+        Raises:
+            Skip: Always.
+        """
+        raise Skip("no [build-system] in pyproject.toml")
+
+    monkeypatch.chdir(repo)
+    result = runner.invoke(cli.app, ["run", "bracketed"])
+    assert result.exit_code == 0
+    assert "no [build-system] in pyproject.toml" in result.stdout
+
+
+def test_warnings_keep_bracketed_text(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The two warnings quote an exception, whose text is not this package's to choose (#326).
+
+    Args:
+        repo: The throwaway repository.
+        monkeypatch: pytest's patcher.
+        capsys: pytest's output capture.
+    """
+
+    class Broken:
+        """An entry point whose module raises on import."""
+
+        name = "third-party"
+
+        def load(self) -> None:
+            """Fail with a message holding an unmatched closing tag.
+
+            Raises:
+                ImportError: Always.
+            """
+            raise ImportError("bad [/x]")
+
+    monkeypatch.setattr(cli, "entry_points", lambda group: [Broken()])
+    cli.load_tasks()
+    assert "third-party: bad [/x]" in capsys.readouterr().err
+
+    (repo / "pyproject.toml").write_text('[tool.rhiza-task]\ntypechecker = "[/x]"\n')
+    monkeypatch.chdir(repo)
+    result = runner.invoke(cli.app, ["list"])
+    assert result.exit_code == 0
+    assert "[/x]" in result.stderr
