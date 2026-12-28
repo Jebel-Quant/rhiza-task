@@ -367,6 +367,36 @@ def test_capture_returns_stripped_stdout(tmp_path: Path, monkeypatch: pytest.Mon
     assert uv_module.capture("go", "list", "-m", cwd=tmp_path) == "example.com/demo"
 
 
+def test_capture_decodes_utf_8_whatever_the_locale(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The tools write UTF-8, and a byte that is not must not raise (#363).
+
+    ``text=True`` would mean the locale's encoding, which is why it must not come back.
+
+    Args:
+        tmp_path: Working directory.
+        monkeypatch: pytest's patcher.
+    """
+    seen: dict[str, object] = {}
+
+    def fake_run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        """Record how the output is to be decoded.
+
+        Args:
+            argv: The argument vector.
+            **kwargs: The keyword arguments.
+
+        Returns:
+            A completed process.
+        """
+        seen.update(kwargs)
+        return subprocess.CompletedProcess(argv, 0, "jürgen\n", "")
+
+    monkeypatch.setattr(uv_module.subprocess, "run", fake_run)
+    assert uv_module.capture("cargo", "metadata", cwd=tmp_path) == "jürgen"
+    assert (seen["encoding"], seen["errors"]) == ("utf-8", "replace")
+    assert "text" not in seen
+
+
 def test_capture_is_empty_when_the_tool_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A non-zero status yields no value, so the caller can warn rather than guess.
 

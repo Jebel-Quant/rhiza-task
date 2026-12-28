@@ -452,7 +452,9 @@ def _git(git: str, args: list[str], cwd: Path, capture: bool = False) -> str:
         [git, *args],
         cwd=cwd,
         check=False,
-        text=True,
+        # git writes UTF-8 whatever the locale, as :func:`~rhiza_task.uv.capture` says of the rest.
+        encoding="utf-8",
+        errors="replace",
         capture_output=capture,
     )
     return result.stdout or "" if capture else ""

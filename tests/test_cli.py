@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import io
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -520,6 +522,35 @@ def test_list_survives_a_config_it_cannot_resolve(repo: Path, monkeypatch: pytes
     # Every layer, not just Python's: the fallback is deliberately a superset.
     for expected in ("cargo-tools", "go-tools", "test"):
         assert expected in result.stdout
+
+
+def test_output_the_console_cannot_encode_is_escaped(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An emoji on a cp1252 stdout is escaped rather than ending the run (#363).
+
+    Args:
+        monkeypatch: pytest's patcher.
+    """
+    raw = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(raw, encoding="cp1252"))
+    monkeypatch.setattr(sys, "argv", ["rhiza-task", "todos"])
+    monkeypatch.setattr(cli, "app", lambda: print("ship it \N{ROCKET}, J\N{LATIN SMALL LETTER U WITH DIAERESIS}rgen"))
+    cli.main()
+    sys.stdout.flush()
+    assert raw.getvalue().strip() == b"ship it \\U0001f680, J\xfcrgen"
+
+
+def test_output_that_is_not_a_text_wrapper_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A program that replaced stdout with a plain stream still gets the output.
+
+    Args:
+        monkeypatch: pytest's patcher.
+    """
+    stream = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", stream)
+    monkeypatch.setattr(sys, "argv", ["rhiza-task", "version"])
+    monkeypatch.setattr(cli, "app", lambda: print("printed"))
+    cli.main()
+    assert stream.getvalue() == "printed\n"
 
 
 def test_the_module_entry_point_exposes_main() -> None:

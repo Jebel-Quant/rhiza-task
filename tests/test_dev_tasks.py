@@ -260,6 +260,32 @@ class TestClean:
         deleted = [c[2] for c in git_spy if c[:2] == ["branch", "-D"]]
         assert deleted == ["merged-branch"]
 
+    def test_git_output_is_decoded_as_utf_8(self, cfg: Config, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Git writes UTF-8 whatever the locale, and a branch name may need it (#363).
+
+        Args:
+            cfg: The resolved config.
+            monkeypatch: pytest's patcher.
+        """
+        decoding: set[tuple[object, object]] = set()
+
+        def fake_run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            """Record how the output is to be decoded.
+
+            Args:
+                argv: The argument vector, executable first.
+                **kwargs: The keyword arguments.
+
+            Returns:
+                A completed process that printed nothing.
+            """
+            decoding.add((kwargs.get("encoding"), kwargs.get("errors")))
+            return subprocess.CompletedProcess(argv, 0, stdout="")
+
+        monkeypatch.setattr(quality.subprocess, "run", fake_run)
+        quality.clean(cfg)
+        assert decoding == {("utf-8", "replace")}
+
     def test_never_asks_git_for_a_commit_subject(self, cfg: Config, git_spy: list[list[str]]) -> None:
         """No free text reaches the decision, so a subject cannot mark a branch as gone (#325).
 

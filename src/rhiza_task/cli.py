@@ -9,6 +9,7 @@ drift from it.
 
 from __future__ import annotations
 
+import io
 import json
 import sys
 from importlib.metadata import entry_points
@@ -247,7 +248,13 @@ def main() -> None:
     Not sugar -- it is the compatibility contract. The reusable workflows and a repo-owned
     forwarding ``Makefile`` both invoke ``rhiza-task test``, and a consumer's muscle memory
     is ``make test``. Requiring ``run`` would put a word between the two for no gain.
+
+    Standard output is also told to escape what its encoding cannot hold, which is what Python
+    does for standard error already. Redirected output on Windows is often cp1252, and one
+    emoji in a TODO comment ended ``todos`` in a traceback (#363).
     """
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors="backslashreplace")
     load_tasks()
     argv = sys.argv[1:]
     if argv and argv[0] not in RESERVED and not argv[0].startswith("-"):
