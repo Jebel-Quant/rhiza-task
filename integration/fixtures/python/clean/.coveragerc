@@ -1,0 +1,3 @@
+# Committed so that the cases can check `test` and `coverage` leave it alone (#333).
+[run]
+relative_files = true
