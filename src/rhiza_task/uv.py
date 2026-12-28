@@ -318,6 +318,10 @@ def capture(name: str, *args: str, cwd: Path) -> str:
     a freshly synced project for having no LICENSE of its own. Found by rhiza's e2e suite
     rather than by a dry run, which is why it is carried over rather than rediscovered.
 
+    Decoded as UTF-8, not with the locale's encoding, which is what ``text=True`` means. The
+    tools asked here write UTF-8 everywhere, and on a Windows machine a project folder named
+    ``jürgen`` came back garbled, so the crate built in it was not found (#363).
+
     Args:
         name: The executable.
         *args: Its arguments.
@@ -331,7 +335,8 @@ def capture(name: str, *args: str, cwd: Path) -> str:
             [shutil.which(name) or name, *args],
             cwd=cwd,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
     except OSError:
