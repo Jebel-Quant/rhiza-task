@@ -189,6 +189,62 @@ class TestClean:
         clean_call = next(c for c in git_spy if c[0] == "clean")
         assert "!.env" in clean_call
 
+    def test_removes_a_custom_book_output(self, cfg: Config, git_spy: list[list[str]]) -> None:
+        """The configured folder goes, not only the default name (#352).
+
+        Args:
+            cfg: The resolved config.
+            git_spy: The git recorder, which reports no tracked file.
+        """
+        (cfg.root / "build-site" / "html").mkdir(parents=True)
+        quality.clean(Config.load(root=cfg.root, book_output="build-site/html"))
+        assert not (cfg.root / "build-site" / "html").exists()
+        assert ["ls-files", "--", "build-site/html"] in git_spy
+
+    def test_keeps_a_custom_book_output_that_is_tracked(
+        self, cfg: Config, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """A committed site is not an artifact, and the run says why it stayed.
+
+        Args:
+            cfg: The resolved config.
+            monkeypatch: pytest's patcher.
+            capsys: pytest's output capture.
+        """
+
+        def fake_run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            """Answer ``ls-files`` with one tracked file, and everything else with nothing.
+
+            Args:
+                argv: The argument vector, executable first.
+                **kwargs: Ignored.
+
+            Returns:
+                A completed process.
+            """
+            return subprocess.CompletedProcess(argv, 0, stdout="site/a.html\n" if argv[1] == "ls-files" else "")
+
+        monkeypatch.setattr(quality.subprocess, "run", fake_run)
+        (cfg.root / "site").mkdir()
+        quality.clean(Config.load(root=cfg.root, book_output="site"))
+        assert (cfg.root / "site").is_dir()
+        assert "keeping site: it holds files tracked by git" in capsys.readouterr().out
+
+    def test_todos_skips_a_custom_book_output(self, cfg: Config, capsys: pytest.CaptureFixture[str]) -> None:
+        """A copy of a comment in the built site is not a second TODO (#352).
+
+        Args:
+            cfg: The resolved config.
+            capsys: pytest's output capture.
+        """
+        for folder in ("site", "notes"):
+            (cfg.root / folder).mkdir()
+            (cfg.root / folder / "page.md").write_text("TODO" + ": write this\n")
+        quality.todos(Config.load(root=cfg.root, book_output="site"))
+        out = capsys.readouterr().out
+        assert "notes/page.md:1" in out
+        assert "site/page.md" not in out
+
     def test_deletes_only_deletable_gone_branches(self, cfg: Config, git_spy: list[list[str]]) -> None:
         """A branch whose remote is gone is deleted -- unless it is checked out.
 

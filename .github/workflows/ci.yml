@@ -848,16 +848,27 @@ jobs:
           git checkout -q main
           printf 'ignored\n' > scratch.log
           printf 'SECRET=keep-me\n' > .env
+          mkdir site
+          printf 'built\n' > site/index.html
 
       - name: rhiza-task clean
         run: |
           uv run rhiza-task clean --root "$RUNNER_TEMP/cleanrepo"
+          test ! -e "$RUNNER_TEMP/cleanrepo/site"
+          # The same folder with a tracked file in it is somebody's commit, and stays (#352).
+          mkdir "$RUNNER_TEMP/cleanrepo/site"
+          printf 'committed\n' > "$RUNNER_TEMP/cleanrepo/site/index.html"
+          git -C "$RUNNER_TEMP/cleanrepo" add site
+          uv run rhiza-task clean --root "$RUNNER_TEMP/cleanrepo"
+          test -s "$RUNNER_TEMP/cleanrepo/site/index.html"
           test ! -e "$RUNNER_TEMP/cleanrepo/scratch.log"
           test -s "$RUNNER_TEMP/cleanrepo/.env"
           git -C "$RUNNER_TEMP/cleanrepo" rev-parse --verify local-only
           # Last on purpose: `bash -e` ignores the status of a negated command, so this one
           # fails the step only by being the step's own exit status.
           ! git -C "$RUNNER_TEMP/cleanrepo" rev-parse --verify doomed 2>/dev/null
+        env:
+          BOOK_OUTPUT: site
 
   # bundle-layer's argument, carried to the one family it stopped short of. Cross-referencing
   # `rhiza-task list` against every `rhiza-task <task>` in .github/ showed the Testing extras
