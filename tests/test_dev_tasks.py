@@ -280,6 +280,24 @@ class TestClean:
         assert "notes/page.md:1" in out
         assert "site/page.md" not in out
 
+    def test_todos_leaves_out_cargo_s_target_folder(self, cfg: Config, capsys: pytest.CaptureFixture[str]) -> None:
+        """The packaged copy of a crate is not a second TODO, and another ``target`` still counts (#376).
+
+        Args:
+            cfg: The resolved config.
+            capsys: pytest's output capture.
+        """
+        for folder in ("src", "target/package/demo-0.1.0/src", "docs/target"):
+            (cfg.root / folder).mkdir(parents=True, exist_ok=True)
+            (cfg.root / folder / "lib.rs").write_text("// TODO" + ": once\n")
+        (cfg.root / "target" / "CACHEDIR.TAG").write_text("Signature: 8a477f597d28d172789f06886806bc55\n")
+        quality.todos(cfg)
+        out = capsys.readouterr().out
+        assert "docs/target/lib.rs:1" in out
+        assert "src/lib.rs:1" in out
+        assert "target/package" not in out
+        assert "[INFO] 2 item(s) found." in out
+
     def test_todos_does_not_follow_links(self, cfg: Config, capsys: pytest.CaptureFixture[str]) -> None:
         """A link to a parent folder, or to a file, does not repeat a TODO (#362).
 
