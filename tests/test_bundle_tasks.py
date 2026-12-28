@@ -366,7 +366,7 @@ class TestDocker:
         docker_tasks.docker_build(cfg)
         flags = recorder.find("docker").flags
         assert flags[:2] == ["buildx", "build"]
-        assert flags[flags.index("--tag") + 1] == f"{cfg.root.name}:latest"
+        assert flags[flags.index("--tag") + 1] == f"{docker_tasks.image_name(cfg)}:latest"
         assert flags[flags.index("--build-arg") + 1] == f"PYTHON_VERSION={cfg.python_version}"
         assert flags[flags.index("--file") + 1] == "docker/Dockerfile"
         assert flags[-1] == "."
@@ -456,6 +456,40 @@ class TestDocker:
         )
         docker_tasks.docker_build(Config.load(root=repo))
         assert "demo-app:latest" in recorder.find("docker").flags
+
+    @pytest.mark.parametrize(
+        ("folder", "image"),
+        [
+            ("demo", "demo"),
+            ("my-repo_v1.2", "my-repo_v1.2"),
+            ("a__b--c", "a__b--c"),
+            ("TinyRepo", "tinyrepo"),
+            ("My Repo", "my-repo"),
+            ("a.-b", "a-b"),
+            ("_private.", "private"),
+            ("---", "image"),
+        ],
+    )
+    def test_the_folder_name_becomes_one_docker_accepts(self, tmp_path: Path, folder: str, image: str) -> None:
+        """Capitals and other characters docker refuses are adjusted, valid names are not (#341).
+
+        Args:
+            tmp_path: pytest's temporary directory.
+            folder: The repository directory's name.
+            image: The image name expected from it.
+        """
+        root = tmp_path / folder
+        root.mkdir()
+        assert docker_tasks.image_name(Config.load(root=root)) == image
+
+    def test_an_explicit_image_name_is_not_adjusted(self, tmp_path: Path) -> None:
+        """A registry and path pass through, and so does a name docker will refuse.
+
+        Args:
+            tmp_path: pytest's temporary directory.
+        """
+        cfg = Config.load(root=tmp_path, docker_image="ghcr.io/Org/demo")
+        assert docker_tasks.image_name(cfg) == "ghcr.io/Org/demo"
 
     def test_run_builds_first(self, repo, recorder: Recorder, present: set[str], dockerfile: None) -> None:
         """``docker-run: docker-build`` survives as a prerequisite.

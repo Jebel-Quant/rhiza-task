@@ -4,7 +4,8 @@ Three wrappers over the docker CLI, and the shortest of the five fragments. The 
 thing worth stating is what the image is called: docker.mk defaults it to
 ``$(shell basename $(CURDIR))``, so an unset :attr:`~rhiza_task.config.Config.docker_image`
 resolves to the repository directory's name here too -- moving a checkout would rename the
-image, which is surprising but is the behaviour consumers already have.
+image, which is surprising but is the behaviour consumers already have. The name is adjusted
+where docker would refuse it, which the fragment did not do: see :func:`image_name`.
 
 ``docker-build`` skips rather than fails on a missing Dockerfile, as the fragment does.
 That is not the same judgement as the tool guard's: a repository with no ``docker/``
@@ -15,6 +16,7 @@ cannot answer the question at all. Both are a skip, and ``--strict`` fails both.
 from __future__ import annotations
 
 import os
+import re
 
 from ..config import Config
 from ..spec import Guard, Skip, task
@@ -46,15 +48,28 @@ and nothing else, the same shape as the unconditional ``PYTHON_VERSION`` build a
 
 
 def image_name(cfg: Config) -> str:
-    """Return the tag to build and run.
+    """Return the image name to build, run and remove, without its tag.
+
+    A directory may be called what an image may not: docker accepts lowercase letters and
+    digits, joined by ``.``, ``_``, ``__`` or dashes, so a checkout in ``TinyRepo`` failed
+    with "repository name must be lowercase" (#341). A name docker already accepts is
+    returned as it is. An explicit ``docker_image`` is never adjusted: it may carry a
+    registry and a path, and quietly building something other than what was asked for would
+    be worse than docker's own message.
 
     Args:
         cfg: The resolved config.
 
     Returns:
-        The configured image name, or the repository directory's name.
+        The configured image name, or one derived from the repository directory's name.
     """
-    return cfg.docker_image or cfg.root.name
+    if cfg.docker_image:
+        return cfg.docker_image
+    parts = re.split(r"([^a-z0-9]+)", cfg.root.name.lower())
+    # Odd positions are the separators `split` captured; the ones docker accepts are kept.
+    parts[1::2] = [sep if re.fullmatch(r"\.|__?|-+", sep) else "-" for sep in parts[1::2]]
+    # A directory with no letter or digit docker accepts leaves nothing to name the image by.
+    return "".join(parts).strip("._-") or "image"
 
 
 def secret_flags() -> list[str]:
