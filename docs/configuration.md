@@ -143,6 +143,11 @@ exports one for every caller and deliberately leaves it empty for consumers, who
 | `ty_version` | `==0.0.78` | what `typecheck` provisions `ty` as, appended to the name |
 | `mypy_version` | `==2.5.0` | the same for mypy; empty means newest |
 | `bandit_version` | `==1.9.4` | what `security` provisions `bandit` as, appended to the name; empty means newest |
+| `deptry_version` | `==0.25.1` | the same for `deps` |
+| `interrogate_version` | `==1.7.0` | the same for `docs-coverage` |
+| `pip_licenses_version` | `==5.5.5` | the same for `license`; 6.x refuses many Python patch releases |
+| `radon_version` | `==6.0.1` | the same for the Python layer's `complexity` |
+| `semgrep_version` | `==1.190.0` | the same for `semgrep` |
 | `license_fail_on` | `("GPL", "LGPL", "AGPL")` | matched as **substrings** |
 | `license_ignore_packages` | `()` | packages exempt from the copyleft scan |
 | `deptry_ignore` | `()` | deptry rule codes to suppress |

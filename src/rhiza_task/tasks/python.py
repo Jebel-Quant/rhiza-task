@@ -494,7 +494,7 @@ def security(cfg: Config) -> None:
     ini = ("--ini", ".bandit") if (cfg.root / ".bandit").is_file() else ()
     # Provisioned at `bandit_version`, through `--from` so the command is still `bandit`. An
     # empty setting means the bare name, which is whatever is newest. See config.py for why
-    # bandit is pinned and the other gate tools are not (#242).
+    # the gate tools are pinned (#242).
     pin = f"bandit{cfg.bandit_version}" if cfg.bandit_version else None
     uvx("bandit", "-r", *cfg.source_folders, "-ll", "-q", *ini, from_=pin, cwd=cfg.root)
 
@@ -581,7 +581,7 @@ def deps(cfg: Config) -> None:
         ignores += ["--ignore", "DEP004"]
     if not folders:
         raise Skip("no deptry folders")
-    uv_run("deptry", *folders, *ignores, cwd=cfg.root, withs=("deptry",))
+    uv_run("deptry", *folders, *ignores, cwd=cfg.root, withs=(f"deptry{cfg.deptry_version}",))
 
 
 CYCLONEDX_PY = "cyclonedx-bom>=7,<8"
@@ -649,7 +649,7 @@ def license_(cfg: Config) -> None:
         # --ignore-packages errors on a bare flag, so it is omitted entirely when nothing
         # is exempted.
         args += ["--ignore-packages", *ignored]
-    uv_run("pip-licenses", *args, cwd=cfg.root, withs=("pip-licenses",))
+    uv_run("pip-licenses", *args, cwd=cfg.root, withs=(f"pip-licenses{cfg.pip_licenses_version}",))
 
 
 @task(
@@ -680,7 +680,7 @@ def docs_coverage(cfg: Config) -> None:
         "--ignore-magic",
         *folders,
         cwd=cfg.root,
-        withs=("interrogate",),
+        withs=(f"interrogate{cfg.interrogate_version}",),
     )
 
 
@@ -727,7 +727,8 @@ def complexity(cfg: Config) -> Measured:
     # earlier run would be read as this run's verdict if radon failed to write.
     report.unlink(missing_ok=True)
 
-    uvx("radon", "cc", *cfg.source_folders, "--json", "--output-file", str(report), cwd=cfg.root)
+    pin = f"radon{cfg.radon_version}" if cfg.radon_version else None
+    uvx("radon", "cc", *cfg.source_folders, "--json", "--output-file", str(report), from_=pin, cwd=cfg.root)
     if not report.is_file():
         raise Skip("radon wrote no report")
 

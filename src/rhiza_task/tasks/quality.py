@@ -116,7 +116,8 @@ def semgrep(cfg: Config) -> None:
     # `--error` is what makes this a gate: without it semgrep prints its findings and exits
     # 0, so the task reported ok on any tree (#231). bundle-layer plants a finding and
     # asserts the non-zero exit, which is the half a unit test of the vector cannot see.
-    uvx("semgrep", "--error", "--config", str(rules), *cfg.source_folders, cwd=cfg.root)
+    pin = f"semgrep{cfg.semgrep_version}" if cfg.semgrep_version else None
+    uvx("semgrep", "--error", "--config", str(rules), *cfg.source_folders, from_=pin, cwd=cfg.root)
 
 
 LYCHEE_INSTALL_URL = "https://lychee.cli.rs/installation/"
