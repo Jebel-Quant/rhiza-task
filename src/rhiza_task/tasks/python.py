@@ -542,6 +542,11 @@ def audit(cfg: Config) -> None:
     is also why it needs no ``install``, and why a repository with no ``uv.lock`` skips
     rather than failing, because ``--frozen`` has nothing to read.
 
+    ``--no-emit-workspace`` rather than ``--no-emit-project``, which leaves out only the
+    root: every other member of a uv workspace was exported as ``-e ./member``, and pip-audit
+    refuses an editable requirement, so the task failed whatever was locked (#350). What the
+    members themselves depend on is still exported.
+
     pip-audit is provisioned with ``uvx`` rather than declared, for the reason ``yaml`` in
     ``docs-examples`` is: a runtime dependency is an install cost every consumer pays on
     every invocation, for a task most never run.
@@ -556,7 +561,7 @@ def audit(cfg: Config) -> None:
         "--frozen",
         "--all-extras",
         "--all-groups",
-        "--no-emit-project",
+        "--no-emit-workspace",
         "--format",
         "requirements-txt",
         "-o",

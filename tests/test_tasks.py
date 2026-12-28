@@ -1315,7 +1315,7 @@ class TestAudit:
             "--frozen",
             "--all-extras",
             "--all-groups",
-            "--no-emit-project",
+            "--no-emit-workspace",
             "--format",
             "requirements-txt",
             "-o",

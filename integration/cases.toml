@@ -163,6 +163,16 @@ fixture = "python/audit"
 status = "ok"
 tools = ["uv"]
 
+# A workspace whose root depends on a member, still with nothing an advisory can name. The
+# member was exported as an editable package, which pip-audit refuses (#350).
+[[case]]
+id = "python-audit-workspace"
+task = "python:audit"
+fixture = "python/audit"
+overlay = "python/audit-workspace"
+status = "ok"
+tools = ["uv"]
+
 # -------------------------------------------------------------------------------- go
 
 # The whole layer (#252). `go:all` pulls in `go:install` and `go-tools`, so this also

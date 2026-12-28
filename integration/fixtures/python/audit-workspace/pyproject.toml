@@ -1,0 +1,12 @@
+# `python/audit` as a uv workspace: the root depends on a member and on nothing else.
+[project]
+name = "auditdemo"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["auditmember"]
+
+[tool.uv.workspace]
+members = ["member"]
+
+[tool.uv.sources]
+auditmember = { workspace = true }
