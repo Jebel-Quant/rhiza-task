@@ -119,11 +119,12 @@ class Failed(Exception):  # noqa: N818 - ditto
 #   block. That is the point of having done this: the next kind is an edit, not a
 #   decomposition.
 #
-# `_clauses` is a module-level function rather than a second method, and that is load-bearing
-# rather than stylistic: radon scores a *class* as the sum of its methods, so moving these
-# branches to `Guard._clauses` would have relocated the 14 and reduced nothing. As written
-# the class scores A. Being module-private it also stays inside this module, which rule 4 of
-# CLAUDE.md's layering invariant requires of any underscore-prefixed name.
+# `_clauses` is a module-level function rather than a second method because it reads only the
+# guard's public fields, so being a method would give it nothing; a generator method would be
+# just as lazy. The decomposition does not depend on it. radon scores a *class* as the mean of
+# its methods, not the sum, so `Guard._clauses` would not have brought the 14 back, only moved
+# the class from A to B. Being module-private it also stays inside this module, which rule 4
+# of CLAUDE.md's layering invariant requires of any underscore-prefixed name.
 @dataclass(frozen=True)
 class Guard:
     """A precondition on the repository layout.

@@ -121,9 +121,10 @@ Within `tasks/`, siblings may share: `python.py`, `rust.py` and `go.py` all impo
 `install_hooks` from `tasks/quality.py`, and `quality.py` imports `check` from
 `tasks/fences.py`. That is one layer, not an inversion.
 
-`fences.py` is the one module under `tasks/` that registers no task — it holds the
-fenced-example checker that `docs-examples` runs, extracted when it had grown to two thirds
-of `quality.py`. It is also the worked example of **rule 4 deciding a design**: keeping the
+Two modules under `tasks/` register no task. `reports.py` holds the readers that take a count
+back out of the reports the gates' tools write, shared by the three language layers.
+`fences.py` holds the fenced-example checker that `docs-examples` runs, extracted when it had
+grown to two thirds of `quality.py`. It is also the worked example of **rule 4 deciding a design**: keeping the
 `@task` in `quality.py` while moving the helpers meant either exporting seven
 underscore-prefixed names, which rule 4 forbids, or giving the module a single public entry
 point that takes the gate's whole body. It has one, `check`, and the helpers stayed private.
@@ -298,8 +299,8 @@ this repo's name.
 ### The prose examples are gated too, and by a task rather than a test
 
 The same argument applied twice over to `docs/`. `README.md`'s fences are covered by
-pytest-rhiza's `test_readme_validation` under `rhiza-test`; the docs tree — sixty-odd fences
-across eleven files, the largest share of them in `getting_started.md` — was covered by
+pytest-rhiza's `test_readme_validation` under `rhiza-test`; the docs tree, whose
+largest share of fences is in `getting_started.md`, was covered by
 markdownlint asking whether the
 *markdown* parses, and by nothing asking whether the commands did. `rhiza-task docs-examples`
 is that gate, named by `ci.yml`'s `gates` job because, like `complexity`, it is deliberately
@@ -316,8 +317,8 @@ So pytest-rhiza owns README's **code** fences (`pycon`, `python`, `bash`) and `d
 **data** fences (`toml`, `yaml`) everywhere, README included. Nothing is checked twice, and
 `DATA_FENCE_LANGUAGES` in `tasks/fences.py` is the one place to narrow if pytest-rhiza ever
 learns toml. A broken python fence in the README still fails `rhiza-test`; a broken toml one
-now fails `docs-examples`, which reports it on its own line so that two of the README's ten
-fences are never mistaken for the whole file.
+now fails `docs-examples`, which reports it on its own line so that the README's
+data fences are never mistaken for the whole file.
 
 It is a **task and not a test**, and that placement is the rule in this repo rather than a
 preference: checking a shell fence means running `bash -n`, and no test here runs a tool. So
