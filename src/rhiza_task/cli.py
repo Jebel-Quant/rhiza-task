@@ -16,6 +16,7 @@ from pathlib import Path
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from . import __version__, runner
@@ -52,7 +53,7 @@ def load_tasks() -> None:
         try:
             entry.load()
         except Exception as exc:  # noqa: BLE001 - a plugin must not break the runner
-            err.print(f"[yellow]could not load task module {entry.name}: {exc}[/yellow]")
+            err.print(f"[yellow]could not load task module {escape(f'{entry.name}: {exc}')}[/yellow]")
 
 
 @app.command("list")
@@ -121,7 +122,7 @@ def _config() -> Config | None:
     try:
         return Config.load()
     except (ValueError, OSError) as exc:
-        err.print(f"[yellow]could not resolve the config ({exc}); listing every layer[/yellow]")
+        err.print(f"[yellow]could not resolve the config ({escape(str(exc))}); listing every layer[/yellow]")
         return None
 
 
@@ -165,7 +166,7 @@ def print_setting(name: str) -> None:
     cfg = _load_or_exit()
     field = Config.field_for(name)
     if not hasattr(cfg, field):
-        err.print(f"[red]unknown setting: {name}[/red]")
+        err.print(f"[red]unknown setting: {escape(name)}[/red]")
         raise typer.Exit(2)
     value = getattr(cfg, field)
     # markup=False, highlight=False: ``print`` is the command you reach for when a setting
@@ -227,13 +228,15 @@ def run_tasks(
     try:
         state = runner.run(names, cfg)
     except KeyError as exc:
-        err.print(f"[red]{exc.args[0]}[/red]  (try `rhiza-task list`)")
+        err.print(f"[red]{escape(exc.args[0])}[/red]  (try `rhiza-task list`)")
         raise typer.Exit(2) from exc
 
     console.print()
     for result in state.results:
         colour = STATUS_COLOUR[result.status]
-        detail = f"  [dim]{result.summary}[/dim]" if result.summary else ""
+        # Escaped, here and wherever else a message is interpolated: rich reads brackets as
+        # style tags, so `[build-system]` vanished and an unmatched `[/x]` raised (#326).
+        detail = f"  [dim]{escape(result.summary)}[/dim]" if result.summary else ""
         console.print(f"[{colour}]{result.status.value:>8}[/{colour}]  {result.name}{detail}")
     raise typer.Exit(state.exit_code())
 
