@@ -961,6 +961,20 @@ jobs:
       - name: rhiza-task hypothesis-test
         run: uv run rhiza-task hypothesis-test --root "$RUNNER_TEMP/extras"
 
+      # With the one property test gone, pytest collects nothing. That was reported as `ok`,
+      # which `--strict` could not reject (#344), so this asserts the skip and its promotion.
+      # Last in the job, because it takes the property test out of the fixture.
+      - name: rhiza-task hypothesis-test (skips with no property test)
+        run: |
+          set -euo pipefail
+          printf 'def test_plain():\n    assert True\n' > "$RUNNER_TEMP/extras/tests/test_props.py"
+          uv run rhiza-task hypothesis-test --root "$RUNNER_TEMP/extras" | tee "$RUNNER_TEMP/hypothesis.log"
+          grep -E 'skipped +hypothesis-test' "$RUNNER_TEMP/hypothesis.log"
+          if uv run rhiza-task hypothesis-test --strict --root "$RUNNER_TEMP/extras"; then
+            echo "::error::--strict passed a run that collected no property test"
+            exit 1
+          fi
+
   # The floors in pyproject.toml -- typer>=0.15, rich>=13.0, python-dotenv>=1.0 -- are a
   # claim, and `--frozen` everywhere else means nothing tests it: the lockfile resolves
   # typer 0.27.1 and rich 15.0.0, nine and two minor versions above what the manifest

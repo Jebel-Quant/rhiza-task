@@ -13,7 +13,7 @@ tests collected", which is a skip rather than a failure for a project that has n
 from __future__ import annotations
 
 from ..config import Config
-from ..spec import Failed, Guard, task
+from ..spec import Failed, Guard, Skip, task
 from ..uv import uv_run
 
 PYTEST_NO_TESTS_COLLECTED = 5
@@ -69,6 +69,9 @@ def hypothesis_test(cfg: Config) -> None:
         cfg: The resolved config.
 
     Raises:
+        Skip: When no test carries either marker. The guard cannot ask that: it sees that
+            there are test files, not what is marked in them. Returning instead reported
+            ``ok``, which ``--strict`` had no way to reject (#344).
         Failed: When a property test fails.
     """
     (cfg.root / "_tests" / "hypothesis").mkdir(parents=True, exist_ok=True)
@@ -88,8 +91,7 @@ def hypothesis_test(cfg: Config) -> None:
         check=False,
     )
     if code == PYTEST_NO_TESTS_COLLECTED:
-        print("[INFO] no hypothesis/property tests collected")
-        return
+        raise Skip("no hypothesis/property tests collected")
     if code:
         raise Failed(code, "property tests failed")
 

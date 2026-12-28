@@ -823,15 +823,16 @@ class TestQuality:
 class TestHypothesis:
     """test.mk's ``hypothesis-test``."""
 
-    def test_no_tests_collected_is_not_a_failure(self, cfg: Config, recorder: Recorder) -> None:
-        """A project with no property tests is a valid project.
+    def test_no_tests_collected_is_a_skip(self, cfg: Config, recorder: Recorder) -> None:
+        """A project with no property tests is a valid project, but nothing was measured (#344).
 
         Args:
             cfg: The resolved config.
             recorder: The uv recorder.
         """
         recorder.codes = [extras.PYTEST_NO_TESTS_COLLECTED]
-        extras.hypothesis_test(cfg)
+        with pytest.raises(Skip, match="no hypothesis/property tests collected"):
+            extras.hypothesis_test(cfg)
 
     def test_a_failing_property_fails_the_gate(self, cfg: Config, recorder: Recorder) -> None:
         """Exit 1 is a real failure.
