@@ -524,6 +524,48 @@ def test_list_survives_a_config_it_cannot_resolve(repo: Path, monkeypatch: pytes
         assert expected in result.stdout
 
 
+def test_print_keeps_a_long_value_on_one_line(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A script reading a setting gets it in one piece, whatever the console width (#373).
+
+    Args:
+        tmp_path: The repository root.
+        monkeypatch: pytest's patcher.
+    """
+    value = " ".join(f"package-{number}" for number in range(40))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("COLUMNS", "80")
+    monkeypatch.setenv("MKDOCS_EXTRA_PACKAGES", value)
+    assert runner.invoke(cli.app, ["print", "mkdocs_extra_packages"]).stdout == f"{value}\n"
+
+
+def test_a_long_message_stays_on_its_summary_row(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The summary has one row per task, so a CI log can be searched by line (#373).
+
+    Args:
+        tmp_path: The repository root.
+        monkeypatch: pytest's patcher.
+    """
+    from rhiza_task.spec import Skip, task
+
+    reason = " ".join(["because"] * 40)
+
+    @task("t-long", "skip at length", section="Test")
+    def long(cfg: object) -> None:
+        """Skip with a long reason.
+
+        Args:
+            cfg: Unused.
+
+        Raises:
+            Skip: Always.
+        """
+        raise Skip(reason)
+
+    monkeypatch.setenv("COLUMNS", "80")
+    result = runner.invoke(cli.app, ["run", "t-long", "--root", str(tmp_path)])
+    assert f" skipped  t-long  {reason}\n" in result.stdout
+
+
 def test_output_the_console_cannot_encode_is_escaped(monkeypatch: pytest.MonkeyPatch) -> None:
     """An emoji on a cp1252 stdout is escaped rather than ending the run (#363).
 
@@ -537,6 +579,32 @@ def test_output_the_console_cannot_encode_is_escaped(monkeypatch: pytest.MonkeyP
     cli.main()
     sys.stdout.flush()
     assert raw.getvalue().strip() == b"ship it \\U0001f680, J\xfcrgen"
+
+
+def test_a_key_error_inside_a_task_is_not_an_unknown_task(tmp_path: Path) -> None:
+    """A bug in a task body is raised as itself, not blamed on the command line (#374).
+
+    Args:
+        tmp_path: The repository root.
+    """
+    from rhiza_task.spec import task
+
+    @task("t-key-error", "look up a missing key", section="Test")
+    def broken(cfg: object) -> None:
+        """Raise the way a missing environment variable does.
+
+        Args:
+            cfg: Unused.
+
+        Raises:
+            KeyError: Always.
+        """
+        raise KeyError("DEPLOY_TOKEN")
+
+    result = runner.invoke(cli.app, ["run", "t-key-error", "--root", str(tmp_path)])
+    assert isinstance(result.exception, KeyError)
+    assert result.exit_code == 1
+    assert "rhiza-task list" not in result.output
 
 
 def test_output_that_is_not_a_text_wrapper_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:

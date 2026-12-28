@@ -170,15 +170,11 @@ def print_setting(name: str) -> None:
         err.print(f"[red]unknown setting: {escape(name)}[/red]")
         raise typer.Exit(2)
     value = getattr(cfg, field)
-    # markup=False, highlight=False: ``print`` is the command you reach for when a setting
-    # is not doing what you expect, so it must show the stored value and nothing else.
-    # ``mkdocs_extra_packages = ("mkdocstrings[python]",)`` printed as ``mkdocstrings``
-    # otherwise, rich having read ``[python]`` as a style tag.
-    console.print(
-        " ".join(map(str, value)) if isinstance(value, tuple) else str(value),
-        markup=False,
-        highlight=False,
-    )
+    # The builtin rather than rich: ``print`` is the command you reach for when a setting is
+    # not doing what you expect, and what a script reads, so it must show the stored value and
+    # nothing else. rich read the ``[python]`` in ``mkdocstrings[python]`` as a style tag, and
+    # broke a value longer than 80 characters into several lines when piped (#373).
+    print(" ".join(map(str, value)) if isinstance(value, tuple) else str(value))
 
 
 @app.command("ci-os-matrix")
@@ -228,7 +224,7 @@ def run_tasks(
 
     try:
         state = runner.run(names, cfg)
-    except KeyError as exc:
+    except runner.UnknownTaskError as exc:
         err.print(f"[red]{escape(exc.args[0])}[/red]  (try `rhiza-task list`)")
         raise typer.Exit(2) from exc
 
@@ -238,7 +234,9 @@ def run_tasks(
         # Escaped, here and wherever else a message is interpolated: rich reads brackets as
         # style tags, so `[build-system]` vanished and an unmatched `[/x]` raised (#326).
         detail = f"  [dim]{escape(result.summary)}[/dim]" if result.summary else ""
-        console.print(f"[{colour}]{result.status.value:>8}[/{colour}]  {result.name}{detail}")
+        # One row per task, however long its message: a terminal wraps by itself, and a CI log
+        # should not have rows broken at 80 characters (#373).
+        console.print(f"[{colour}]{result.status.value:>8}[/{colour}]  {result.name}{detail}", soft_wrap=True)
     raise typer.Exit(state.exit_code())
 
 

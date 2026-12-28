@@ -164,6 +164,15 @@ class Run:
         return code if 1 <= code <= 255 else 1
 
 
+class UnknownTaskError(KeyError):
+    """A requested task does not exist in this repository's layers.
+
+    A type of its own so that the CLI can tell a typo from a ``KeyError`` raised inside a
+    task, which it reported as an unknown task too (#374). Still a ``KeyError``, because that
+    is what :func:`run` has always raised.
+    """
+
+
 def run(names: list[str], cfg: Config) -> Run:
     """Run the named tasks and their prerequisites, in order.
 
@@ -175,7 +184,7 @@ def run(names: list[str], cfg: Config) -> Run:
         The completed :class:`Run`.
 
     Raises:
-        KeyError: When an explicitly requested task does not exist *in this repository's
+        UnknownTaskError: When an explicitly requested task does not exist *in this repository's
             layers*. Only for requested names -- an unknown prerequisite is skipped,
             whereas an unknown request is a typo and should say so.
     """
@@ -183,7 +192,7 @@ def run(names: list[str], cfg: Config) -> Run:
     unknown = [n for n in names if specs[n] is None]
     if unknown:
         msg = f"unknown task{'s' if len(unknown) > 1 else ''}: {', '.join(unknown)}"
-        raise KeyError(msg)
+        raise UnknownTaskError(msg)
 
     run_state = Run()
     for spec in specs.values():
