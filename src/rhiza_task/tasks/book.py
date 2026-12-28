@@ -207,15 +207,15 @@ def _prune_latex_artifacts(cfg: Config, output: Path) -> None:
 
     Scoped to the paper folder rather than swept over the whole site: ``.log`` and ``.out``
     are not LaTeX-specific names, and a consumer with a genuine ``debug.log`` under ``docs/``
-    should keep it. ``docs`` is spelled out for the reason :func:`_copy_reports` spells it
-    out -- ``docs_dir`` is mkdocs's setting, not one this package resolves.
+    should keep it. The docs folder is ``docs_folder``, as in :func:`_copy_reports`: ``docs_dir``
+    is mkdocs's setting, which this package does not read, so the two have to agree.
 
     Args:
         cfg: The resolved config.
         output: The built site directory.
     """
     paper = cfg.path("paper_folder")
-    docs = cfg.root / "docs"
+    docs = cfg.path("docs_folder")
     if not paper.is_relative_to(docs):
         # The paper lives outside docs_dir, so the build never copied it and there is
         # nothing in the site to prune.
@@ -229,20 +229,52 @@ def _prune_latex_artifacts(cfg: Config, output: Path) -> None:
             path.unlink(missing_ok=True)
 
 
+COPIED_REPORTS = ".copied-by-rhiza-task"
+"""The file in the published reports folder that lists what the last ``book`` put there."""
+
+
 def _copy_reports(cfg: Config) -> None:
     """Copy the test-report tree into the docs folder, if the gates produced one.
+
+    What the previous run copied goes first. The copy only ever added files, so the coverage
+    page of a deleted module was published for as long as the folder lived (#372).
 
     Args:
         cfg: The resolved config.
     """
     reports = cfg.root / "_tests"
+    destination = cfg.path("docs_folder") / "reports"
+    _remove_copied_reports(destination)
     if not reports.is_dir() or not any(reports.iterdir()):
         print("[WARN] no _tests output to fold into the book")
         return
-    destination = cfg.root / "docs" / "reports"
     destination.mkdir(parents=True, exist_ok=True)
     shutil.copytree(reports, destination, dirs_exist_ok=True)
+    copied = sorted(path.relative_to(reports).as_posix() for path in reports.rglob("*") if path.is_file())
+    (destination / COPIED_REPORTS).write_text("\n".join(copied) + "\n", encoding="utf-8")
     _scrub_local_paths(cfg.root, destination)
+
+
+def _remove_copied_reports(destination: Path) -> None:
+    """Remove the reports an earlier ``book`` copied, and nothing else.
+
+    From the list that run left rather than by clearing the folder: ``docs/reports`` is a
+    plausible place for pages somebody wrote, and those must survive a build.
+
+    Args:
+        destination: The published reports folder, which need not exist.
+    """
+    manifest = destination / COPIED_REPORTS
+    if not manifest.is_file():
+        return
+    folder = destination.resolve()
+    for name in manifest.read_text(encoding="utf-8").splitlines():
+        # Resolved first: the list is an ordinary file, and an entry such as `../index.md`
+        # must not reach outside the folder.
+        target = (folder / name).resolve()
+        if target.is_relative_to(folder) and target.is_file():
+            target.unlink()
+    manifest.unlink()
 
 
 SCRUBBED_SUFFIXES = (".html", ".htm", ".xml", ".json", ".js", ".css", ".txt", ".svg")
@@ -276,7 +308,7 @@ def _scrub_local_paths(root: Path, destination: Path) -> None:
 
     Args:
         root: The repository root, as the reports spell it.
-        destination: The published copy, under ``docs/``.
+        destination: The published copy, under the docs folder.
     """
     # `Path.home()` rather than $HOME: on Windows the variable is often unset, and the
     # masking has to be harmless there rather than crash.
@@ -307,7 +339,7 @@ cores; a workstation with more gains little, because the slowest notebook sets t
 
 
 def _export_notebooks(cfg: Config) -> None:
-    """Export each notebook to a self-contained HTML file under ``docs/notebooks``.
+    """Export each notebook to a self-contained HTML file in the docs folder's ``notebooks``.
 
     Several run at once, because a book with many notebooks spent most of its build
     exporting them one by one. They are independent: ``--sandbox`` gives each its own
@@ -321,7 +353,7 @@ def _export_notebooks(cfg: Config) -> None:
     if not folder.is_dir():
         print("[WARN] no marimo folder; skipping notebook export")
         return
-    destination = cfg.root / "docs" / "notebooks"
+    destination = cfg.path("docs_folder") / "notebooks"
     destination.mkdir(parents=True, exist_ok=True)
 
     def export(notebook: Path) -> None:

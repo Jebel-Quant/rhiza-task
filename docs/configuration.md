@@ -129,7 +129,7 @@ reads it: comments are ignored, and the first version listed is the one used.
 | `source_folder` | `src` | the package tree the gates measure |
 | `extra_source_folders` | `()` | more Python the Python gates measure alongside `source_folder`: `typecheck`, `security`, `deps`, `docs-coverage`, `complexity`, `semgrep`, the coverage floor and `rhiza-test`'s doctests. Each entry must be a directory inside the root holding `*.py`, and must not equal, contain or sit inside `source_folder` or another entry, or loading fails |
 | `tests_folder` | `tests` | the test tree |
-| `docs_folder` | `docs` | the prose docs tree, whose examples `docs-examples` checks |
+| `docs_folder` | `docs` | the prose docs tree: `docs-examples` checks its examples, and `book` adds the reports and notebooks to it |
 | `marimo_folder` | `docs/notebooks` | Marimo notebooks, exported into the book |
 | `book_output` | `_book` | where `book` expects the built site. The build itself writes to `site_dir` from `mkdocs.yml`, so set both to the same folder, or `book` fails. `book` deletes this folder before building, so it must be inside the root and must not overlap any other folder setting, or loading fails. `clean` removes it too, unless it holds files tracked by git |
 | `python_version` | `3.13` | the interpreter tasks provision |
