@@ -732,7 +732,7 @@ def complexity(cfg: Config) -> Measured:
     if not report.is_file():
         raise Skip("radon wrote no report")
 
-    scored = json.loads(report.read_text())
+    scored = json.loads(report.read_text(encoding="utf-8"))
     over = _over_ceiling(scored, cfg.complexity_max)
     for label, score in over:
         print(f"{label}: {score}")

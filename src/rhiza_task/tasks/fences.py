@@ -196,7 +196,7 @@ def _scan(cfg: Config) -> Scan:
         What was found, as a :class:`Scan`.
     """
     per_file = [
-        _fences(md.relative_to(cfg.root).as_posix(), md.read_text(errors="replace"))
+        _fences(md.relative_to(cfg.root).as_posix(), md.read_text(encoding="utf-8", errors="replace"))
         for md in sorted(cfg.path("docs_folder").rglob("*.md"))
     ]
     return Scan(
@@ -303,17 +303,17 @@ import pathlib
 import yaml
 
 here = pathlib.Path(__file__).parent / "yaml"
-(here / "started.txt").write_text("ok")
+(here / "started.txt").write_text("ok", encoding="utf-8")
 broken = []
-for number, where in enumerate((here / "index.txt").read_text().splitlines()):
+for number, where in enumerate((here / "index.txt").read_text(encoding="utf-8").splitlines()):
     try:
-        yaml.safe_load((here / f"{number:04d}.yaml").read_text())
+        yaml.safe_load((here / f"{number:04d}.yaml").read_text(encoding="utf-8"))
     except yaml.YAMLError as exc:
         # Flattened: a YAMLError's str spans four lines with a caret diagram, and the
         # report this joins is one line per violation.
         detail = " ".join(str(exc).split())
         broken.append(f"{where}: yaml fence does not parse: {detail}")
-(here / "report.txt").write_text("\\n".join(broken))
+(here / "report.txt").write_text("\\n".join(broken), encoding="utf-8")
 """
 
 # The languages this gate checks in ``README.md`` as well as under the docs folder, and the
@@ -503,7 +503,7 @@ def _readme_fences(cfg: Config) -> list[Fence]:
     readme = cfg.root / "README.md"
     if not readme.is_file():
         return []
-    found = _fences("README.md", readme.read_text(errors="replace"))
+    found = _fences("README.md", readme.read_text(encoding="utf-8", errors="replace"))
     return [fence for fence in found if fence.language in DATA_FENCE_LANGUAGES]
 
 
@@ -561,7 +561,7 @@ def _shell_violations(fences: list[Fence], bash: str, scratch: Path) -> list[str
     for fence in fences:
         if fence.language not in SHELL_FENCE_LANGUAGES:
             continue
-        script.write_text(fence.code)
+        script.write_text(fence.code, encoding="utf-8")
         checked = subprocess.run(  # noqa: S603  # nosec B603
             [bash, "-n", str(script)],
             capture_output=True,
@@ -653,8 +653,8 @@ def _yaml_violations(fences: list[Fence], cfg: Config, scratch: Path) -> list[st
     folder = scratch / "yaml"
     folder.mkdir(parents=True, exist_ok=True)
     for number, fence in enumerate(targets):
-        (folder / f"{number:04d}.yaml").write_text(fence.code)
-    (folder / "index.txt").write_text("\n".join(f"{fence.path}:{fence.line}" for fence in targets))
+        (folder / f"{number:04d}.yaml").write_text(fence.code, encoding="utf-8")
+    (folder / "index.txt").write_text("\n".join(f"{fence.path}:{fence.line}" for fence in targets), encoding="utf-8")
 
     started = folder / "started.txt"
     report = folder / "report.txt"
@@ -663,7 +663,7 @@ def _yaml_violations(fences: list[Fence], cfg: Config, scratch: Path) -> list[st
     started.unlink(missing_ok=True)
     report.unlink(missing_ok=True)
     script = scratch / "fence_yaml.py"
-    script.write_text(YAML_CHECKER_SCRIPT)
+    script.write_text(YAML_CHECKER_SCRIPT, encoding="utf-8")
 
     code = uv_run(
         "python",
@@ -686,7 +686,7 @@ def _yaml_violations(fences: list[Fence], cfg: Config, scratch: Path) -> list[st
         return [f"{script.name}: the yaml checker started and did not finish (exit {code})"]
     # An empty report file is "ran, found nothing", which splitlines turns into [] -- distinct
     # from the None above, and the distinction is the point of writing the files at all.
-    return report.read_text(errors="replace").splitlines()
+    return report.read_text(encoding="utf-8", errors="replace").splitlines()
 
 
 def _pycon_violations(per_file: list[list[Fence]], cfg: Config, scratch: Path) -> list[str]:
@@ -741,7 +741,7 @@ def _pycon_violations(per_file: list[list[Fence]], cfg: Config, scratch: Path) -
     # this one's verdict.
     report.unlink(missing_ok=True)
     script = scratch / "pycon_fences.py"
-    script.write_text(PYCON_CHECKER_SCRIPT)
+    script.write_text(PYCON_CHECKER_SCRIPT, encoding="utf-8")
 
     code = uv_run("python", script.relative_to(cfg.root).as_posix(), cwd=cfg.root, check=False)
     if not report.is_file():
