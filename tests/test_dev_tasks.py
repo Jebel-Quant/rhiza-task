@@ -485,6 +485,70 @@ class TestBookHelpers:
         book_tasks._copy_reports(cfg)
         assert (cfg.root / "docs" / "reports" / "html-report" / "report.html").is_file()
 
+    def test_a_report_that_is_gone_leaves_the_docs_tree(self, cfg: Config) -> None:
+        """What an earlier book copied is removed; a page somebody wrote is not (#372).
+
+        Args:
+            cfg: The resolved config.
+        """
+        reports, published = cfg.root / "_tests", cfg.root / "docs" / "reports"
+        (reports / "html-coverage").mkdir(parents=True)
+        (reports / "html-coverage" / "deleted_module.html").write_text("<html/>")
+        (reports / "junit.xml").write_text("<testsuites/>")
+        published.mkdir(parents=True)
+        (published / "annual.md").write_text("# Written by hand\n")
+        book_tasks._copy_reports(cfg)
+        (reports / "html-coverage" / "deleted_module.html").unlink()
+        book_tasks._copy_reports(cfg)
+        assert not (published / "html-coverage" / "deleted_module.html").exists()
+        assert (published / "junit.xml").is_file()
+        assert (published / "annual.md").read_text() == "# Written by hand\n"
+
+    def test_the_copied_reports_go_when_there_are_none_left(self, cfg: Config) -> None:
+        """A run that produced no reports does not publish the previous run's.
+
+        Args:
+            cfg: The resolved config.
+        """
+        (cfg.root / "_tests").mkdir()
+        (cfg.root / "_tests" / "junit.xml").write_text("<testsuites/>")
+        book_tasks._copy_reports(cfg)
+        (cfg.root / "_tests" / "junit.xml").unlink()
+        book_tasks._copy_reports(cfg)
+        assert list((cfg.root / "docs" / "reports").iterdir()) == []
+
+    def test_the_list_of_copied_reports_cannot_reach_outside(self, cfg: Config) -> None:
+        """An entry that points elsewhere, or at nothing, removes nothing.
+
+        Args:
+            cfg: The resolved config.
+        """
+        published = cfg.root / "docs" / "reports"
+        published.mkdir(parents=True)
+        (cfg.root / "docs" / "index.md").write_text("# Home\n")
+        (published / book_tasks.COPIED_REPORTS).write_text("../index.md\nnever-there.html\n")
+        book_tasks._copy_reports(cfg)
+        assert (cfg.root / "docs" / "index.md").is_file()
+
+    def test_reports_and_exports_follow_docs_folder(self, cfg: Config, recorder: Recorder) -> None:
+        """A site built from another folder gets them too, and no stray ``docs`` appears (#372).
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+        """
+        other = Config.load(root=cfg.root, docs_folder="documentation", marimo_folder="notebooks")
+        (cfg.root / "_tests").mkdir()
+        (cfg.root / "_tests" / "junit.xml").write_text("<testsuites/>")
+        (cfg.root / "notebooks").mkdir()
+        (cfg.root / "notebooks" / "alpha.py").write_text("")
+        book_tasks._copy_reports(other)
+        book_tasks._export_notebooks(other)
+        assert (cfg.root / "documentation" / "reports" / "junit.xml").is_file()
+        assert recorder.find("marimo").flags[-1] == str(cfg.root / "documentation" / "notebooks" / "alpha.html")
+        assert (cfg.root / "notebooks" / "alpha.py").is_file()
+        assert not (cfg.root / "docs").exists()
+
     def test_empty_reports_are_tolerated(
         self, cfg: Config, recorder: Recorder, capsys: pytest.CaptureFixture[str]
     ) -> None:
