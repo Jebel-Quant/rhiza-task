@@ -274,27 +274,28 @@ class Config:
     # runs `-ll`, so a new check at MEDIUM or above can turn an unchanged repository red the
     # day it ships. That is #170's green-to-red overnight with a different tool (#242).
     #
-    # The other tools a gate provisions float, and each has its own reason rather than an
-    # oversight (#242). The same test applies to each: can a new release of the tool change
-    # the verdict on an unchanged repository?
+    # The other five gate tools are pinned the same way (jebel-quant/rhiza#2003). #242 had left
+    # them floating, one reason each, on the argument that a new release was unlikely to change
+    # a verdict. Unlikely is not a guarantee, and a release can also fail to install or change
+    # its flags; either way an unchanged repository turns red without a commit anywhere.
     #
-    # - radon (`complexity`): its cyclomatic-complexity scoring has not changed across
-    #   releases, and the ceiling is a number this package compares, not one radon judges.
-    # - interrogate (`docs-coverage`): it counts which objects carry a docstring. That is a
-    #   fact about the source, and the floor is `docs_coverage_fail_under`, not interrogate's.
-    # - deptry (`deps`): this is the closest call. New rule codes are rare, and each one is
-    #   suppressible through `deptry_ignore` without a release of this package. Pin it here
-    #   if one ever lands red.
-    # - pip-licenses (`license`): it reads licence metadata from the installed distributions,
-    #   and `license_fail_on` decides the verdict. The tool only reports.
-    # - prek (`fmt`): every hook's version comes from the repository's own
-    #   `.pre-commit-config.yaml`. prek is the runner, so the verdict is pinned where the
-    #   consumer pins it.
-    # - semgrep (`semgrep`): the rules are the repository's own file. It is the gate a
-    #   consumer opts into by shipping one, and it skips otherwise.
+    # - deptry (`deps`): a new rule code is a new finding.
+    # - pip-licenses (`license`): held at 5.x on purpose. 6.x refuses many patch releases of
+    #   the Pythons consumers run (3.11.0 to 3.11.14, 3.13.0), so do not bump it blindly.
+    # - interrogate (`docs-coverage`), radon (`complexity`) and semgrep (`semgrep`): the
+    #   threshold or rules are ours or the repository's, but the tool does the measuring.
+    #
+    # prek (`fmt`) still floats: it only runs hooks, and every hook's version comes from the
+    # repository's own `.pre-commit-config.yaml`, so that verdict is pinned where the consumer
+    # pins it.
     ty_version: str = "==0.0.78"
     mypy_version: str = "==2.5.0"
     bandit_version: str = "==1.9.4"
+    deptry_version: str = "==0.25.1"
+    interrogate_version: str = "==1.7.0"
+    pip_licenses_version: str = "==5.5.5"
+    radon_version: str = "==6.0.1"
+    semgrep_version: str = "==1.190.0"
 
     # Matched as substrings -- see ``--partial-match`` in the ``license`` task.
     license_fail_on: tuple[str, ...] = ("GPL", "LGPL", "AGPL")

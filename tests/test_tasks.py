@@ -6,6 +6,7 @@ the make recipes said in ``$$``-escaped shell.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import runpy
 import shutil
@@ -557,7 +558,7 @@ class TestDerivedAccumulators:
         python.deps(cfg)
         call = recorder.find("deptry")
         assert call.kind == "uv_run"
-        assert call.kwargs["withs"] == ("deptry",)
+        assert call.kwargs["withs"] == (f"deptry{cfg.deptry_version}",)
         assert not call.kwargs.get("no_project")
         assert call.flags == [cfg.source_folder]
         assert not [c for c in recorder.calls if c.kind == "uvx" and c.tool == "deptry"]
@@ -1338,6 +1339,79 @@ class TestSecurity:
         recorder.calls.clear()
         python.security(Config.load(root=repo, bandit_version=""))
         assert recorder.find("bandit").kwargs["from_"] is None
+
+
+# Every gate tool jebel-quant/rhiza#2003 pinned: the task, the tool, and its version setting.
+PINNED_GATE_TOOLS = [
+    ("deps", "deptry", "deptry_version"),
+    ("docs-coverage", "interrogate", "interrogate_version"),
+    ("license", "pip-licenses", "pip_licenses_version"),
+    ("complexity", "radon", "radon_version"),
+    ("semgrep", "semgrep", "semgrep_version"),
+]
+
+
+class TestGateToolPins:
+    """A gate's verdict must not depend on which tool release was newest that day."""
+
+    @staticmethod
+    def _requirement(cfg: Config, recorder: Recorder, name: str, tool: str) -> str:
+        """Run a gate and return the requirement its tool was provisioned as.
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+            name: The gate.
+            tool: The tool it runs.
+
+        Returns:
+            The ``--with`` or ``--from`` requirement, or the bare tool name when unpinned.
+        """
+        (cfg.root / ".rhiza").mkdir(exist_ok=True)
+        (cfg.root / ".rhiza" / "semgrep.yml").write_text("rules: []\n")
+        # The recorder runs no radon, so `complexity` skips for want of a report afterwards.
+        with contextlib.suppress(Skip):
+            lookup(name, ["python"]).run(cfg)
+        call = recorder.find(tool)
+        if call.kind == "uvx":
+            return str(call.kwargs["from_"] or tool)
+        (requirement,) = call.kwargs["withs"]
+        return str(requirement)
+
+    @pytest.mark.parametrize(("name", "tool", "setting"), PINNED_GATE_TOOLS)
+    def test_the_default_is_an_exact_version(
+        self, cfg: Config, recorder: Recorder, name: str, tool: str, setting: str
+    ) -> None:
+        """Each tool is provisioned at the exact version its setting names.
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+            name: The gate.
+            tool: The tool it runs.
+            setting: The setting holding its version.
+        """
+        version = getattr(cfg, setting)
+        assert version.startswith("==")
+        assert self._requirement(cfg, recorder, name, tool) == f"{tool}{version}"
+
+    @pytest.mark.parametrize(("name", "tool", "setting"), PINNED_GATE_TOOLS)
+    @pytest.mark.parametrize("value", [">=1.0", ""])
+    def test_a_consumer_can_move_or_drop_the_pin(
+        self, repo: Path, recorder: Recorder, name: str, tool: str, setting: str, value: str
+    ) -> None:
+        """The pin is a setting, and an empty value is the bare name again.
+
+        Args:
+            repo: The repository root.
+            recorder: The uv recorder.
+            name: The gate.
+            tool: The tool it runs.
+            setting: The setting holding its version.
+            value: The consumer's value.
+        """
+        cfg = Config.load(root=repo, **{setting: value})
+        assert self._requirement(cfg, recorder, name, tool) == f"{tool}{value}"
 
 
 class TestPythonDocsCoverage:
