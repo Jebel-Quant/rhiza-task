@@ -148,7 +148,8 @@ preconditions, prerequisites, and a body. A task is a frozen record:
     section="Python",
     layer="python",
     needs=("install",),
-    guards=(Guard("tests_folder", glob="test_*.py",
+    guards=(Guard("tests_folder",
+                  glob=("test_*.py", "*_test.py"),
                   reason="no test files found"),),
 )
 def test(cfg: Config) -> None:

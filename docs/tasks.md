@@ -284,7 +284,7 @@ project environment's own copy when the setting is empty.
 | `stress` | `install` | run the stress and load tests |
 
 No `all` names the three, and each is guarded on the folder convention it needs —
-`benchmarks/`, `stress/`, or any test file at all — so a project without one skips rather
+`benchmarks/`, `stress/`, or any test file at all (`test_*.py` or `*_test.py`) — so a project without one skips rather
 than fails. `hypothesis-test` also skips when there are test files but none is marked
 `hypothesis` or `property`, so `--strict` fails it. `book` is the one aggregate that does
 name them, which is how their reports reach the published book.
