@@ -754,6 +754,23 @@ jobs:
       - name: rhiza-task marimo-validate
         run: uv run rhiza-task marimo-validate --root "$RUNNER_TEMP/bundle"
 
+      # rhiza_book.yml builds a real book, but one whose `site_dir` and `book_output` agree. When
+      # they do not, `book` used to report an empty folder as the built site (#360). A project
+      # with nothing but a page, so every prerequisite skips and this costs one small build.
+      - name: rhiza-task book (fails when the site goes to another folder)
+        run: |
+          mkdir -p "$RUNNER_TEMP/bookdemo/docs"
+          printf '# Demo\n' > "$RUNNER_TEMP/bookdemo/docs/index.md"
+          printf 'site_name: demo\nsite_dir: _book\n' > "$RUNNER_TEMP/bookdemo/mkdocs.yml"
+          uv run rhiza-task book --root "$RUNNER_TEMP/bookdemo"
+          test -s "$RUNNER_TEMP/bookdemo/_book/index.html"
+          if BOOK_OUTPUT=public uv run rhiza-task book --root "$RUNNER_TEMP/bookdemo" > "$RUNNER_TEMP/book.log" 2>&1; then
+            cat "$RUNNER_TEMP/book.log"
+            echo "book passed although the site went to _book"
+            exit 1
+          fi
+          grep -F "wrote nothing to 'public'" "$RUNNER_TEMP/book.log"
+
       # `semgrep` ran nowhere for real, and that is how it shipped unable to fail: semgrep
       # exits 0 on findings unless passed `--error`, and the unit test's `rules: []` could not
       # tell (#231). Its own scratch project rather than the bundle fixture, because the
