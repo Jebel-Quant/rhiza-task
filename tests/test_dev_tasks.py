@@ -228,7 +228,42 @@ class TestClean:
         (cfg.root / "site").mkdir()
         quality.clean(Config.load(root=cfg.root, book_output="site"))
         assert (cfg.root / "site").is_dir()
-        assert "keeping site: it holds files tracked by git" in capsys.readouterr().out
+        assert "keeping site: git tracks it, or files in it" in capsys.readouterr().out
+
+    @pytest.mark.parametrize("name", ["build", "dist", "_book", "demo.egg-info"])
+    def test_keeps_any_artifact_folder_git_tracks(
+        self, cfg: Config, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], name: str
+    ) -> None:
+        """A committed ``build/`` stays, with its uncommitted edits, and the rest still goes (#358).
+
+        Args:
+            cfg: The resolved config.
+            monkeypatch: pytest's patcher.
+            capsys: pytest's output capture.
+            name: The folder the repository tracks.
+        """
+
+        def fake_run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            """Answer ``ls-files`` with a tracked file for the one folder that has any.
+
+            Args:
+                argv: The argument vector, executable first.
+                **kwargs: Ignored.
+
+            Returns:
+                A completed process.
+            """
+            tracked = argv[1:] == ["ls-files", "--", name]
+            return subprocess.CompletedProcess(argv, 0, stdout=f"{name}/Dockerfile\n" if tracked else "")
+
+        monkeypatch.setattr(quality.subprocess, "run", fake_run)
+        for folder in (name, "_tests"):
+            (cfg.root / folder).mkdir()
+            (cfg.root / folder / "Dockerfile").write_text("FROM scratch\n")
+        quality.clean(cfg)
+        assert (cfg.root / name / "Dockerfile").read_text() == "FROM scratch\n"
+        assert not (cfg.root / "_tests").exists()
+        assert f"keeping {name}:" in capsys.readouterr().out
 
     def test_todos_skips_a_custom_book_output(self, cfg: Config, capsys: pytest.CaptureFixture[str]) -> None:
         """A copy of a comment in the built site is not a second TODO (#352).
