@@ -335,7 +335,8 @@ Its prerequisite list is also where make's no-op stubs came from: `book.mk` had 
 skips unregistered prerequisites, so all four stubs are gone.
 
 `serve` uses Python's own HTTP server rather than an editor's built-in one, because the
-JetBrains server refuses to serve gitignored directories and `_book` is one.
+JetBrains server refuses to serve gitignored directories and `_book` is one. Without a built
+book, for example when there is no `mkdocs.yml`, it skips.
 
 ## Dev
 

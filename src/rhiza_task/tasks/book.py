@@ -107,7 +107,13 @@ def serve(cfg: Config) -> None:
 
     Args:
         cfg: The resolved config.
+
+    Raises:
+        Skip: When there is no built book. ``book`` skips without a ``mkdocs.yml``, and a
+            skipped prerequisite does not block this task, which then crashed (#375).
     """
+    if not cfg.path("book_output").is_dir():
+        raise Skip(f"no built book at '{cfg.book_output}'")
     print("[INFO] serving at http://localhost:8000 (Ctrl-C to stop)")
     uv_run("python", "-m", "http.server", "8000", cwd=cfg.path("book_output"))
 

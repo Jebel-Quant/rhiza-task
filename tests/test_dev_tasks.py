@@ -643,10 +643,22 @@ class TestBookHelpers:
             cfg: The resolved config.
             recorder: The uv recorder.
         """
+        cfg.path("book_output").mkdir()
         book_tasks.serve(cfg)
         call = recorder.find("python")
         assert call.flags == ["-m", "http.server", "8000"]
         assert call.kwargs["cwd"] == cfg.path("book_output")
+
+    def test_serve_skips_when_there_is_no_book(self, cfg: Config, recorder: Recorder) -> None:
+        """``book`` may have skipped, and a server in a missing folder is a traceback (#375).
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+        """
+        with pytest.raises(Skip, match="no built book at '_book'"):
+            book_tasks.serve(cfg)
+        assert recorder.calls == []
 
 
 class TestExtrasGuards:
