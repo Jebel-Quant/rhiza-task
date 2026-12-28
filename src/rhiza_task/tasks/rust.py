@@ -133,12 +133,19 @@ def test(cfg: Config) -> None:
     the Rust analogue of the retry loop in python.mk being the interesting part of ``test``
     -- here the interesting part is that one command is not enough.
 
+    The second one is left out where there is nothing for it to run. cargo refuses ``--doc``
+    for a package with no library, so a crate that is only a binary, which is what ``cargo
+    init`` creates, could never pass this gate (#359).
+
     Args:
         cfg: The resolved config.
     """
     reports = cfg.root / "_tests"
     reports.mkdir(parents=True, exist_ok=True)
     tool("cargo", "nextest", "run", "--all-targets", *cfg.cargo_flags, cwd=cfg.root)
+    if not _has_doctests(cfg):
+        print("[INFO] no library target with doctests; skipping them")
+        return
     print("[INFO] running doctests")
     tool("cargo", "test", "--doc", *cfg.cargo_flags, cwd=cfg.root)
 
@@ -531,6 +538,33 @@ def _package_flags(flags: Sequence[str], locked: bool) -> list[str]:
     return ["--locked", *kept] if locked and "--locked" not in kept else kept
 
 
+def _has_doctests(cfg: Config) -> bool:
+    """Say whether ``cargo test --doc`` has a target to run in the packages it would select.
+
+    cargo's own answer, through each target's ``doctest`` field, rather than a look for
+    ``src/lib.rs``, which a manifest can rename. Without a selection flag cargo tests the
+    workspace's default members only, so a library elsewhere in the workspace does not count:
+    a root package that is a binary fails there however many libraries sit beside it.
+
+    ``-p`` is not resolved to a package: with any selection flag every package is considered,
+    so naming a binary-only one there still reaches cargo, which says so itself.
+
+    Args:
+        cfg: The resolved config.
+
+    Returns:
+        True when at least one selected target has doctests enabled.
+    """
+    metadata = _metadata(cfg)
+    packages = metadata["packages"]
+    # Absent before cargo 1.71, where every package is the closest answer available.
+    defaults = metadata.get("workspace_default_members")
+    selecting = any(f in ("--workspace", "--all") or f.startswith(("-p", "--package")) for f in cfg.cargo_flags)
+    if defaults is not None and not selecting:
+        packages = [p for p in packages if p["id"] in defaults]
+    return any(target.get("doctest") for p in packages for target in p["targets"])
+
+
 def _publishable(metadata: dict[str, Any]) -> list[dict[str, Any]]:
     """Return the packages a release ships, refusing any crates.io would refuse.
 
@@ -571,7 +605,7 @@ def _metadata(cfg: Config) -> dict[str, Any]:
     except ValueError:
         metadata = None
     if not isinstance(metadata, dict) or "packages" not in metadata:
-        raise Failed(1, "cargo metadata failed; cannot tell which crates to package")
+        raise Failed(1, "cargo metadata failed; cannot tell which packages the workspace holds")
     return metadata
 
 

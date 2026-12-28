@@ -270,6 +270,17 @@ flags = ["--strict"]
 status = "ok"
 tools = ["cargo"]
 
+# cargo refuses `test --doc` for a crate with no library, so this gate could never pass on what
+# `cargo init` creates (#359). Every other Rust case is a library.
+[[case]]
+id = "rust-test-binary-only"
+task = "rust:test"
+fixture = "rust/binary"
+flags = ["--strict"]
+status = "ok"
+output = ["1 test run: 1 passed", "no library target with doctests"]
+tools = ["cargo"]
+
 # As go-coverage: ran nowhere before #253, and checked by the file it writes.
 [[case]]
 id = "rust-coverage"
