@@ -53,6 +53,14 @@ TODO_SKIP_DIRS = frozenset(
     }
 )
 
+CACHE_MARKER = "CACHEDIR.TAG"
+"""The file that marks a folder as a cache, by the convention cargo, uv and pytest follow.
+
+This is how cargo's ``target/`` is recognised. ``cargo package`` unpacks a copy of the crate in
+there, so each TODO was listed twice (#376); skipping every ``target`` by name would have hidden
+a source folder that happens to be called that. See https://bford.info/cachedir/.
+"""
+
 PYTHON_SOURCE = Guard("source_folder", glob="*.py")
 
 TEST_FILES = Guard("tests_folder", glob=("test_*.py", "*_test.py"), reason="no test files found")
@@ -439,11 +447,24 @@ def _walk(root: Path, book_output: Path) -> list[Path]:
             if entry.is_symlink():
                 continue
             if entry.is_dir():
-                if entry.name not in TODO_SKIP_DIRS and entry != book_output:
+                if not _generated(entry, book_output):
                     stack.append(entry)
             elif entry.suffix in TODO_SUFFIXES:
                 found.append(entry)
     return found
+
+
+def _generated(folder: Path, book_output: Path) -> bool:
+    """Say whether a folder holds what a tool wrote rather than what somebody did.
+
+    Args:
+        folder: The folder.
+        book_output: The built site.
+
+    Returns:
+        True when ``todos`` should leave it out.
+    """
+    return folder.name in TODO_SKIP_DIRS or folder == book_output or (folder / CACHE_MARKER).is_file()
 
 
 def _git(git: str, args: list[str], cwd: Path, capture: bool = False) -> str:
