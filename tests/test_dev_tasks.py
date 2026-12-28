@@ -245,6 +245,27 @@ class TestClean:
         assert "notes/page.md:1" in out
         assert "site/page.md" not in out
 
+    def test_todos_does_not_follow_links(self, cfg: Config, capsys: pytest.CaptureFixture[str]) -> None:
+        """A link to a parent folder, or to a file, does not repeat a TODO (#362).
+
+        One folder link rather than two, so that the bug coming back fails this test instead of
+        hanging it.
+
+        Args:
+            cfg: The resolved config.
+            capsys: pytest's output capture.
+        """
+        notes = cfg.root / "notes"
+        notes.mkdir()
+        (notes / "page.md").write_text("TODO" + ": write this\n")
+        try:
+            (notes / "up").symlink_to(cfg.root, target_is_directory=True)
+            (notes / "copy.md").symlink_to(notes / "page.md")
+        except OSError:  # Windows without the right to create links.
+            pytest.skip("this machine cannot create symlinks")
+        quality.todos(cfg)
+        assert capsys.readouterr().out == "notes/page.md:1: TODO" + ": write this\n\n[INFO] 1 item(s) found.\n"
+
     def test_deletes_only_deletable_gone_branches(self, cfg: Config, git_spy: list[list[str]]) -> None:
         """A branch whose remote is gone is deleted -- unless it is checked out.
 

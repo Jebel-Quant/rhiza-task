@@ -416,6 +416,10 @@ def _provider(cfg: Config) -> tuple[str, ...]:
 def _walk(root: Path, book_output: Path) -> list[Path]:
     """Return the files worth scanning for TODO comments.
 
+    Symlinks are not followed, as the make recipe's ``find`` did not. A linked file inside the
+    tree is reached under its own name anyway, and a link to a parent folder was walked until
+    the OS refused the path: two of them were enough for a run that did not end (#362).
+
     Args:
         root: Repository root.
         book_output: The built site, skipped wherever it is configured to be.
@@ -428,6 +432,8 @@ def _walk(root: Path, book_output: Path) -> list[Path]:
     while stack:
         current = stack.pop()
         for entry in current.iterdir():
+            if entry.is_symlink():
+                continue
             if entry.is_dir():
                 if entry.name not in TODO_SKIP_DIRS and entry != book_output:
                     stack.append(entry)
