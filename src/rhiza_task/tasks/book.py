@@ -53,6 +53,7 @@ def book(cfg: Config) -> None:
 
     Raises:
         Skip: When there is no ``mkdocs.yml`` to build.
+        Failed: When the build fails, or puts the site in another folder than ``book_output``.
     """
     if not (cfg.root / "mkdocs.yml").is_file():
         raise Skip("no mkdocs.yml")
@@ -70,7 +71,15 @@ def book(cfg: Config) -> None:
         cwd=cfg.root,
         withs=cfg.mkdocs_extra_packages,
     )
-    output.mkdir(parents=True, exist_ok=True)
+    # Checked rather than created: zensical writes to `site_dir` from mkdocs.yml and has no flag
+    # for it, so when that is another folder this one stays empty, and creating it here reported
+    # an empty book as built (#360). The folder was deleted above, so anything in it is new.
+    if not output.is_dir() or not any(output.iterdir()):
+        raise Failed(
+            1,
+            f"the build wrote nothing to '{cfg.book_output}' -- set `site_dir: {cfg.book_output}` in mkdocs.yml, "
+            f"or book_output to the site_dir it uses",
+        )
     (output / ".nojekyll").touch()
     _prune_latex_artifacts(cfg, output)
 
