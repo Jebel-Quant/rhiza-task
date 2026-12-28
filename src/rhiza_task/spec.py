@@ -134,7 +134,8 @@ class Guard:
     knowing that jointview sets it to ``src``.
 
     ``glob`` additionally requires a matching file below that folder -- the declarative
-    form of python.mk's ``find ${TESTS_FOLDER} -name 'test_*.py'``.
+    form of python.mk's ``find ${TESTS_FOLDER} -name 'test_*.py'``. Several patterns are
+    alternatives: a file matching any of them satisfies the guard.
 
     ``file`` is the flat case the Rust and Go layers need: their gates are guarded on a
     manifest rather than a folder, because ``cargo`` and ``go`` find the sources
@@ -155,7 +156,7 @@ class Guard:
     """
 
     folder: str | None = None
-    glob: str | None = None
+    glob: str | tuple[str, ...] | None = None
     reason: str = ""
     file: str | None = None
     tool: str | None = None
@@ -250,7 +251,9 @@ def _clauses(guard: Guard, root: Path, folders: dict[str, str]) -> Iterator[tupl
         target = root / name
         yield not target.is_dir(), f"{guard.folder} '{name}' not found"
         if guard.glob:
-            yield not any(target.rglob(guard.glob)), f"no {guard.glob} below '{name}'"
+            patterns = (guard.glob,) if isinstance(guard.glob, str) else guard.glob
+            found = any(any(target.rglob(pattern)) for pattern in patterns)
+            yield not found, f"no {' or '.join(patterns)} below '{name}'"
 
 
 @dataclass(frozen=True)
