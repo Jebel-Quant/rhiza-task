@@ -205,11 +205,11 @@ not a property of the repository:
     spelling, for the reason `pytest_rhiza` documents below: the environment layer drops an
     empty value as unset, and only TOML tells an empty string from an absent key.
 
-!!! warning "`typechecker = "both"` masks `ty`"
-    `python.mk` documented it and the behaviour is unchanged: `both` hides `ty`'s exit
-    status behind mypy's. A typo like `typechecker = "tpye"` now fails *before* any tool
-    is provisioned, rather than after — the shell `case` that used to validate this is a
-    `__post_init__` check.
+!!! note "`typechecker = "both"` fails if either checker does"
+    `ty` runs first, and a failure there stops the run before mypy. This differs from
+    `python.mk`, where `both` masked `ty`'s exit status behind mypy's. A typo like
+    `typechecker = "tpye"` now fails *before* any tool is provisioned, rather than after —
+    the shell `case` that used to validate this is a `__post_init__` check.
 
 ### Rust and Go
 
