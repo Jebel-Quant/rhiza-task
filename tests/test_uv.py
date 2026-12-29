@@ -317,6 +317,40 @@ def test_tool_falls_back_to_the_bare_name(
     assert spy[0]["argv"] == ["go", "vet", "./..."]
 
 
+def test_tool_reports_a_missing_binary_as_a_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A binary that is not installed is a failed task, not a traceback (#383).
+
+    Even without ``check``, which is about a tool's exit status, and there was none.
+
+    Args:
+        tmp_path: Working directory.
+        monkeypatch: pytest's patcher.
+    """
+
+    def absent(*_args: object, **_kwargs: object) -> int:
+        """Stand in for the OS refusing to start a program that does not exist.
+
+        Args:
+            *_args: Ignored.
+            **_kwargs: Ignored.
+
+        Raises:
+            FileNotFoundError: Always.
+        """
+        raise FileNotFoundError(2, "No such file or directory", "go")
+
+    monkeypatch.setattr(uv_module.subprocess, "call", absent)
+    monkeypatch.setattr(uv_module.shutil, "which", lambda name: None)
+    with pytest.raises(Failed, match=r"^go not found$") as excinfo:
+        uv_module.tool("go", "install", "x@v1", cwd=tmp_path, check=False)
+    assert excinfo.value.code == 127
+
+    # The tool is there, so something else is missing, and "go not found" would be wrong.
+    monkeypatch.setattr(uv_module.shutil, "which", lambda name: f"/fake/{name}")
+    with pytest.raises(FileNotFoundError):
+        uv_module.tool("go", "install", "x@v1", cwd=tmp_path)
+
+
 def test_tool_propagates_the_toolchain_s_own_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """``cargo``'s 101 reaches the caller, rather than collapsing to 1.
 

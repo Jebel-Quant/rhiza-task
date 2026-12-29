@@ -253,7 +253,8 @@ def paper_clean(cfg: Config) -> None:
     ``paper.pdf`` and ``paper.log``; a ``figures/`` diagram exported to ``diagram.pdf`` and
     committed beside the source has no ``diagram.tex`` and survives. An extension sweep
     would be one line shorter and would delete a consumer's checked-in artwork, which is
-    not recoverable by rebuilding.
+    not recoverable by rebuilding. ``paper.md`` counts as a document too: ``joss`` compiles
+    it, so it authorises deleting ``paper.pdf``.
 
     Args:
         cfg: The resolved config.
@@ -265,13 +266,16 @@ def paper_clean(cfg: Config) -> None:
     if not folder.is_dir():
         raise Skip(f"paper_folder '{cfg.paper_folder}' not found")
 
+    stems = sorted({p.stem for p in folder.glob("*.tex") if p.is_file()})
+    artifacts = {folder / f"{stem}{suffix}" for stem in stems for suffix in (*AUX_SUFFIXES, ".pdf")}
+    if (folder / JOSS_DOCUMENT).is_file():
+        # The PDF alone: it is all `joss` asks inara to write (#389).
+        artifacts.add((folder / JOSS_DOCUMENT).with_suffix(".pdf"))
     removed = 0
-    for stem in sorted({p.stem for p in folder.glob("*.tex") if p.is_file()}):
-        for suffix in (*AUX_SUFFIXES, ".pdf"):
-            artifact = folder / f"{stem}{suffix}"
-            if artifact.is_file():
-                artifact.unlink()
-                removed += 1
+    for artifact in sorted(artifacts):
+        if artifact.is_file():
+            artifact.unlink()
+            removed += 1
     # Cleaning a folder that was never built leaves nothing to report and is not a failure,
     # which is what paper.mk's `|| true` bought; here it falls out of there being no tool
     # to fail.

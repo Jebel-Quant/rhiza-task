@@ -12,13 +12,14 @@ from __future__ import annotations
 import io
 import json
 import sys
+from dataclasses import fields
 from importlib.metadata import entry_points
 from pathlib import Path
 
 import typer
 from rich.console import Console
 from rich.markup import escape
-from rich.table import Table
+from rich.table import Column, Table
 
 from . import __version__, runner
 from .config import DEFAULT_CI_OS_MATRIX, LAYERS, Config
@@ -80,7 +81,11 @@ def list_tasks(
     cfg = None if every_layer else _config()
     layers = LAYERS if cfg is None else cfg.layers
     shown = {k: spec for k, spec in REGISTRY.items() if _shown(spec, cfg, layers, every_layer)}
-    table = Table("task", "section", "needs", "does", box=None, header_style="bold")
+    # The name is what a reader copies into the next command, so it is never shortened: rich cut
+    # it to `validate-artifact-…` at 80 columns, the width it assumes for a pipe (#386). A long
+    # word in the other columns continues on the next line rather than losing its end.
+    others = (Column(header, overflow="fold") for header in ("section", "needs", "does"))
+    table = Table(Column("task", no_wrap=True), *others, box=None, header_style="bold")
     for _, spec in sorted(shown.items(), key=lambda kv: (kv[1].section, kv[0])):
         needs = [n for n in spec.needs if (dep := lookup(n, layers)) is None or dep.key in shown]
         table.add_row(spec.name, spec.section, " ".join(needs), spec.help)
@@ -166,7 +171,9 @@ def print_setting(name: str) -> None:
     """
     cfg = _load_or_exit()
     field = Config.field_for(name)
-    if not hasattr(cfg, field):
+    # The declared fields rather than `hasattr`, which also found the methods: `print load`
+    # showed a bound method and exited 0 (#388).
+    if field not in {f.name for f in fields(cfg)}:
         err.print(f"[red]unknown setting: {escape(name)}[/red]")
         raise typer.Exit(2)
     value = getattr(cfg, field)

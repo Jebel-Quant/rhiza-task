@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import io
 import json
 import sys
@@ -21,6 +22,21 @@ def test_list_shows_every_task() -> None:
     assert result.exit_code == 0
     for expected in ("test", "typecheck", "rhiza-test", "book", "doctor"):
         assert expected in result.stdout
+
+
+def test_list_never_shortens_a_task_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A name has to be complete to be typed, and 80 columns is what a pipe gets (#386).
+
+    Args:
+        monkeypatch: pytest's patcher.
+    """
+    from rhiza_task.spec import REGISTRY
+
+    monkeypatch.setenv("COLUMNS", "80")
+    out = runner.invoke(cli.app, ["list", "--all"]).stdout
+    assert "…" not in out
+    listed = {line.split()[0] for line in out.splitlines() if line.strip()}
+    assert {spec.name for spec in REGISTRY.values() if not spec.hidden} <= listed
 
 
 def test_print_resolves_either_spelling(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -46,6 +62,35 @@ def test_print_rejects_an_unknown_setting(repo: Path, monkeypatch: pytest.Monkey
     """
     monkeypatch.chdir(repo)
     assert runner.invoke(cli.app, ["print", "nonsense"]).exit_code == 2
+
+
+@pytest.mark.parametrize("name", ["load", "path", "folders", "field_for", "__class__"])
+def test_print_rejects_what_config_has_besides_settings(repo: Path, monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    """A method or a property of ``Config`` is not a setting (#388).
+
+    Args:
+        repo: The throwaway repository.
+        monkeypatch: pytest's patcher.
+        name: An attribute that is not a field.
+    """
+    monkeypatch.chdir(repo)
+    result = runner.invoke(cli.app, ["print", name])
+    assert result.exit_code == 2
+    assert result.stdout == ""
+
+
+def test_print_answers_for_every_setting(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each declared field prints.
+
+    Args:
+        repo: The throwaway repository.
+        monkeypatch: pytest's patcher.
+    """
+    from rhiza_task.config import Config
+
+    monkeypatch.chdir(repo)
+    for field in dataclasses.fields(Config):
+        assert runner.invoke(cli.app, ["print", field.name]).exit_code == 0
 
 
 def test_ci_os_matrix_emits_json(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:

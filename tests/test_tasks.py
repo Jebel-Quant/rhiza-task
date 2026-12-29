@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import json
 import shutil
+from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 
@@ -819,6 +820,45 @@ class TestQuality:
         assert "locked.py" not in out
         assert "1 item(s) found" in out
 
+    def test_todos_skips_an_unreadable_folder_without_losing_the_rest(
+        self, cfg: Config, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """A folder nobody may list costs its own hits only (#387).
+
+        Patched for the reason the test above gives.
+
+        Args:
+            cfg: The resolved config.
+            monkeypatch: pytest's patcher.
+            capsys: pytest's output capture.
+        """
+        for folder in ("locked", "open"):
+            (cfg.root / folder).mkdir()
+            (cfg.root / folder / "a.py").write_text("# TODO: here\n")
+        real = Path.iterdir
+
+        def iterdir(self: Path) -> Iterator[Path]:
+            """Refuse the locked folder, and list everything else normally.
+
+            Args:
+                self: The folder being listed.
+
+            Returns:
+                Its entries.
+
+            Raises:
+                PermissionError: When it is the locked folder.
+            """
+            if self.name == "locked":
+                raise PermissionError(self.name)
+            return real(self)
+
+        monkeypatch.setattr(Path, "iterdir", iterdir)
+        quality.todos(cfg)
+        out = capsys.readouterr().out
+        assert "open/a.py:1" in out
+        assert "1 item(s) found" in out
+
 
 class TestHypothesis:
     """test.mk's ``hypothesis-test``."""
@@ -1230,6 +1270,23 @@ extra:
         """
         assert book_tasks._built_candidates("faq.md") == ("faq.html", "faq/index.html")
         assert book_tasks._built_candidates("paper/paper.pdf") == ("paper/paper.pdf",)
+
+    @pytest.mark.parametrize(("page", "built"), [("README.md", "index.html"), ("guide/README.md", "guide/index.html")])
+    def test_a_readme_is_its_folder_s_index_page(self, cfg: Config, page: str, built: str) -> None:
+        """Mkdocs and zensical both publish it that way, and it was reported missing (#385).
+
+        Args:
+            cfg: The resolved config.
+            page: The nav entry.
+            built: Where the build puts it.
+        """
+        (cfg.root / "mkdocs.yml").write_text(f"nav:\n  - Guide: {page}\n")
+        target = cfg.path("book_output") / built
+        target.parent.mkdir(parents=True)
+        with pytest.raises(Failed, match="1 of 1"):
+            book_tasks.book_nav(cfg)
+        target.write_text("x")
+        book_tasks.book_nav(cfg)
 
     def test_passes_when_every_target_was_built(self, cfg: Config) -> None:
         """All four targets present, in both markdown forms, so the gate is silent.

@@ -64,6 +64,9 @@ from .spec import Failed
 BLUE = "\033[36m"
 RESET = "\033[0m"
 
+TOOL_NOT_FOUND = 127
+"""The status a shell gives for a command it cannot find."""
+
 
 def _bin(name: str, env_var: str) -> str:
     """Resolve a uv executable, honouring an override.
@@ -302,9 +305,19 @@ def tool(
         The exit status.
 
     Raises:
-        Failed: When ``check`` and the tool exited non-zero.
+        Failed: When ``check`` and the tool exited non-zero, or, whatever ``check`` says, when
+            there is no such tool.
     """
-    code = _run([shutil.which(name) or name, *args], cwd, env)
+    try:
+        code = _run([shutil.which(name) or name, *args], cwd, env)
+    except FileNotFoundError as exc:
+        # Also raised for a missing working directory, or a script whose interpreter is
+        # missing, and there the tool itself is found: the caller gets those as they are.
+        if shutil.which(name):
+            raise
+        # A traceback here lost the run summary, and with it the message of the `install` that
+        # had just failed for the same reason and said what to do about it (#383).
+        raise Failed(TOOL_NOT_FOUND, f"{Path(name).name} not found") from exc
     if check and code:
         raise Failed(code, f"{Path(name).name} {args[0] if args else ''} failed".strip())
     return code
