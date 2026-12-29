@@ -114,7 +114,8 @@ language-independent workflow works at all.
 ### `coverage` writes `_tests/coverage.xml`
 
 At that exact path, in every layer, because it is what `book`'s badge step reads and what
-CI uploads:
+CI uploads. `book` runs `test` and not `coverage`, and only Python's `test` writes the file too,
+so a Rust or Go book needs `rhiza-task coverage book` to have a badge:
 
 | layer | how |
 |---|---|

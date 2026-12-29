@@ -363,7 +363,7 @@ than passed over in silence, because a green line with no numbers reads as full 
 
 `toml` and `yaml` used to be in that uncheckable list and are now parsed, which is worth
 knowing for two reasons beyond the drop in the uncheckable count. The `toml` half is
-in-process `tomllib` — stdlib at this package's `>=3.11` floor, so it is checked on every
+in-process `tomllib` — stdlib at this package's Python floor, so it is checked on every
 machine that can run the gate — and it covers every fence quoting this repo's *own*
 `[tool.rhiza-task]` and `[tool.bumpversion]` settings, which is the class that goes stale
 when a setting is renamed. The `yaml` half is a **provisioned subprocess**
@@ -511,7 +511,8 @@ leaves — looking for a `.aux` would pass against a `paper-clean` that deleted 
 
 Two things follow for a change to `pyproject.toml`:
 
-- **A declared floor is tested, so it is a claim.** Raising `typer>=0.15` needs a reason.
+- **A declared floor is tested, so it is a claim.** Raising one needs a reason, and so does
+  keeping one that no longer works: #437 raised typer's because help crashed at it.
 - **A new test-group dependency needs a floor that works at the floor.** `lowest-deps`
   installs the oldest version every range allows, together — so a dependency whose floor
   predates the resolved `pytest 8.0.0` will fail there and nowhere else.

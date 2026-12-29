@@ -60,6 +60,7 @@ presentation.pdf
 build/
 develop-eggs/
 dist/
+sbom.cdx.json
 downloads/
 eggs/
 .eggs/

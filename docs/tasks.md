@@ -62,7 +62,7 @@ would mean nothing to a bare `uv run pytest`.
 
 `test-lowest` shares that argument builder too, and adds `--resolution lowest-direct`: every
 direct requirement resolves to the oldest version its specifier allows, so a floor like
-`typer>=0.15` is read back rather than merely declared. It is **not** a prerequisite of
+`typer>=0.16` is read back rather than merely declared. It is **not** a prerequisite of
 `all` — it resolves from the manifest rather than the lock file, which is a different
 question from "is this commit green" — so CI names it as its own job.
 
@@ -302,7 +302,9 @@ name them, which is how their reports reach the published book.
 
 `book` aggregates the report-producing gates, copies `_tests/` into `docs/reports/`,
 exports every Marimo notebook to `docs/notebooks/*.html`, up to four at a time, builds the site with
-[zensical](https://github.com/zensical/zensical), and generates a coverage badge. It
+[zensical](https://github.com/zensical/zensical), and makes a coverage badge from
+`_tests/coverage.xml`. Python's `test` writes that file; in Rust and Go only `coverage` does, so
+run `rhiza-task coverage book` there, or the book has no badge. `book`
 skips entirely without a `mkdocs.yml`. Both folders are below `docs_folder`, which has to
 name the same folder as `docs_dir` in `mkdocs.yml`. `book` lists the reports it copied in
 `.copied-by-rhiza-task` and removes those before the next copy, so a page you add to that
