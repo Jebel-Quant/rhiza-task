@@ -98,6 +98,7 @@ jobs:
   tag:
     name: Validate Tag
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read   # Validation only: reads tags and release state
     outputs:
@@ -235,6 +236,7 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: tag
     permissions:
       contents: read
@@ -394,6 +396,7 @@ jobs:
   draft-release:
     name: Draft GitHub Release
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [tag, build]
     permissions:
       contents: write   # Needed to create the GitHub release and upload artifacts
@@ -449,6 +452,7 @@ jobs:
   pypi:
     name: Publish to PyPI
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: release
     needs: [tag, build, draft-release]
     permissions:
@@ -516,6 +520,7 @@ jobs:
   finalise-release:
     name: Finalise Release
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [tag, pypi]
     if: needs.pypi.result == 'success'
     permissions:

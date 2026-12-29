@@ -62,6 +62,7 @@ jobs:
   build-pdf:
     name: compile the paper
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write   # needed to push the compiled PDF to the paper branch
 
