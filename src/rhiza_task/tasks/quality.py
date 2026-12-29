@@ -351,11 +351,15 @@ def clean(cfg: Config) -> None:
         cfg: The resolved config.
 
     Raises:
-        Failed: When there is no git, which is also what says an artifact may be deleted.
+        Failed: When there is no git, or it cannot answer: it is also what says an artifact may
+            be deleted.
     """
     git = shutil.which("git")
     if git is None:
         raise Failed(TOOL_NOT_FOUND, "git not found")
+    # Asked once before anything goes. Git refuses a checkout another user owns, as in many
+    # containers, and its silence read as "not tracked": a committed `dist/` was deleted (#409).
+    _is_tracked(git, cfg.root, *CLEAN_ARTIFACTS)
     _git(git, ["clean", "-d", "-X", "-f", "-e", "!.env", "-e", "!.env.*"], cfg.root)
 
     eggs = sorted(egg.name for egg in cfg.root.glob("*.egg-info"))
@@ -392,12 +396,29 @@ def _remove_artifact(git: str, root: Path, name: str) -> None:
     target = root / name
     if not target.exists():
         return
-    if _git(git, ["ls-files", "--", name], root, capture=True):
+    if _is_tracked(git, root, name):
         print(f"[INFO] keeping {name}: git tracks it, or files in it")
     elif target.is_dir():
         shutil.rmtree(target, ignore_errors=True)
     else:
         target.unlink(missing_ok=True)
+
+
+def _is_tracked(git: str, root: Path, *names: str) -> bool:
+    """Say whether git tracks any of these paths, or anything inside them.
+
+    Args:
+        git: The git executable.
+        root: Repository root.
+        *names: Files or folders, relative to the root.
+
+    Returns:
+        True when git lists at least one file.
+
+    Raises:
+        Failed: When git cannot answer, which is not the same as no.
+    """
+    return bool(_git(git, ["ls-files", "--", *names], root, capture=True, check=True))
 
 
 def _provider(cfg: Config) -> tuple[str, ...]:
@@ -476,17 +497,21 @@ def _contents(folder: Path) -> tuple[list[Path], list[Path]]:
     return list(folders), [entry for entry in entries if entry not in folders]
 
 
-def _git(git: str, args: list[str], cwd: Path, capture: bool = False) -> str:
-    """Run a git command, tolerating failure.
+def _git(git: str, args: list[str], cwd: Path, capture: bool = False, check: bool = False) -> str:
+    """Run a git command, tolerating failure unless told otherwise.
 
     Args:
         git: The git executable.
         args: Arguments.
         cwd: Working directory.
         capture: Return stdout instead of streaming it.
+        check: Raise when git fails. For a question whose empty answer means something.
 
     Returns:
         Captured stdout, or an empty string.
+
+    Raises:
+        Failed: When ``check`` and git failed, with the first line of its own message.
     """
     result = subprocess.run(  # noqa: S603  # nosec B603
         [git, *args],
@@ -497,6 +522,9 @@ def _git(git: str, args: list[str], cwd: Path, capture: bool = False) -> str:
         errors="replace",
         capture_output=capture,
     )
+    if check and result.returncode:
+        reason = next(iter((result.stderr or "").splitlines()), "no message")
+        raise Failed(result.returncode, f"git {args[0]} failed: {reason}")
     return result.stdout or "" if capture else ""
 
 

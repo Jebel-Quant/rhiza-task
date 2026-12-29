@@ -626,6 +626,27 @@ def test_output_the_console_cannot_encode_is_escaped(monkeypatch: pytest.MonkeyP
     assert raw.getvalue().strip() == b"ship it \\U0001f680, J\xfcrgen"
 
 
+def test_a_message_is_written_before_the_tool_after_it_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A tool writes past Python's buffer, so what was printed before it must be out by then (#411).
+
+    Args:
+        monkeypatch: pytest's patcher.
+    """
+    raw = io.BytesIO()
+    seen: list[bytes] = []
+
+    def app() -> None:
+        """Print a message, then note what a tool started now would write after."""
+        print("[INFO] starting")
+        seen.append(raw.getvalue().strip())
+
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(raw, encoding="utf-8"))
+    monkeypatch.setattr(sys, "argv", ["rhiza-task", "todos"])
+    monkeypatch.setattr(cli, "app", app)
+    cli.main()
+    assert seen == [b"[INFO] starting"]
+
+
 def test_a_key_error_inside_a_task_is_not_an_unknown_task(tmp_path: Path) -> None:
     """A bug in a task body is raised as itself, not blamed on the command line (#374).
 
