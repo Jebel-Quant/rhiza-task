@@ -129,6 +129,24 @@ class TestDocsExamples:
         text = f"{outer}markdown\n{inner}python\nx = (\n{inner}\n{outer}\n\n```toml\na = 1\n```\n"
         assert [f.language for f in fence_checker._fences("d.md", text)] == ["markdown", "toml"]
 
+    @pytest.mark.parametrize("language", ["python", "text", ""])
+    def test_fails_on_a_fence_that_is_never_closed(
+        self, cfg: Config, capsys: pytest.CaptureFixture[str], language: str
+    ) -> None:
+        """It was dropped, so the gate passed over whatever was in it (#402).
+
+        In a language nobody checks as well: the rest of the page is shown as code either way.
+
+        Args:
+            cfg: The resolved config.
+            capsys: pytest's output capture.
+            language: The fence's language.
+        """
+        self._docs(cfg, "guide.md", f"# Guide\n\n```{language}\nx = 1\n\nThe rest of the page.\n")
+        with pytest.raises(Failed, match="broken example"):
+            quality.docs_examples(cfg)
+        assert "docs/guide.md:3: fence is never closed" in capsys.readouterr().out
+
     def test_reports_a_python_fence_that_does_not_parse(self) -> None:
         """A malformed python fence is a violation, and a mere fragment is not.
 

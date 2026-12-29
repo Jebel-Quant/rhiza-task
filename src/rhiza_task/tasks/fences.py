@@ -177,6 +177,7 @@ def check(cfg: Config) -> None:
     yaml_broken = _yaml_violations(scan.data, cfg, scratch)
 
     broken = [
+        *_unclosed_violations(scan.data),
         *_syntax_violations(scan.fences),
         *(_shell_violations(scan.fences, scan.bash, scratch) if scan.bash else []),
         *_toml_violations(scan.data),
@@ -233,7 +234,8 @@ def _verdict(cfg: Config, scan: Scan, broken: list[str], yaml_ran: bool) -> None
         # data fences: folding two of its ten into "12 file(s), 64 fence(s)" would read as
         # full coverage of a file this gate deliberately only half-looks at.
         print(f"[INFO] README.md: {len(scan.readme)} data fence(s) checked; its code fences are pytest-rhiza's")
-    if not measured and not scan.readme:
+    # `broken` is asked first: a fence in a language nobody checks can still be left open.
+    if not broken and not measured and not scan.readme:
         raise Skip(f"no checkable fence under {cfg.docs_folder}")
     if broken:
         # `and README.md` rather than only the docs folder: since data fences are checked in
@@ -402,6 +404,7 @@ class Fence:
         skip: Whether the info string carries :data:`SKIP_FLAG`. Honoured by the pycon check
             alone, which is the one that executes; defaulted so a fence built by hand is an
             ordinary one.
+        closed: Whether a closing marker was found before the end of the file.
     """
 
     path: str
@@ -409,6 +412,7 @@ class Fence:
     language: str
     code: str
     skip: bool = False
+    closed: bool = True
 
 
 @dataclass(frozen=True)
@@ -453,6 +457,9 @@ def _fences(path: str, text: str) -> list[Fence]:
     A fence inside another is content, not an example of its own. The outer one has the longer
     marker, or the other character, and only its own kind closes it: see :func:`_closes`.
 
+    A fence still open at the end of the file is returned too, marked as such. It was dropped
+    once, so a broken example in it was neither checked nor counted (#402).
+
     Args:
         path: Repository-relative path, stored on each returned fence.
         text: The file's content.
@@ -461,25 +468,57 @@ def _fences(path: str, text: str) -> list[Fence]:
         The fences found, dedented.
     """
     fences: list[Fence] = []
-    language: str | None = None
-    marker = ""
+    opening: re.Match[str] | None = None
     start = 0
-    skip = False
     body: list[str] = []
     for number, line in enumerate(text.splitlines(), start=1):
-        if language is None:
-            opening = DOC_FENCE_OPEN.match(line)
-            if opening:
-                language, start, body = opening.group("language").lower(), number, []
-                marker = opening.group("marker")
-                skip = SKIP_FLAG in opening.group("flags").split()
-            continue
-        if _closes(line, marker):
-            fences.append(Fence(path, start, language, textwrap.dedent("\n".join(body)), skip))
-            language = None
-            continue
-        body.append(line)
+        if opening is None:
+            opening, start, body = DOC_FENCE_OPEN.match(line), number, []
+        elif _closes(line, opening["marker"]):
+            fences.append(_fence(path, start, opening, body))
+            opening = None
+        else:
+            body.append(line)
+    if opening is not None:
+        fences.append(_fence(path, start, opening, body, closed=False))
     return fences
+
+
+def _fence(path: str, line: int, opening: re.Match[str], body: list[str], closed: bool = True) -> Fence:
+    """Build a fence from its opening line and its content.
+
+    Args:
+        path: Repository-relative path.
+        line: The opening line's number.
+        opening: What :data:`DOC_FENCE_OPEN` matched there.
+        body: The lines after it.
+        closed: Whether a closing marker ended it.
+
+    Returns:
+        The fence, dedented.
+    """
+    return Fence(
+        path,
+        line,
+        language=opening["language"].lower(),
+        code=textwrap.dedent("\n".join(body)),
+        skip=SKIP_FLAG in opening["flags"].split(),
+        closed=closed,
+    )
+
+
+def _unclosed_violations(fences: list[Fence]) -> list[str]:
+    """Return one message per fence that is never closed, whatever its language.
+
+    Everything after it is shown as code, so the page is broken even where the content parses.
+
+    Args:
+        fences: The fences to check.
+
+    Returns:
+        The messages, naming the line that opens the fence.
+    """
+    return [f"{fence.path}:{fence.line}: fence is never closed" for fence in fences if not fence.closed]
 
 
 def _closes(line: str, marker: str) -> bool:
