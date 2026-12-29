@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import json
 import shutil
+from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 
@@ -817,6 +818,45 @@ class TestQuality:
         out = capsys.readouterr().out
         assert "src/open.py:1" in out
         assert "locked.py" not in out
+        assert "1 item(s) found" in out
+
+    def test_todos_skips_an_unreadable_folder_without_losing_the_rest(
+        self, cfg: Config, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """A folder nobody may list costs its own hits only (#387).
+
+        Patched for the reason the test above gives.
+
+        Args:
+            cfg: The resolved config.
+            monkeypatch: pytest's patcher.
+            capsys: pytest's output capture.
+        """
+        for folder in ("locked", "open"):
+            (cfg.root / folder).mkdir()
+            (cfg.root / folder / "a.py").write_text("# TODO: here\n")
+        real = Path.iterdir
+
+        def iterdir(self: Path) -> Iterator[Path]:
+            """Refuse the locked folder, and list everything else normally.
+
+            Args:
+                self: The folder being listed.
+
+            Returns:
+                Its entries.
+
+            Raises:
+                PermissionError: When it is the locked folder.
+            """
+            if self.name == "locked":
+                raise PermissionError(self.name)
+            return real(self)
+
+        monkeypatch.setattr(Path, "iterdir", iterdir)
+        quality.todos(cfg)
+        out = capsys.readouterr().out
+        assert "open/a.py:1" in out
         assert "1 item(s) found" in out
 
 

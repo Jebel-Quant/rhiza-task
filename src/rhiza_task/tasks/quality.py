@@ -443,28 +443,32 @@ def _walk(root: Path, book_output: Path) -> list[Path]:
     stack = [root]
     while stack:
         current = stack.pop()
-        for entry in current.iterdir():
-            if entry.is_symlink():
-                continue
-            if entry.is_dir():
-                if not _generated(entry, book_output):
-                    stack.append(entry)
-            elif entry.suffix in TODO_SUFFIXES:
-                found.append(entry)
+        folders, files = _contents(current)
+        if current != root and any(file.name == CACHE_MARKER for file in files):
+            continue
+        stack += [folder for folder in folders if folder.name not in TODO_SKIP_DIRS and folder != book_output]
+        found += [file for file in files if file.suffix in TODO_SUFFIXES]
     return found
 
 
-def _generated(folder: Path, book_output: Path) -> bool:
-    """Say whether a folder holds what a tool wrote rather than what somebody did.
+def _contents(folder: Path) -> tuple[list[Path], list[Path]]:
+    """List a folder's subfolders and files, leaving out symlinks.
+
+    A folder that cannot be read has nothing to report, for the reason :func:`todos` gives
+    about a file: one of them must not cost the report the rest of the tree (#387).
 
     Args:
         folder: The folder.
-        book_output: The built site.
 
     Returns:
-        True when ``todos`` should leave it out.
+        The subfolders and the files, both empty when the folder cannot be read.
     """
-    return folder.name in TODO_SKIP_DIRS or folder == book_output or (folder / CACHE_MARKER).is_file()
+    try:
+        entries = [entry for entry in folder.iterdir() if not entry.is_symlink()]
+        folders = {entry for entry in entries if entry.is_dir()}
+    except OSError:
+        return [], []
+    return list(folders), [entry for entry in entries if entry not in folders]
 
 
 def _git(git: str, args: list[str], cwd: Path, capture: bool = False) -> str:
