@@ -122,7 +122,7 @@ Within `tasks/`, siblings may share: `python.py`, `rust.py` and `go.py` all impo
 `install_hooks` from `tasks/quality.py`, and `quality.py` imports `check` from
 `tasks/fences.py`. That is one layer, not an inversion.
 
-Two modules under `tasks/` register no task. `reports.py` holds the readers that take a count
+Four modules under `tasks/` register no task. `reports.py` holds the readers that take a count
 back out of the reports the gates' tools write, shared by the three language layers.
 `fences.py` holds the fenced-example checker that `docs-examples` runs, extracted when it had
 grown to two thirds of `quality.py`. It is also the worked example of **rule 4 deciding a design**: keeping the
@@ -130,7 +130,10 @@ grown to two thirds of `quality.py`. It is also the worked example of **rule 4 d
 underscore-prefixed names, which rule 4 forbids, or giving the module a single public entry
 point that takes the gate's whole body. It has one, `check`, and the helpers stayed private.
 Reach for the same shape rather than promoting a handful of privates the next time a task
-body outgrows its module.
+body outgrows its module. `nav.py` is that shape again: `book-nav`'s check, moved out when
+`book.py` reached the accumulation ceiling (#458). `archives.py` reads the sdists and wheels
+`dist-check` builds, moved out of `dist.py` for the same reason, and its names were public
+already.
 
 All four are read off the syntax tree. Rules 1 to 3 were held by discipline until #443, with
 a grep to run by hand, which matched text: it reported a docstring line that begins with the

@@ -22,7 +22,21 @@ from rhiza_task import cli
 from rhiza_task import uv as uv_module
 from rhiza_task.config import Config
 from rhiza_task.spec import Skip
-from rhiza_task.tasks import book, dist, doctor, extras, fences, go, python, quality, release, rust, setup, template
+from rhiza_task.tasks import (
+    book,
+    dist,
+    doctor,
+    extras,
+    fences,
+    go,
+    nav,
+    python,
+    quality,
+    release,
+    rust,
+    setup,
+    template,
+)
 
 from .conftest import Recorder
 
@@ -127,7 +141,7 @@ def test_a_failed_badge_is_reported_and_the_book_kept(
 
 def test_nav_survives_blank_lines_and_unindented_comments() -> None:
     """Neither ends the ``nav:`` block, so the pages after them are still checked."""
-    assert book._nav_targets("nav:\n  - a.md\n\n# later\n  - b.md\n") == ["a.md", "b.md"]
+    assert nav._nav_targets("nav:\n  - a.md\n\n# later\n  - b.md\n") == ["a.md", "b.md"]
 
 
 def test_only_text_reports_are_scrubbed(tmp_path: Path) -> None:
