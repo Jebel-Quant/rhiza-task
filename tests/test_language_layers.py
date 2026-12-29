@@ -837,6 +837,47 @@ class TestGoGates:
         """
         assert re.fullmatch(r"[^@]+@v\d+\.\d+\.\d+", spec)
 
+    def test_the_go_tools_are_the_ones_the_gates_run(self) -> None:
+        """The list is read from a file now, so an entry lost there has to fail here."""
+        assert {spec.split("@")[0].rsplit("/", 1)[-1] for spec in go_tasks.GO_TOOLS} == {
+            "cyclonedx-gomod",
+            "go-licenses",
+            "gocover-cobertura",
+            "gocyclo",
+            "golangci-lint",
+            "govulncheck",
+            "revive",
+        }
+
+    def test_a_tool_takes_the_version_of_the_module_that_holds_it(self) -> None:
+        """The longest module path wins, and a shared prefix is not containment."""
+        manifest = (
+            "module x\n\ntool (\n\ta.b/c/v2/cmd/t\n)\n\n"
+            "require (\n\ta.b/c v1.0.0\n\ta.b/c/v2 v2.3.4 // indirect\n\ta.b/c/v2/cmd/tt v9.9.9\n)\n"
+        )
+        assert go_tasks._pinned_tools(manifest) == ("a.b/c/v2/cmd/t@v2.3.4",)
+
+    @pytest.mark.parametrize(
+        ("manifest", "message"),
+        [("module x\n", "no tool block"), ("tool (\n\ta.b/c\n)\n", "no required module provides a.b/c")],
+    )
+    def test_an_unreadable_tools_module_is_an_error(self, manifest: str, message: str) -> None:
+        """An empty list would install nothing and leave each gate to fail on a missing binary.
+
+        Args:
+            manifest: A ``go.mod`` that pins no tool.
+            message: What the error says.
+        """
+        with pytest.raises(ValueError, match=message):
+            go_tasks._pinned_tools(manifest)
+
+    def test_dependabot_watches_the_go_tools(self) -> None:
+        """The ``go.mod`` exists for dependabot, so a moved file must move there too."""
+        root = Path(__file__).parents[1]
+        config = (root / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+        folder = go_tasks.GO_TOOLS_MODULE.parent.relative_to(root).as_posix()
+        assert f"package-ecosystem: gomod\n    directory: /{folder}\n" in config
+
     def test_the_pinned_tool_runs_whatever_is_on_path(
         self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
     ) -> None:
