@@ -23,6 +23,21 @@ def test_list_shows_every_task() -> None:
         assert expected in result.stdout
 
 
+def test_list_never_shortens_a_task_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A name has to be complete to be typed, and 80 columns is what a pipe gets (#386).
+
+    Args:
+        monkeypatch: pytest's patcher.
+    """
+    from rhiza_task.spec import REGISTRY
+
+    monkeypatch.setenv("COLUMNS", "80")
+    out = runner.invoke(cli.app, ["list", "--all"]).stdout
+    assert "…" not in out
+    listed = {line.split()[0] for line in out.splitlines() if line.strip()}
+    assert {spec.name for spec in REGISTRY.values() if not spec.hidden} <= listed
+
+
 def test_print_resolves_either_spelling(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """``print`` accepts the make variable name or the field name.
 
