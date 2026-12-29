@@ -196,6 +196,8 @@ def outcome(key: str, root: Path) -> str | None:
 def test_a_task_never_ends_in_a_traceback(key: str, mode: str, project: Path, broken: Callable[[str], Tools]) -> None:
     """Whatever its tool does, a task finishes, skips or fails, and says why.
 
+    Twice, because the second run meets the folders and the half-written state of the first.
+
     Args:
         key: The registry key.
         mode: What the tool does.
@@ -203,8 +205,9 @@ def test_a_task_never_ends_in_a_traceback(key: str, mode: str, project: Path, br
         broken: Installs the tool.
     """
     broken(mode)
-    message = outcome(key, project)
-    assert message is None or message.strip()
+    for _ in range(2):
+        message = outcome(key, project)
+        assert message is None or message.strip()
 
 
 def test_every_provisioned_tool_has_a_version(project: Path, broken: Callable[[str], Tools]) -> None:

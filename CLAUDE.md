@@ -445,6 +445,13 @@ an integer in this sentence would be one more measured figure with nothing readi
   reasons its author cannot fix is one people learn to ignore. It is also the only thing checking docs cross-links at all — `docs-examples`
   asks whether fences parse, markdownlint whether the markdown is well-formed, and neither
   follows a link.
+- **`mutation`** — on a pull request, `.github/scripts/mutation_check.py` changes one operator
+  at a time on the lines of `src/` it touches, and fails when the unit suite stays green
+  (#445); `weekly.yml` tries all of `src/`. The coverage floor cannot ask this: it counts a
+  line whose result nothing asserts. **The answer to a finding is a test.** Only a change that
+  makes no difference anyone could observe goes in `mutation_accepted.toml`, with its reason;
+  entries are keyed by function and expression, and one that no longer applies fails. Run it
+  by hand in a sandbox, because a changed program runs with your rights.
 - **`python-layer`**, **`go-layer`** and **`rust-layer`** — the three layers' vectors against
   a *real* toolchain. Since #253 each is one step, `pytest integration -m <layer>
   --require-tools`, running the cases in `integration/cases.toml`; see *The integration
