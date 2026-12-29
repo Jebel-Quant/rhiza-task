@@ -6,7 +6,9 @@ name = "rhiza-task"
 dynamic = ["version"]
 description = "The rhiza developer tasks as a pinned CLI: one set of task names across Python, Rust and Go, replacing a synced make layer"
 readme = "README.md"
-requires-python = ">=3.11"
+# 3.11.4 and not 3.11: `dist-check` unpacks with tarfile's `filter=`, which came in that patch
+# release, and it crashed on the three before it (#436).
+requires-python = ">=3.11.4"
 authors = [{ name = "Jebel Quant Research" }]
 keywords = ["rhiza", "task-runner", "make", "uv", "ci"]
 classifiers = [
@@ -27,7 +29,9 @@ classifiers = [
 # exactly as the make recipes did, and so is deliberately absent here. tomllib is stdlib
 # from 3.11, which is why there is no tomli.
 dependencies = [
-    "typer>=0.15",
+    # 0.16 and not 0.15: with a current click, every help page of 0.15.0 is a traceback, because
+    # it calls a click method whose signature changed (#436).
+    "typer>=0.16",
     "rich>=13.0",
     "python-dotenv>=1.0",
 ]
