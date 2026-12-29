@@ -204,7 +204,7 @@ so a release attaches one path whatever the language. Both tasks report a count,
 | `all` | `fmt test docs-coverage security deps license typecheck rhiza-test` | run every gate, as CI does |
 
 Go has no coverage-floor flag, so `coverage` pipes a profile through `gocover-cobertura`
-and checks the floor itself.
+and checks the floor itself, against the exact share of statements covered.
 
 ## Quality
 
@@ -228,7 +228,7 @@ session with `ELLIPSIS`, so a stale output is reported at the line of the exampl
 printed it, and a fence flagged `+RHIZA_SKIP` is left out and counted as unchecked. It
 parses every `python` fence with `compile`, every `bash` fence with `bash -n` — parsed,
 never executed — every `toml` fence with `tomllib` and every `yaml` fence with a real
-parser. The legacy ```result``` block is no longer run or diffed — write `pycon`, where the
+parser. A fence that is never closed fails, in any language. The legacy ```result``` block is no longer run or diffed — write `pycon`, where the
 expected output sits under the statement that produced it — and is named on the unchecked
 line instead. Fences in any other language are reported as unchecked with a count, because silence there would read as full coverage. It answers the
 question no other gate does: not "is there a docstring?" but "is what the documentation

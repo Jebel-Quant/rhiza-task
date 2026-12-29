@@ -546,6 +546,17 @@ class TestRustGates:
         assert state.status_of("typecheck") is Status.SKIPPED
 
 
+def _profile(module: Path, *blocks: str) -> None:
+    """Write the coverage profile ``go test -coverprofile`` would.
+
+    Args:
+        module: A Go module root.
+        *blocks: Its lines after the mode: position, statements, runs.
+    """
+    (module / "_tests").mkdir(exist_ok=True)
+    (module / go_tasks.COVERAGE_PROFILE).write_text("\n".join(("mode: atomic", *blocks)) + "\n")
+
+
 class TestGoGates:
     """go.mk's recipes, as argument vectors."""
 
@@ -615,8 +626,7 @@ class TestGoGates:
     ) -> None:
         """The profile is measured, converted to Cobertura, and checked against the floor.
 
-        ``go test`` has no ``--fail-under``; go.mk reads the total out of ``go tool cover
-        -func`` in awk, and this is that awk one-liner.
+        ``go test`` has no ``--fail-under``, so the total is added up from the profile.
 
         Args:
             module: A Go module root.
@@ -625,7 +635,7 @@ class TestGoGates:
             capsys: pytest's output capture.
         """
         monkeypatch.setattr(go_tasks, "_cobertura", lambda *a: None)
-        monkeypatch.setattr(go_tasks, "capture", lambda *a, **k: "total:\t(statements)\t93.4%\n")
+        _profile(module, "demo/a.go:3.1,5.2 934 1", "demo/a.go:6.1,7.2 66 0")
         go_tasks.coverage(Config.load(root=module, coverage_fail_under=90))
         measure = recorder.calls[0].flags
         assert measure[:4] == ["test", "./...", "-covermode=atomic", "-coverprofile=_tests/coverage.out"]
@@ -673,9 +683,43 @@ class TestGoGates:
             monkeypatch: pytest's patcher.
         """
         monkeypatch.setattr(go_tasks, "_cobertura", lambda *a: None)
-        monkeypatch.setattr(go_tasks, "capture", lambda *a, **k: "total:\t(statements)\t41.0%\n")
+        _profile(module, "demo/a.go:3.1,5.2 41 1", "demo/a.go:6.1,7.2 59 0")
         with pytest.raises(Failed, match="below the 90% floor"):
             go_tasks.coverage(Config.load(root=module, coverage_fail_under=90))
+
+    @pytest.mark.parametrize(
+        ("blocks", "total"),
+        [
+            pytest.param(("a.go:1.1,2.2 2503 1", "a.go:3.1,4.2 1 0"), 100 * 2503 / 2504, id="not rounded"),
+            pytest.param(("a.go:1.1,2.2 3 1", "a.go:1.1,2.2 3 0", "b.go:1.1,2.2 1 0"), 75.0, id="block listed twice"),
+            pytest.param((), 0.0, id="no statements"),
+        ],
+    )
+    def test_the_total_is_exact(self, module: Path, blocks: tuple[str, ...], total: float) -> None:
+        """``go tool cover`` rounds to one decimal, which let 99.96 pass a floor of 100 (#403).
+
+        Args:
+            module: A Go module root.
+            blocks: The profile's blocks.
+            total: The percentage they add up to.
+        """
+        _profile(module, *blocks)
+        assert go_tasks._total_coverage(module / go_tasks.COVERAGE_PROFILE) == total
+
+    def test_a_near_miss_is_not_reported_as_the_floor(
+        self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The message is rounded down, so it never says that 100.0% is below 100%.
+
+        Args:
+            module: A Go module root.
+            recorder: The command recorder.
+            monkeypatch: pytest's patcher.
+        """
+        monkeypatch.setattr(go_tasks, "_cobertura", lambda *a: None)
+        _profile(module, "a.go:1.1,2.2 2503 1", "a.go:3.1,4.2 1 0")
+        with pytest.raises(Failed, match=r"coverage 99\.9% is below the 100% floor"):
+            go_tasks.coverage(Config.load(root=module, coverage_fail_under=100))
 
     def test_an_unreadable_total_warns_rather_than_passing_silently(
         self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -689,18 +733,15 @@ class TestGoGates:
             capsys: pytest's output capture.
         """
         monkeypatch.setattr(go_tasks, "_cobertura", lambda *a: None)
-        monkeypatch.setattr(go_tasks, "capture", lambda *a, **k: "")
         go_tasks.coverage(Config.load(root=module))
         assert "floor not enforced" in capsys.readouterr().out
 
     def test_a_malformed_total_reads_as_no_total(
         self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        """A total line whose number will not parse is the same miss as no total line.
+        """A profile whose numbers will not parse is the same miss as no profile.
 
-        ``go tool cover`` prints ``-`` for a profile covering no statements, so this is the
-        empty-package case rather than a hypothetical. Guessing a number would be worse
-        than reporting that the floor went unenforced.
+        Guessing a number would be worse than reporting that the floor went unenforced.
 
         Args:
             module: A Go module root.
@@ -709,7 +750,7 @@ class TestGoGates:
             capsys: pytest's output capture.
         """
         monkeypatch.setattr(go_tasks, "_cobertura", lambda *a: None)
-        monkeypatch.setattr(go_tasks, "capture", lambda *a, **k: "total:\t(statements)\t-\n")
+        _profile(module, "demo/a.go:3.1,5.2 - 1")
         go_tasks.coverage(Config.load(root=module))
         assert "floor not enforced" in capsys.readouterr().out
 

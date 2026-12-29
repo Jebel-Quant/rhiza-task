@@ -14,6 +14,7 @@ whatever the developer's ``GOPATH`` happens to be.
 
 from __future__ import annotations
 
+import math
 import shutil
 
 # The one call below is a fixed argument vector, and `shell=True` appears nowhere -- which is what
@@ -141,9 +142,8 @@ def coverage(cfg: Config) -> Measured | None:
     """Measure coverage, convert it to Cobertura, and enforce the floor.
 
     Three steps because Go's tooling splits them, and a fourth thing go.mk does in awk:
-    ``go test`` has no ``--fail-under``, so the floor is enforced by reading the ``total:``
-    line out of ``go tool cover -func``. That awk one-liner is the whole reason this is a
-    task body rather than three argument vectors.
+    ``go test`` has no ``--fail-under``, so the floor is enforced by adding up the profile.
+    That is the whole reason this is a task body rather than three argument vectors.
 
     ``-covermode=atomic`` because the default ``set`` mode is not race-safe and ``test``
     runs a race build.
@@ -181,11 +181,13 @@ def coverage(cfg: Config) -> Measured | None:
         cwd=cfg.root,
     )
 
-    total = _total_coverage(cfg)
+    total = _total_coverage(profile)
     if total is None:
-        print("[WARN] could not read a total from `go tool cover -func`; floor not enforced")
+        print(f"[WARN] could not read a total from {COVERAGE_PROFILE}; floor not enforced")
     elif total < cfg.coverage_fail_under:
-        raise Failed(1, f"coverage {total:.1f}% is below the {cfg.coverage_fail_under}% floor")
+        # Rounded down, or 99.96 would be reported as "100.0% is below the 100% floor".
+        shown = math.floor(total * 10) / 10
+        raise Failed(1, f"coverage {shown:.1f}% is below the {cfg.coverage_fail_under}% floor")
     else:
         print(f"[INFO] coverage {total:.1f}% (floor: {cfg.coverage_fail_under}%)")
     return cobertura_files(reports / "coverage.xml")
@@ -427,29 +429,31 @@ def _cobertura(cfg: Config, profile: Path, target: Path) -> None:
         raise Failed(code, "gocover-cobertura failed")
 
 
-def _total_coverage(cfg: Config) -> float | None:
-    """Return the total coverage percentage, or None when it cannot be read.
+def _total_coverage(profile: Path) -> float | None:
+    """Return the exact share of statements covered, or None when it cannot be read.
 
-    Replaces go.mk's awk over ``go tool cover -func``: the total line is the only place Go
-    reports a single number, and ``go test`` has no floor of its own to set.
+    Read from the profile, not from the ``total:`` line of ``go tool cover -func`` as go.mk's
+    awk did: that line is rounded to one decimal, so 2503 of 2504 statements read as 100.0 and
+    passed a floor of 100 (#403).
 
     Args:
-        cfg: The resolved config.
+        profile: What ``go test -coverprofile`` wrote. After the mode, each line is a block's
+            position, its number of statements, and how often it ran.
 
     Returns:
-        The percentage, or None.
+        The percentage, or None. A module with no statements has 0, as go itself reports it.
     """
-    report = capture("go", "tool", "cover", f"-func={COVERAGE_PROFILE}", cwd=cfg.root)
-    for line in reversed(report.splitlines()):
-        if line.startswith("total:"):
-            try:
-                return float(line.split()[-1].rstrip("%"))
-            except ValueError:
-                # A total line whose last field is not a number reads the same as no total
-                # line at all: None, and the caller warns that the floor went unenforced.
-                # Guessing a number here would be worse than admitting the miss.
-                return None
-    return None
+    blocks: dict[str, tuple[int, bool]] = {}
+    try:
+        for line in profile.read_text(encoding="utf-8").splitlines()[1:]:
+            position, statements, runs = line.rsplit(maxsplit=2)
+            # With `-coverpkg` a block is listed once per test binary, and counts once.
+            covered = int(runs) > 0 or blocks.get(position, (0, False))[1]
+            blocks[position] = (int(statements), covered)
+    except (OSError, ValueError):
+        return None
+    total = sum(statements for statements, _ in blocks.values())
+    return 100 * sum(statements for statements, covered in blocks.values() if covered) / max(total, 1)
 
 
 def _bin_dir(cfg: Config) -> Path:
