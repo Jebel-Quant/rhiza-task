@@ -27,6 +27,7 @@ mechanism to keep warm for it.
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 
@@ -57,18 +58,34 @@ class Tool:
         name: Executable name.
         minimum: Lowest acceptable dotted version.
         url: Install instructions, printed when it is missing.
+        override: The environment variable that names the executable instead of PATH, if any.
     """
 
     name: str
     minimum: str
     url: str
+    override: str = ""
+
+    def locate(self) -> tuple[str | None, str]:
+        """Find the executable the tasks would run.
+
+        ``RHIZA_UV_BIN`` comes before PATH, as it does in :mod:`rhiza_task.uv`. Asking PATH
+        alone reported a configured uv as missing, or vouched for a different one (#426).
+
+        Returns:
+            The path, or None when there is none, and what to do about it in that case.
+        """
+        configured = os.environ.get(self.override) if self.override else None
+        if configured:
+            return shutil.which(configured), f"{self.override}={configured} is not an executable"
+        return shutil.which(self.name), f"install: {self.url}"
 
 
 # uv because a process launched by `uvx rhiza-task` runs *because* uv exists, and git because
 # `clean` and the release flow drive it directly. Nothing else belongs here: see the module
 # docstring on why the bundle CLIs are guards rather than entries.
 TOOLS = (
-    Tool("uv", "0.4.0", "https://docs.astral.sh/uv/getting-started/installation/"),
+    Tool("uv", "0.4.0", "https://docs.astral.sh/uv/getting-started/installation/", override="RHIZA_UV_BIN"),
     Tool("git", "2.0.0", "https://git-scm.com"),
 )
 
@@ -117,9 +134,9 @@ def doctor(cfg: Config) -> None:
     """
     failed: list[str] = []
     for tool in TOOLS:
-        path = shutil.which(tool.name)
+        path, remedy = tool.locate()
         if path is None:
-            _report(tool, "missing", ok=False, note=f"install: {tool.url}")
+            _report(tool, "missing", ok=False, note=remedy)
             failed.append(tool.name)
             continue
 

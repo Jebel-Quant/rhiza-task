@@ -296,12 +296,16 @@ def license_(cfg: Config) -> None:
     packages alongside its dependencies, so without it a repo with no LICENSE file of its
     own fails the gate on *itself* -- which every freshly synced project is.
 
+    A ``go.work`` workspace has several modules of its own, and ``go list -m`` prints one per
+    line. go-licenses wants them separated by commas and reads only the first line otherwise,
+    so a module that imported its sibling failed on it (#422).
+
     Args:
         cfg: The resolved config.
     """
     args = ["check", "./..."]
-    if module := capture("go", "list", "-m", cwd=cfg.root):
-        args += ["--ignore", module]
+    if modules := capture("go", "list", "-m", cwd=cfg.root).splitlines():
+        args += ["--ignore", ",".join(modules)]
     else:
         print("[WARN] could not read the module path; go-licenses may fail on the project itself")
     tool(_tool_path(cfg, "go-licenses"), *args, cwd=cfg.root)

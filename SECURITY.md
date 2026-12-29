@@ -68,7 +68,7 @@ The following are generally out of scope:
 This project implements several security measures:
 
 ### Code Scanning
-- **CodeQL**: Automated code scanning for Python and GitHub Actions
+- **CodeQL**: Automated code scanning for GitHub Actions, Python, Go and Rust, through GitHub's default setup
 - **Bandit**: Python security linter integrated in CI and pre-commit
 - **Secret Scanning**: GitHub secret scanning with push protection, and the `betterleaks` pre-commit hook for staged changes
 

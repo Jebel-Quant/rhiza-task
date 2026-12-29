@@ -524,7 +524,23 @@ class TestDocker:
         assert [c.args[1] for c in recorder.calls] == ["buildx", "run"]
 
     def test_clean_tolerates_a_missing_image(self, cfg: Config, recorder: Recorder, present: set[str]) -> None:
-        """``|| true``: removing what was never built is not a failure.
+        """Removing what was never built is not a failure, but a docker that fails is (#425).
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder, whose ``capture`` answers that there is no image.
+            present: The installed-tool set.
+        """
+        present.add("docker")
+        docker_tasks.docker_clean(cfg)
+        (question,) = recorder.calls
+        assert question.args[:4] == ("docker", "image", "ls", "--quiet")
+        assert question.kwargs["check"] is True
+
+    def test_clean_removes_the_image_and_reports_a_refusal(
+        self, cfg: Config, recorder: Recorder, present: set[str]
+    ) -> None:
+        """An image that is there is removed, and docker's refusal to do so is not hidden (#425).
 
         Args:
             cfg: The resolved config.
@@ -532,8 +548,11 @@ class TestDocker:
             present: The installed-tool set.
         """
         present.add("docker")
-        docker_tasks.docker_clean(cfg)
-        assert recorder.find("docker").kwargs["check"] is False
+        recorder.outputs = ["0123456789ab"]
+        recorder.codes = [1]
+        with pytest.raises(Failed):
+            docker_tasks.docker_clean(cfg)
+        assert recorder.calls[-1].args == ("docker", "rmi", f"{docker_tasks.image_name(cfg)}:latest")
 
 
 class TestGitLfs:

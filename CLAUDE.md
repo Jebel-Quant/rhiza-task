@@ -56,13 +56,14 @@ knowing:
 - **CodeQL security analysis runs from GitHub's default setup, not from a workflow.**
   GitHub's dynamic *code-quality* scan also reports on pull requests, but that is a
   different product from the security analysis. Default setup was enabled in repository
-  settings on 2026-08-21 and covers `actions` and `python`, which restores the coverage
+  settings on 2026-08-21 and covers `actions`, `python`, `go` and `rust` (the last two for the
+  fixtures under `integration/`), which restores the coverage
   with no workflow file and no upstream dependency — strictly better than either
   delegating to a stub or vendoring the workflow. So there is deliberately no `codeql.yml`
   to find, and its absence is not a gap to fill:
   `gh api repos/Jebel-Quant/rhiza-task/code-scanning/default-setup` reporting
   `"state":"configured"` is how you confirm the coverage exists. That endpoint may report
-  `"languages":[]` straight after a settings change even while both analyses run; the
+  `"languages":[]` straight after a settings change even while the analyses run; the
   run's own jobs are the authority.
 - **The OSSF Scorecard badge and SARIF upload are gone with the scorecard workflow.**
   `rhiza_release.yml` still generates SBOMs and build attestations, and `CODEOWNERS` still

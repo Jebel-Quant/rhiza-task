@@ -605,6 +605,20 @@ class TestGoGates:
         assert call.tool.endswith("go-licenses")
         assert call.flags == ["check", "./...", "--ignore", "example.com/demo"]
 
+    def test_licence_ignores_every_module_of_a_workspace(
+        self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """In a ``go.work`` workspace ``go list -m`` prints one module per line (#422).
+
+        Args:
+            module: A Go module root.
+            recorder: The command recorder.
+            monkeypatch: pytest's patcher.
+        """
+        monkeypatch.setattr(go_tasks, "capture", lambda *a, **k: "example.com/a\nexample.com/b")
+        go_tasks.license_(Config.load(root=module))
+        assert recorder.calls[-1].flags[-2:] == ["--ignore", "example.com/a,example.com/b"]
+
     def test_licence_warns_rather_than_guessing(
         self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
