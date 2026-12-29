@@ -473,17 +473,17 @@ def _bin_dir(cfg: Config) -> Path:
 
 
 def _tool_path(cfg: Config, name: str) -> str:
-    """Return how to invoke a Go tool: from PATH if it is there, else from ``bin/``.
+    """Return the path of a Go tool that ``go-tools`` installed.
 
-    go.mk always spells these ``$(GO_BIN_DIR)/<name>``, which is right for CI and wrong for
-    a developer who installed golangci-lint through their package manager. Preferring PATH
-    costs nothing -- ``go-tools`` only ever fills the gaps.
+    Always the one in ``bin/``, as go.mk spells it. A tool of the same name on PATH used to win,
+    which cost nothing while neither had a version. Now ``bin/`` holds the pinned one, and a
+    gate must not depend on what else a machine has installed (#434).
 
     Args:
         cfg: The resolved config.
         name: The tool's binary name.
 
     Returns:
-        The name, when it is on PATH, else the absolute path under ``bin/``.
+        The absolute path under ``bin/``.
     """
-    return name if shutil.which(name) else str(_bin_dir(cfg) / name)
+    return str(_bin_dir(cfg) / name)

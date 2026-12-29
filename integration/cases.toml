@@ -195,6 +195,15 @@ overlay = "python/audit-workspace"
 status = "ok"
 tools = ["uv"]
 
+# Extras that conflict, with `uv-sync-args` choosing one. Exporting them all is refused (#432).
+[[case]]
+id = "python-audit-conflicts"
+task = "python:audit"
+fixture = "python/audit"
+overlay = "python/audit-conflicts"
+status = "ok"
+tools = ["uv"]
+
 # -------------------------------------------------------------------------------- go
 
 # The whole layer (#252). `go:all` pulls in `go:install` and `go-tools`, so this also

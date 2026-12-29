@@ -7,6 +7,7 @@ the make recipes said in ``$$``-escaped shell.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import json
 import shutil
 from collections.abc import Iterator
@@ -1491,6 +1492,7 @@ class TestAudit:
             "--all-extras",
             "--all-groups",
             "--no-emit-workspace",
+            "--no-hashes",
             "--format",
             "requirements-txt",
             "-o",
@@ -1498,7 +1500,20 @@ class TestAudit:
         )
         assert scan.kind == "uvx"
         assert scan.args == ("pip-audit", "-r", python.AUDIT_REQUIREMENTS)
+        assert scan.kwargs["python"] == cfg.python_version
         assert (cfg.root / python.AUDIT_REQUIREMENTS).parent.is_dir()
+
+    def test_audits_what_install_selects(self, cfg: Config, recorder: Recorder) -> None:
+        """Conflicting extras cannot all be exported, and sync-only flags are refused (#432).
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+        """
+        flags = ("--extra", "new", "--no-install-project", "--group=docs", "--no-dev")
+        python.audit(dataclasses.replace(cfg, uv_sync_args=flags))
+        export = recorder.calls[0].args
+        assert export[2 : export.index("--no-emit-workspace")] == ("--extra", "new", "--group=docs", "--no-dev")
 
     def test_is_opt_in(self) -> None:
         """No ``needs``, and not a prerequisite of ``all`` -- so no consumer gate changes."""
