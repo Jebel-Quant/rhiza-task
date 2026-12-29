@@ -388,6 +388,30 @@ jobs:
         if: ${{ !cancelled() }}
         run: uvx --with pytest mypy@2.5.0 --strict --exclude 'integration/fixtures/' integration
 
+  # The coverage floor says that a test runs each line, not that one would fail if the line
+  # were wrong. This changes the operators on the lines a pull request touches, one at a time,
+  # and fails when the unit suite stays green (#445). All of `src` is tried in weekly.yml.
+  #
+  # A pull request that leaves `src` alone has nothing to try and finishes at once.
+  mutation:
+    name: the tests notice a changed operator
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # GitHub checks out the merge of the pull request, whose first parent is the branch it
+      # goes into: hence a depth of two, and `HEAD^1`.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: true
+
+      - name: try the changed lines
+        run: uv run --group test python .github/scripts/mutation_check.py --base HEAD^1
+
   # The Rust and Go layers are at 100% coverage, and every one of their statements is
   # covered by an *argument-vector assertion*: conftest.py patches uv.py's entry points and
   # the tests assert on what would have run. That is the point of the package and not a

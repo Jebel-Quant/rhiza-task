@@ -7,8 +7,8 @@
 # Its semgrep job is not lifted: `rhiza-task semgrep` skips without .rhiza/semgrep.yml and
 # this repository ships none, exactly as pytest-rhiza does not.
 #
-# Two more jobs here are local rather than lifted, so the count does not reconcile with
-# upstream's: `advisories` and `link-check`. Both exist because nothing else asks their
+# Three more jobs here are local rather than lifted, so the count does not reconcile with
+# upstream's: `advisories`, `mutation` and `link-check`. They exist because nothing else asks their
 # question -- see each one's own comment.
 
 name: Weekly
@@ -105,6 +105,29 @@ jobs:
       # a newer one, what only this repository's Python needs would go unaudited (#430).
       - name: Audit them against the advisory database
         run: uvx --python "$(cat .python-version)" pip-audit -r requirements.txt
+
+  # The whole of `src`, where ci.yml's job of the same name tries only what a pull request
+  # changed. A test can be weakened without touching the code it covered, and only this run
+  # notices. It is also the one that reports an accepted change a test has started to catch.
+  mutation:
+    name: the tests notice a changed operator (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/4", "2/4", "3/4", "4/4"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: true
+
+      - name: try a quarter of the package
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: uv run --group test python .github/scripts/mutation_check.py --shard "$SHARD"
 
   # The README carries six badges and a dozen links -- to PyPI, to sibling repos, to the
   # uv and Ruff endpoints -- and docs/ adds eleven files of prose linking outward again.

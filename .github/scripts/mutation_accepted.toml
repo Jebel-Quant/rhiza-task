@@ -1,0 +1,116 @@
+# Changes to an operator in `src/` that no test has to notice, read by mutation_check.py (#445).
+#
+# An entry is for a change that makes no difference anyone could observe. If it makes one, the
+# answer is a test. The name is what the check prints; one that names nothing any more fails.
+
+[[accepted]]
+change = "src/rhiza_task/cli.py::_load_or_exit: err.print highlight=False -> True"
+reason = "Colours numbers in an error message, and the text is the same."
+
+[[accepted]]
+change = "src/rhiza_task/runner.py::Result: dataclass frozen=True -> False"
+reason = "Stops a record from being changed after it is made; no code tries to."
+
+[[accepted]]
+change = "src/rhiza_task/spec.py::Measured: dataclass frozen=True -> False"
+reason = "Stops a record from being changed after it is made; no code tries to."
+
+[[accepted]]
+change = "src/rhiza_task/spec.py::Guard: dataclass frozen=True -> False"
+reason = "Stops a record from being changed after it is made; no code tries to."
+
+[[accepted]]
+change = "src/rhiza_task/spec.py::Task: dataclass frozen=True -> False"
+reason = "Stops a record from being changed after it is made; no code tries to."
+
+[[accepted]]
+change = "src/rhiza_task/spec.py::Task: hidden=False -> True"
+reason = "Only the `task` decorator makes one, and it always passes a value."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/book.py::_prune_latex_artifacts: path.unlink missing_ok=True -> False"
+reason = "The file was listed or tested a line earlier; this covers another process removing it."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/dist.py::Artifact: dataclass frozen=True -> False"
+reason = "Stops a record from being changed after it is made; no code tries to."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/doctor.py::Tool: dataclass frozen=True -> False"
+reason = "Stops a record from being changed after it is made; no code tries to."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/fences.py::Scan: dataclass frozen=True -> False"
+reason = "Stops a record from being changed after it is made; no code tries to."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/fences.py::Fence: dataclass frozen=True -> False"
+reason = "Stops a record from being changed after it is made; no code tries to."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/fences.py::Fence: closed=True -> False"
+reason = "The only place that makes a fence outside the tests always passes a value."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/fences.py::Tally: dataclass frozen=True -> False"
+reason = "Stops a record from being changed after it is made; no code tries to."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/fences.py::_yaml_violations: folder.mkdir parents=True -> False"
+reason = "The parent folder is the repository or was made just before, so nothing is missing."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/go.py::go_tools: target.mkdir parents=True -> False"
+reason = "The parent folder is the repository or was made just before, so nothing is missing."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/go.py::test: reports.mkdir parents=True -> False"
+reason = "The parent folder is the repository or was made just before, so nothing is missing."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/python.py::test: stale.unlink missing_ok=True -> False"
+reason = "The file was listed or tested a line earlier; this covers another process removing it."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/python.py::test: (reports / 'html-report').mkdir parents=True -> False"
+reason = "The parent folder is the repository or was made just before, so nothing is missing."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/python.py::test_minimal: report.parent.mkdir parents=True -> False"
+reason = "The parent folder is the repository or was made just before, so nothing is missing."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/python.py::audit: target.parent.mkdir parents=True -> False"
+reason = "The parent folder is the repository or was made just before, so nothing is missing."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/python.py::complexity: report.parent.mkdir parents=True -> False"
+reason = "The parent folder is the repository or was made just before, so nothing is missing."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/quality.py::_remove_artifact: shutil.rmtree ignore_errors=True -> False"
+reason = "Covers a folder that another process is changing, which a test cannot time."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/quality.py::_remove_artifact: target.unlink missing_ok=True -> False"
+reason = "The file was listed or tested a line earlier; this covers another process removing it."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/release.py::_unsafe_characters: ord(c) < 32 -> ord(c) <= 32"
+reason = "32 is the space, which `isspace` on the same line already rejects."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/rust.py::test: reports.mkdir parents=True -> False"
+reason = "The parent folder is the repository or was made just before, so nothing is missing."
+
+[[accepted]]
+change = "src/rhiza_task/tasks/rust.py::dist_check: dist.mkdir parents=True -> False"
+reason = "The parent folder is the repository or was made just before, so nothing is missing."
+
+[[accepted]]
+change = "src/rhiza_task/uv.py::_run: print flush=True -> False"
+reason = "Keeps the command line above the tool's output in a CI log; it says the same either way."
+
+[[accepted]]
+change = "src/rhiza_task/uv.py::_run: print flush=True -> False #2"
+reason = "Keeps the command line above the tool's output in a CI log; it says the same either way."

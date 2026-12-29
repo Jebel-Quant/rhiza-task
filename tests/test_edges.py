@@ -8,7 +8,9 @@ Mutating ``src/`` one operator at a time is what found them.
 from __future__ import annotations
 
 import ast
+import shutil
 import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -20,7 +22,7 @@ from rhiza_task import cli
 from rhiza_task import uv as uv_module
 from rhiza_task.config import Config
 from rhiza_task.spec import Skip
-from rhiza_task.tasks import book, dist, doctor, extras, fences, go, python, quality, release, rust, template
+from rhiza_task.tasks import book, dist, doctor, extras, fences, go, python, quality, release, rust, setup, template
 
 from .conftest import Recorder
 
@@ -440,3 +442,52 @@ def test_rust_dist_check_names_either_form_of_licence(
     (cfg.root / "target" / "package" / "demo-0.1.0.crate").touch()
     rust.dist_check(cfg)
     assert f"demo-0.1.0.crate: license {next(iter(declared.values()))}\n" in capsys.readouterr().out
+
+
+def test_clean_goes_on_when_a_git_command_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """``git fetch`` fails without a network, and what ``git clean`` removed is still shown.
+
+    Args:
+        tmp_path: pytest's temporary directory.
+        monkeypatch: pytest's patcher.
+    """
+    seen: dict[str, object] = {}
+
+    def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        """Fail every command that changes something.
+
+        Args:
+            argv: The command.
+            **kwargs: Read for whether its output is hidden.
+
+        Returns:
+            The finished process.
+        """
+        seen[argv[1]] = kwargs["capture_output"]
+        return subprocess.CompletedProcess(argv, int(argv[1] in {"clean", "fetch"}), "", "")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(shutil, "which", lambda name, *_, **__: f"/tools/{name}")
+    quality.clean(Config.load(root=tmp_path))
+    assert seen["clean"] is False
+    assert seen["fetch"] is False
+    assert seen["for-each-ref"] is True
+
+
+def test_the_hook_starts_directly_on_everything_but_windows() -> None:
+    """The other tests set the value, so nothing else reads what this platform gave it."""
+    assert setup.POSIX is (sys.platform != "win32")
+
+
+def test_notebooks_are_exported_into_a_docs_folder_that_is_not_there(tmp_path: Path, recorder: Recorder) -> None:
+    """A project can keep its notebooks elsewhere and have no other page.
+
+    Args:
+        tmp_path: pytest's temporary directory.
+        recorder: Records what would have run.
+    """
+    (tmp_path / "nb").mkdir()
+    (tmp_path / "nb" / "demo.py").write_text("import marimo\n", encoding="utf-8")
+    book._export_notebooks(Config.load(root=tmp_path, marimo_folder="nb"))
+    assert recorder.calls
+    assert (tmp_path / "docs" / "notebooks").is_dir()

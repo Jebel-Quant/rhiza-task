@@ -759,6 +759,7 @@ def test_env_file_and_pyproject_strings_are_tupled_too(tmp_path: Path) -> None:
         ("CI_OS_MATRIX", "ci_os_matrix"),
         ("SOURCE_FOLDER", "source_folder"),
         ("NONSENSE", "nonsense"),
+        ("RHIZA_NONSENSE", "nonsense"),
     ],
 )
 def test_key_strips_the_prefix_only_when_a_field_remains(var: str, expected: str) -> None:

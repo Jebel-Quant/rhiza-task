@@ -64,6 +64,7 @@ to remember:
 | Every task has a real run in `integration/cases.toml`, or an entry saying where else it runs or why it cannot | `tests/test_integration_cases.py`, under `rhiza-task test` |
 | The docs name real tasks, settings, defaults and modules | `tests/test_docs_match_code.py`, under `rhiza-task test` |
 | The limits above, the tool pins and the CI steps are not loosened by accident | `tests/test_safeguards.py`, under `rhiza-task test` |
+| A test fails when an operator on a changed line of `src/` is wrong | `.github/scripts/mutation_check.py`, in CI |
 | Every task ends in a message, not a traceback, when its tool is missing or fails | `tests/test_every_task.py`, under `rhiza-task test` |
 | Workflows pin actions to a commit, tolerate no failure and paste no outside text into a script | `tests/test_workflows.py`, under `rhiza-task test` |
 
