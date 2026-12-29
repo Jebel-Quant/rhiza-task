@@ -181,7 +181,7 @@ The full pre-push check is `all` plus the gates deliberately outside it that `ci
 `gates` job names:
 
 ```bash
-uv run rhiza-task all
+uv run rhiza-task all --strict
 uv run rhiza-task coverage
 uv run rhiza-task complexity
 uv run rhiza-task docs-examples

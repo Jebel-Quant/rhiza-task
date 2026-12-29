@@ -22,7 +22,7 @@ import pytest
 from rhiza_task import runner
 from rhiza_task.config import Config, detect_layers, rhiza_checks_for
 from rhiza_task.runner import Status
-from rhiza_task.spec import Failed, Measured, lookup
+from rhiza_task.spec import REGISTRY, Failed, Measured, lookup
 from rhiza_task.tasks import go as go_tasks
 from rhiza_task.tasks import rust as rust_tasks
 
@@ -1020,3 +1020,22 @@ class TestLayerComplexity:
         assert spec is not None
         assert spec.layer == layer
         assert "complexity" not in lookup("all", [layer]).needs
+
+
+def test_the_three_layers_share_these_names() -> None:
+    """A workflow calls these without knowing the language, so dropping one from a layer breaks it."""
+    names = [{spec.name for spec in REGISTRY.values() if spec.layer == layer} for layer in ("python", "rust", "go")]
+    assert set.intersection(*names) >= {
+        "all",
+        "complexity",
+        "coverage",
+        "deps",
+        "dist-check",
+        "docs-coverage",
+        "install",
+        "license",
+        "sbom",
+        "security",
+        "test",
+        "typecheck",
+    }

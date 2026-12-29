@@ -249,12 +249,10 @@ jobs:
       #     than it did. Its ruff hooks pin the same 0.16.3 the `lint` job above does,
       #     deliberately, so the two cannot report different findings.
       #
-      # `semgrep` is why this still runs without --strict: --strict turns a skip into a
-      # failure, and it is the right setting in a *consumer* repository, where a skip means
-      # a gate lost its subject. Here one gate has no subject on purpose, so asserting it
-      # would only assert that this repo is something it is not.
+      # `--strict` turns a skip into a failure, so a gate that loses its subject cannot stay
+      # green here. It was left off until #445 because of `semgrep`, which is not in `all`.
       - name: rhiza-task all
-        run: uv run rhiza-task all
+        run: uv run rhiza-task all --strict
 
       # `coverage` is outside `all` for the same reason `complexity` is, below: `all` is what
       # every consumer's CI invokes, so adding a prerequisite would fail builds in
@@ -372,7 +370,7 @@ jobs:
       - name: no module above the complexity-accumulation ceiling
         if: ${{ !cancelled() }}
         run: |
-          uvx radon cc src --json --output-file "$RUNNER_TEMP/cc.json"
+          uvx radon@6.0.1 cc src --json --output-file "$RUNNER_TEMP/cc.json"
           uv run python "$GITHUB_WORKSPACE/.github/scripts/accumulation_ceiling.py" "$RUNNER_TEMP/cc.json"
 
       # No step for the script above any more: `.github/scripts` is in `[tool.rhiza-task]`'s
@@ -388,7 +386,7 @@ jobs:
       # `--with pytest` because the harness imports it.
       - name: static checks for the integration harness
         if: ${{ !cancelled() }}
-        run: uvx --with pytest mypy --strict --exclude 'integration/fixtures/' integration
+        run: uvx --with pytest mypy@2.5.0 --strict --exclude 'integration/fixtures/' integration
 
   # The Rust and Go layers are at 100% coverage, and every one of their statements is
   # covered by an *argument-vector assertion*: conftest.py patches uv.py's entry points and

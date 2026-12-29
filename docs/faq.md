@@ -43,10 +43,9 @@ uvx rhiza-task@1.19.0 all --strict
 In a consumer repository `--strict` is usually the right setting, because a skip means a
 gate lost its subject and nobody noticed.
 
-### Why does this repository not use `--strict` on itself?
+### Which tasks skip in this repository?
 
-On `all`, it could: every gate `all` aggregates passes here, so `rhiza-task all --strict`
-is green.
+None that `all` runs, and its CI runs `rhiza-task all --strict` so that it stays that way.
 
 What skips is outside `all`, and for three different reasons worth separating:
 
