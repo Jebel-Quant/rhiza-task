@@ -12,6 +12,7 @@ from __future__ import annotations
 import io
 import json
 import sys
+from dataclasses import fields
 from importlib.metadata import entry_points
 from pathlib import Path
 
@@ -170,7 +171,9 @@ def print_setting(name: str) -> None:
     """
     cfg = _load_or_exit()
     field = Config.field_for(name)
-    if not hasattr(cfg, field):
+    # The declared fields rather than `hasattr`, which also found the methods: `print load`
+    # showed a bound method and exited 0 (#388).
+    if field not in {f.name for f in fields(cfg)}:
         err.print(f"[red]unknown setting: {escape(name)}[/red]")
         raise typer.Exit(2)
     value = getattr(cfg, field)
