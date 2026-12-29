@@ -859,6 +859,22 @@ class TestJoss:
         assert "paper.md" in state.results[0].detail
         assert recorder.calls == []
 
+    def test_clean_removes_the_draft_and_nothing_else(
+        self, repo, manuscript: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """``paper-clean`` undoes ``joss`` as it undoes ``paper`` (#389).
+
+        Args:
+            repo: The repository root.
+            manuscript: The paper folder holding ``paper.md``.
+            capsys: pytest's output capture.
+        """
+        for name in ("paper.pdf", "paper.bib", "figure.pdf"):
+            (manuscript / name).write_text("x")
+        paper_tasks.paper_clean(Config.load(root=repo))
+        assert sorted(p.name for p in manuscript.iterdir()) == ["figure.pdf", "paper.bib", "paper.md"]
+        assert "(1 file(s))" in capsys.readouterr().out
+
     def test_listed_only_where_a_manuscript_exists(self, cfg: Config) -> None:
         """A paper folder alone does not list ``joss``; a ``paper.md`` in it does.
 
