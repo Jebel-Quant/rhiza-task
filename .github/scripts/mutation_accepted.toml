@@ -32,7 +32,7 @@ change = "src/rhiza_task/tasks/book.py::_prune_latex_artifacts: path.unlink miss
 reason = "The file was listed or tested a line earlier; this covers another process removing it."
 
 [[accepted]]
-change = "src/rhiza_task/tasks/dist.py::Artifact: dataclass frozen=True -> False"
+change = "src/rhiza_task/tasks/archives.py::Artifact: dataclass frozen=True -> False"
 reason = "Stops a record from being changed after it is made; no code tries to."
 
 [[accepted]]

@@ -21,6 +21,7 @@ import pytest
 
 from rhiza_task.config import Config
 from rhiza_task.spec import Failed, Skip
+from rhiza_task.tasks import archives
 from rhiza_task.tasks import dist as dist_module
 
 MIT = b"MIT License\n"
@@ -464,7 +465,7 @@ def test_an_sdist_without_pkg_info_fails(tmp_path: Path) -> None:
         info = tarfile.TarInfo("demo-0.2.0/setup.py")
         archive.addfile(info, io.BytesIO(b""))
     with pytest.raises(Failed, match=re.escape("has no demo-0.2.0/PKG-INFO")):
-        dist_module.read_sdist(path, [])
+        archives.read_sdist(path, [])
 
 
 def test_a_wheel_without_one_metadata_file_fails(tmp_path: Path) -> None:
@@ -477,7 +478,7 @@ def test_a_wheel_without_one_metadata_file_fails(tmp_path: Path) -> None:
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr("demo/__init__.py", "")
     with pytest.raises(Failed, match=re.escape("holds 0 .dist-info/METADATA files")):
-        dist_module.read_wheel(path, [])
+        archives.read_wheel(path, [])
 
 
 def test_a_rebuild_that_yields_no_wheel_fails(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:

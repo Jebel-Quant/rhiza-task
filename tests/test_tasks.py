@@ -21,6 +21,7 @@ from rhiza_task.runner import Status, run
 from rhiza_task.spec import Failed, Measured, Skip, lookup
 from rhiza_task.tasks import book as book_tasks
 from rhiza_task.tasks import extras, python, quality
+from rhiza_task.tasks import nav as nav_checks
 from rhiza_task.tasks.doctor import at_least, parse_version
 
 from .conftest import Recorder
@@ -1253,7 +1254,7 @@ extra:
         a bare path, and an external URL. The URL is the one that must *not* appear -- a
         docs gate that reaches the network fails on somebody else's outage.
         """
-        assert book_tasks._nav_targets(self.NAV) == [
+        assert nav_checks._nav_targets(self.NAV) == [
             "index.md",
             "guides/deep.md",
             "paper/paper.pdf",
@@ -1287,7 +1288,7 @@ extra:
             item: One line of the nav block, stripped.
             expected: The target it names, or None when it names no file.
         """
-        assert book_tasks._nav_target(item) == expected
+        assert nav_checks._nav_target(item) == expected
 
     def test_reads_a_list_at_the_key_s_own_indentation(self) -> None:
         """Valid YAML, and it used to end the block at its first item (#335).
@@ -1296,11 +1297,11 @@ extra:
         next top-level key still ends the block.
         """
         text = "nav:\n- Home: index.md\n- Guides:\n  - Deep: guides/deep.md\nplugins:\n- search\n"
-        assert book_tasks._nav_targets(text) == ["index.md", "guides/deep.md"]
+        assert nav_checks._nav_targets(text) == ["index.md", "guides/deep.md"]
 
     def test_returns_nothing_without_a_nav_block(self) -> None:
         """A config with no ``nav:`` declares no targets, which is not an error."""
-        assert book_tasks._nav_targets("site_name: demo\nextra: {}\n") == []
+        assert nav_checks._nav_targets("site_name: demo\nextra: {}\n") == []
 
     def test_ignores_a_nav_written_as_a_mapping(self) -> None:
         """An entry with no ``- `` yields no target, rather than a mis-sliced one.
@@ -1311,7 +1312,7 @@ extra:
         report ``index.md`` as a target it never actually found. Failing to parse is fine
         here; inventing a target is not, because this gate's whole output is a list of names.
         """
-        assert book_tasks._nav_targets("nav:\n  Home: index.md\n") == []
+        assert nav_checks._nav_targets("nav:\n  Home: index.md\n") == []
 
     @pytest.mark.parametrize(
         "link", ["https://a.b/c", "mailto:a@b.c", "'mailto:a@b.c'", "tel:123", "/api/", "//cdn.example/x"]
@@ -1322,7 +1323,7 @@ extra:
         Args:
             link: The entry's value.
         """
-        assert book_tasks._nav_targets(f"nav:\n  - Link: {link}\n  - Home: index.md\n") == ["index.md"]
+        assert nav_checks._nav_targets(f"nav:\n  - Link: {link}\n  - Home: index.md\n") == ["index.md"]
 
     def test_markdown_resolves_to_either_built_form(self) -> None:
         """A page may be published as ``x.html`` or ``x/index.html``; an asset only as itself.
@@ -1330,8 +1331,8 @@ extra:
         Which of the two applies is mkdocs's ``use_directory_urls``, and this gate has no
         opinion on it -- accepting either answers "was the page built", which is the question.
         """
-        assert book_tasks._built_candidates("faq.md") == ("faq.html", "faq/index.html")
-        assert book_tasks._built_candidates("paper/paper.pdf") == ("paper/paper.pdf",)
+        assert nav_checks._built_candidates("faq.md") == ("faq.html", "faq/index.html")
+        assert nav_checks._built_candidates("paper/paper.pdf") == ("paper/paper.pdf",)
 
     @pytest.mark.parametrize(("page", "built"), [("README.md", "index.html"), ("guide/README.md", "guide/index.html")])
     def test_a_readme_is_its_folder_s_index_page(self, cfg: Config, page: str, built: str) -> None:
