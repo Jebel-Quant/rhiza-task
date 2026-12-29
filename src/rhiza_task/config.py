@@ -766,7 +766,7 @@ class Config:
 
         Args:
             root: Repository root; defaults to the current directory.
-            **overrides: Layer 5, the command-line flags. ``None`` values are ignored so
+            **overrides: Layer 6, the command-line flags. ``None`` values are ignored so
                 an unset flag does not shadow a configured value.
 
         Returns:
