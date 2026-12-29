@@ -138,7 +138,7 @@ reads it: comments are ignored, and the first version listed is the one used.
 
 | setting | default | what |
 |---|---|---|
-| `coverage_fail_under` | `90` | the coverage floor, enforced wherever `test` runs |
+| `coverage_fail_under` | `90` | the coverage floor. In Python `test` and `coverage` enforce it, in Rust and Go only `coverage` |
 | `docs_coverage_fail_under` | `100` | the docstring floor `docs-coverage` hands interrogate |
 | `complexity_max` | `15` | the ceiling `complexity` enforces: cyclomatic in Python (radon) and Go (gocyclo), cognitive in Rust (clippy) |
 | `test_timeout` | `60` | the per-test timeout `test`, `coverage` and `test-lowest` pass as `--timeout`; `0` is off |
@@ -249,7 +249,7 @@ not a property of the repository:
 
 | setting | default | what |
 |---|---|---|
-| `docker_folder` | `docker` | the build context |
+| `docker_folder` | `docker` | the folder holding the `Dockerfile`; the build context is the repository root |
 | `docker_image` | *(empty)* | when unset, the repository folder's name, lowercased and with characters docker refuses replaced |
 
 `docker.mk`'s `DOCKER_FOLDER` was a `:=` rather than a `?=` — not configurable at all.
@@ -337,9 +337,9 @@ and `license` in `tasks/python.py`.
 
 ```toml
 [tool.rhiza-task]
-coverage_fail_under = 95
+coverage_fail_under = 100
 ```
 
 The floor is raised from the shipped default of 90 because 90 is the *tool's* answer for a
-repository it knows nothing about. This one can do better, so 95 is a floor that is met
-with headroom and still says something.
+repository it knows nothing about. At 100 no module can go untested, which is what allows the
+test files here to be grouped by behaviour instead of one per module.

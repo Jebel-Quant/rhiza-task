@@ -477,6 +477,30 @@ def test_capture_is_empty_when_the_tool_fails(tmp_path: Path, monkeypatch: pytes
     assert uv_module.capture("go", "list", "-m", cwd=tmp_path) == ""
 
 
+@pytest.mark.parametrize(
+    ("stderr", "reason"),
+    [("\nHTTP 401: Bad credentials\nTry again\n", "HTTP 401: Bad credentials"), ("", "no message")],
+)
+def test_capture_raises_when_asked_to_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stderr: str, reason: str
+) -> None:
+    """A caller whose empty answer means something gets the failure and the tool's reason (#417).
+
+    Args:
+        tmp_path: Working directory.
+        monkeypatch: pytest's patcher.
+        stderr: What the tool printed.
+        reason: The part of it that is reported.
+    """
+    monkeypatch.setattr(
+        uv_module.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a[0], 4, "half a line", stderr)
+    )
+    with pytest.raises(Failed) as raised:
+        uv_module.capture("gh", "release", "list", cwd=tmp_path, check=True)
+    assert raised.value.code == 4
+    assert str(raised.value) == f"gh release failed: {reason}"
+
+
 def test_capture_is_empty_when_the_tool_is_absent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """An absent binary is an empty value, not an OSError escaping the gate.
 
@@ -502,6 +526,9 @@ def test_capture_is_empty_when_the_tool_is_absent(tmp_path: Path, monkeypatch: p
 
     monkeypatch.setattr(uv_module.subprocess, "run", absent)
     assert uv_module.capture("definitely-not-a-tool", cwd=tmp_path) == ""
+    with pytest.raises(Failed, match=r"^definitely-not-a-tool not found$") as raised:
+        uv_module.capture("definitely-not-a-tool", cwd=tmp_path, check=True)
+    assert raised.value.code == uv_module.TOOL_NOT_FOUND
 
 
 class TestTheSuiteStubsEveryEntryPoint:

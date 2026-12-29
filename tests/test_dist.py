@@ -277,6 +277,24 @@ def test_a_declared_file_the_project_does_not_have_fails(
     assert "declares licence file 'LICENSE', which matches no file in the project" in out
 
 
+@pytest.mark.parametrize("path", ["/etc/hosts", ""])
+def test_a_licence_path_pathlib_refuses_is_reported(
+    project: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], path: str
+) -> None:
+    """An absolute or empty path is the manifest's problem, not a traceback (#420).
+
+    Args:
+        project: The project root.
+        monkeypatch: pytest's patcher.
+        capsys: pytest's output capture.
+        path: The licence file as declared.
+    """
+    manifest = project / "pyproject.toml"
+    manifest.write_text(manifest.read_text().replace('["LICENSE"]', f'["{path}"]'))
+    out = failure(project, Build(), monkeypatch, capsys)
+    assert f"declares licence file {path!r}, which matches no file in the project" in out
+
+
 def test_a_declared_file_missing_from_the_metadata_fails(
     project: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
