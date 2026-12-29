@@ -43,6 +43,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = "src/rhiza_task"
 ACCEPTED = Path(__file__).with_name("mutation_accepted.toml")
+OWN_TESTS = "tests/test_mutation_check.py"
 TIMEOUT = 180
 """Seconds for one run of the suite. A change that makes it hang has been noticed."""
 
@@ -256,7 +257,9 @@ def suite_passes(copy: Path) -> bool:
     Returns:
         Whether every test passed.
     """
-    vector = [sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "tests"]
+    # Not this script's own tests: one looks for every accepted change in the source, so it would
+    # fail for each of them once it is made, and all would count as noticed.
+    vector = [sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "tests", f"--ignore={OWN_TESTS}"]
     # A home of its own, so that a changed program looks for the user's files there.
     home = {"HOME": str(copy.parent), "USERPROFILE": str(copy.parent), "TMPDIR": str(copy.parent)}
     env = {**os.environ, **home, "PYTHONPATH": str(copy / "src"), "PYTHONDONTWRITEBYTECODE": "1"}

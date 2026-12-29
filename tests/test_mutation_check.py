@@ -296,3 +296,31 @@ def test_a_boolean_is_named_by_what_it_is_given_to(check: ModuleType) -> None:
         "f: g.h d=True -> False",
         "f: True -> False",
     ]
+
+
+def test_the_suite_runs_without_this_file(check: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Another test here fails for each accepted change once it is made, so it would seem noticed.
+
+    Args:
+        check: The script.
+        tmp_path: pytest's temporary directory.
+        monkeypatch: pytest's patcher.
+    """
+    asked: list[str] = []
+
+    def run(argv: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        """Remember the command.
+
+        Args:
+            argv: The command.
+            **_: Not read.
+
+        Returns:
+            A finished process.
+        """
+        asked.extend(argv)
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert check.suite_passes(tmp_path) is True
+    assert f"--ignore=tests/{Path(__file__).name}" in asked
