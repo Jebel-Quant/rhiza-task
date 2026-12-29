@@ -182,6 +182,44 @@ class TestClean:
             quality.clean(cfg)
         assert (cfg.root / "dist").is_dir()
 
+    @pytest.mark.parametrize(
+        ("stderr", "reason"),
+        [("fatal: detected dubious ownership in repository\nTo add an exception", "dubious ownership"), ("", "no")],
+    )
+    def test_a_git_that_cannot_answer_deletes_nothing(
+        self, cfg: Config, monkeypatch: pytest.MonkeyPatch, stderr: str, reason: str
+    ) -> None:
+        """Its empty output read as "not tracked", and a committed ``dist/`` was deleted (#409).
+
+        Args:
+            cfg: The resolved config.
+            monkeypatch: pytest's patcher.
+            stderr: What git prints.
+            reason: The part of it the failure repeats.
+        """
+        seen: list[str] = []
+
+        def refuse(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            """Fail every command the way git does in somebody else's checkout.
+
+            Args:
+                argv: The argument vector, executable first.
+                **kwargs: Ignored.
+
+            Returns:
+                A completed process with git's status for a fatal error.
+            """
+            seen.append(argv[1])
+            return subprocess.CompletedProcess(argv, 128, stdout="", stderr=stderr)
+
+        (cfg.root / "dist").mkdir()
+        monkeypatch.setattr(quality.subprocess, "run", refuse)
+        with pytest.raises(Failed, match=f"git ls-files failed: .*{reason}") as excinfo:
+            quality.clean(cfg)
+        assert excinfo.value.code == 128
+        assert seen == ["ls-files"]
+        assert (cfg.root / "dist").is_dir()
+
     def test_removes_artifacts_but_keeps_env_files(self, cfg: Config, git_spy: list[list[str]]) -> None:
         """Build output goes; ``.env`` stays.
 

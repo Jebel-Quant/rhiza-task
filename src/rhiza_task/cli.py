@@ -257,9 +257,12 @@ def main() -> None:
     Standard output is also told to escape what its encoding cannot hold, which is what Python
     does for standard error already. Redirected output on Windows is often cp1252, and one
     emoji in a TODO comment ended ``todos`` in a traceback (#363).
+
+    And to write each line at once. Python holds piped output back while the tools write
+    directly, so a CI log had every message of ours below the output it introduces (#411).
     """
     if isinstance(sys.stdout, io.TextIOWrapper):
-        sys.stdout.reconfigure(errors="backslashreplace")
+        sys.stdout.reconfigure(errors="backslashreplace", line_buffering=True)
     load_tasks()
     argv = sys.argv[1:]
     if argv and argv[0] not in RESERVED and not argv[0].startswith("-"):
