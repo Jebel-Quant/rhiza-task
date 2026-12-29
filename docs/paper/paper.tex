@@ -1,12 +1,15 @@
-% Compiled by `rhiza-task paper`, which runs latexmk over the root document in
+% Compiled by `rhiza-task paper`, which runs tectonic over the root document in
 % `paper_folder` (default docs/paper). Two conventional names are preferred --
 % main.tex, then paper.tex -- so this file is found by name rather than by config.
 %
 % Deliberately self-contained: no .bib, no custom class, no package outside a
-% default TeX Live or MacTeX install. The paper is built by CI on a runner whose
-% TeX comes from apt-get, so a dependency that needs a manual install would make
-% the gate unreproducible -- the same argument the package itself makes about
-% provisioning.
+% default TeX distribution. CI builds the paper with a pinned tectonic, which fetches the
+% packages a document asks for, so nothing here may need a manual install -- the same
+% argument the package itself makes about provisioning.
+%
+% No measured count is quoted: not tests, tasks or lines. The first version quoted them,
+% and they were wrong within a few releases, because nothing compares a paper with the code
+% (#443). A figure that is a setting, such as the coverage floor, may stay.
 \documentclass[11pt,a4paper]{article}
 
 \usepackage[T1]{fontenc}
@@ -14,7 +17,7 @@
 % lmodern before microtype, and not optional: microtype's font expansion needs a scalable
 % font, and T1 without a font package leaves pdfTeX on bitmap Computer Modern, where it
 % fails hard -- "auto expansion is only possible with scalable fonts", no PDF produced.
-% Latin Modern ships with TeX Live and MacTeX, so this adds nothing to provision.
+% Latin Modern ships with every TeX distribution, so this adds nothing to provision.
 \usepackage{lmodern}
 \usepackage[margin=2.7cm]{geometry}
 \usepackage{microtype}
@@ -55,13 +58,14 @@ recipes and must therefore duplicate them into every consumer. Every downstream
 difficulty --- version skew, local edits that the next sync reverts, exclusion lists,
 target shadowing --- follows from that one limitation rather than from anything about
 \texttt{make}'s syntax. We describe \texttt{rhiza-task}, which replaces the copied layer
-with an ordinary package dependency. The 62 gates of the \texttt{rhiza} template become a
+with an ordinary package dependency. The gates of the \texttt{rhiza} template become a
 registry populated through Python entry points; \texttt{make}'s \texttt{?=} and \texttt{+=}
 become a six-layer configuration resolver; and each recipe's contract --- previously
 expressed as shell inside a \texttt{make} rule --- becomes an argument vector that can be
-asserted without provisioning the tool it names. The resulting suite of 301 tests executes
-in under a second, provisions nothing, and runs on Windows, which the shell recipes it
-replaces could not.
+asserted without provisioning the tool it names. The resulting unit suite
+executes in seconds, provisions nothing, and runs on Windows, which the shell recipes it
+replaces could not. A second, smaller suite runs the same gates against real toolchains,
+because an argument vector can be well formed and still be refused.
 \end{abstract}
 
 \section{Introduction}
@@ -80,8 +84,8 @@ a stale one, and no way to fix a bug for everyone without twenty merges.
 The specific instance we address is \texttt{rhiza}, a template whose gate layer was
 approximately 200 lines of \texttt{.rhiza/rhiza.mk} plus roughly a thousand more spread
 across the \texttt{.rhiza/make.d/} fragments,\footnote{The repository's own documentation
-quotes two different figures for the fragments --- 1023 lines across 15 files in the
-\texttt{README}, 823 across ten in the package docstring --- most likely because one counts
+quotes two different figures for the fragments --- 1023 lines across 15 files in its
+migration guide, 823 across ten in the package docstring --- most likely because one counts
 the bundle-owned fragments and the other only those ported. The argument does not turn on
 which is right.} synced into each consumer at a template tag. This paper describes what
 replaced it and why the replacement is a package rather than a better \texttt{Makefile}.
@@ -94,8 +98,9 @@ replaced it and why the replacement is a package rather than a better \texttt{Ma
         recovers what \texttt{make}'s double-colon rules and exit statuses provided
         (Section~\ref{sec:design}).
   \item A testing approach in which each gate's contract is its argument vector, making
-        the layer assertable without a toolchain (Section~\ref{sec:testing}).
-  \item Measurements from the implementation, and the limitations that approach accepts
+        the layer assertable without a toolchain, and a fixture suite for what a vector
+        cannot show (Section~\ref{sec:testing}).
+  \item The rules the implementation holds itself to, and the limitations it accepts
         (Sections~\ref{sec:impl} and~\ref{sec:limitations}).
 \end{enumerate}
 
@@ -149,7 +154,7 @@ preconditions, prerequisites, and a body. A task is a frozen record:
     layer="python",
     needs=("install",),
     guards=(Guard("tests_folder",
-                  glob=("test_*.py", "*_test.py"),
+                  glob=TEST_FILES,
                   reason="no test files found"),),
 )
 def test(cfg: Config) -> None:
@@ -157,8 +162,7 @@ def test(cfg: Config) -> None:
 \end{lstlisting}
 
 \texttt{needs} replaces \texttt{make}'s prerequisites, deduplicated within one invocation
---- which is what \texttt{make} gave for free, and the reason \texttt{install} can be named
-by eleven tasks without running eleven times. \texttt{guards} are evaluated before the
+--- which is what \texttt{make} gave for free, and the reason \texttt{install} can be named by most tasks and still run once. \texttt{guards} are evaluated before the
 body. \texttt{section} replaces the \texttt{\#\#@} comment convention that the previous
 layer parsed with \texttt{awk}, and the help string replaces \texttt{\#\#}: the
 \texttt{list} output is generated from the registry rather than scraped from comments.
@@ -176,6 +180,11 @@ and reports in its own colour. A \texttt{-{}-strict} flag promotes every skip to
 which is the correct setting in a consumer repository, where a skip usually means a gate
 lost its subject.
 
+A guard sees only the inputs, so it cannot catch a tool that was handed files and ignored
+them. A task body may therefore return what its tool reports having measured --- tests run,
+files read --- and a count of zero is treated as a skip. A gate that ran and measured nothing
+then fails under \texttt{-{}-strict} by the same mechanism as one that never ran.
+
 Failures propagate the child process's own exit status rather than collapsing to one, so a
 caller can still distinguish \texttt{pytest}'s 2 from \texttt{cargo}'s 101. A status outside
 a shell's usable $1$--$255$ range --- zero, or the negative signal number reported for a
@@ -186,14 +195,15 @@ recorded earlier and speaks for the run.
 
 \subsection{Discovery through entry points}
 
-Task modules are not imported from a hardcoded list. Each registers itself under the
-\texttt{rhiza\_task.tasks} entry-point group, and the CLI imports whatever it finds:
+Task modules are not imported from a hardcoded list. Each is declared in one entry-point
+group, \texttt{rhiza\_task.tasks}, and the CLI imports whatever it finds there:
 
 \begin{lstlisting}
 [project.entry-points."rhiza_task.tasks"]
 python = "rhiza_task.tasks.python"
 rust   = "rhiza_task.tasks.rust"
 go     = "rhiza_task.tasks.go"
+# ... and one line for each further module
 \end{lstlisting}
 
 Two properties follow. First, a consumer adds a gate by publishing a module and declaring
@@ -246,28 +256,35 @@ value a fixture list would have enumerated.
 \subsection{One name per gate, three implementations}
 
 Each of \texttt{test}, \texttt{coverage}, \texttt{typecheck}, \texttt{security},
-\texttt{deps}, \texttt{license} and \texttt{docs-coverage} exists in the Python, Rust and Go
-layers, keyed \texttt{layer:name} in the registry. Which one answers is decided per
+\texttt{deps}, \texttt{license}, \texttt{docs-coverage}, \texttt{complexity} and
+\texttt{sbom} exists in the Python, Rust and Go layers, keyed \texttt{layer:name} in the registry. Which one answers is decided per
 repository by detecting the manifests present, so a crate carrying a Python binding package
 resolves to one gate rather than an ambiguity, and \texttt{rust:test} addresses a specific
-layer explicitly. This replaces \texttt{make}'s double-colon rules and the no-op stub
+layer explicitly. A layered task's prerequisites are looked up in its own layer first, so
+\texttt{rust:all} runs the Rust gates even where a bare \texttt{test} means
+\texttt{pytest}. This replaces \texttt{make}'s double-colon rules and the no-op stub
 declarations a task needed in order to depend on a target that might not have been synced.
 
-The parity is a contract about names, not about mechanism. The Go coverage gate must read a
-\texttt{total:} line out of \texttt{go tool cover} because \texttt{go test} has no
+The parity is a contract about names, not about mechanism. The Go coverage gate must compute
+the total from the coverage profile itself, because \texttt{go test} has no
 \texttt{-{}-fail-under}; the Rust one delegates to \texttt{cargo-llvm-cov}; the Python one
 passes a flag. What consumers depend on is that \texttt{coverage} means the same thing and
 writes \texttt{\_tests/coverage.xml} in all three.
 
-\subsection{A layering invariant held by discipline}
+\subsection{A layering invariant, and how it came to be enforced}
 
 The modules form a strict order --- configuration and the task model below the tool
-wrappers, below the task modules, below the runner, below the CLI --- with no cycles and no
-function-local imports. Nothing enforces it. The choice to say so plainly, in the
-contributor documentation, alongside the two \texttt{grep} invocations that check it, is
-itself part of the design: an invariant that a reader can verify in one command is more
-durable than one asserted in prose. A function-local import introduced to break a cycle
-would survive for years, where a module-level cycle crashes immediately and gets fixed.
+wrappers, below the task modules, below the runner, below the CLI --- with no cycles, no
+function-local imports, and no private name crossing a module boundary. A function-local
+import introduced to break a cycle would survive for years, where a module-level cycle
+crashes immediately and gets fixed.
+
+For most of the package's life these rules were held by discipline, with a \texttt{grep} in
+the contributor documentation for a reader to run. An earlier version of this paper called
+that a design choice, on the argument that an invariant anyone can verify in one command is
+durable. It was not: a private import had been in the test suite since the first commit, in
+a spelling the \texttt{grep} did not match. The rules are now asserted over the syntax tree
+in every test run, where the spelling of an import does not matter.
 
 \section{The argument vector as contract}
 \label{sec:testing}
@@ -292,18 +309,26 @@ def test_passes_coverage_flags_when_source_exists(cfg, recorder):
 \end{lstlisting}
 
 No test in the suite runs \texttt{uv}, or any other tool. The consequences are practical:
-the suite finishes in under a second, needs no network, and runs identically on all three
+the suite finishes in seconds, needs no network, and runs identically on all three
 operating systems --- so Windows, which the shell recipes could not support without a
 forty-line probe, becomes an ordinary matrix cell.
 
 The approach has a precise boundary, and naming it is more useful than defending it. A
 vector assertion proves that the command is the one intended. It cannot prove that the tool
-accepts it. A flag that a future \texttt{cargo} rejects passes every such test. Section
-\ref{sec:limitations} returns to this.
+accepts it. A flag that a future \texttt{cargo} rejects passes every such test. One
+release shipped exactly that: a vector that was well formed, asserted by a test, and
+unrunnable on Windows, found by a consumer's build.
+
+A second suite covers the other side of the boundary. Each of its cases runs a real task
+through the real CLI against a small checked-in project --- a Python package, a crate or a Go
+module --- and checks the status, the output and the files left behind. A unit test reads the
+same table of cases and fails for any registered task that has neither a case, nor a workflow
+that runs it, nor a recorded reason for having neither. Which gates have been run for real is
+thereby asserted rather than remembered.
 
 Two categories of behaviour are deliberately tested differently. Configuration parsing is
-property-based, for the reason given above. And five docstrings carry 39 executable
-examples covering configuration resolution, exit-status aggregation, registry lookup and
+property-based, for the reason given above. And the docstrings of the central
+functions carry executable examples covering configuration resolution, exit-status aggregation, registry lookup and
 guard evaluation; a test collects and runs them, rather than enabling a global doctest flag
 --- which in the shipped gate's argument list would export the policy to every consumer,
 where whether to gate doctests is their decision.
@@ -311,39 +336,37 @@ where whether to gate doctests is their decision.
 \section{Implementation}
 \label{sec:impl}
 
-The package is 20 modules and roughly 4{,}200 lines, against 4{,}900 lines of tests. It
-declares three runtime dependencies, held down deliberately: the package is provisioned by
+The package declares three runtime dependencies, held down deliberately: it is provisioned by
 \texttt{uvx} on every gate invocation in CI, so its resolve time is paid once per job.
 Everything a \emph{task} needs --- \texttt{pytest}, \texttt{ty}, \texttt{bandit},
 \texttt{interrogate} --- is provisioned by that task on demand, exactly as the recipes did.
+Table~\ref{tab:impl} lists the limits the package sets for itself. They are settings that a
+build reads, not measurements of the code on one day.
 
 \begin{table}[ht]
 \centering
 \begin{tabular}{@{}lr@{}}
 \toprule
-measure & value \\
+limit & value \\
 \midrule
-registered tasks & 62 \\
-\quad language-layered / neutral & 34 / 28 \\
-sections & 12 \\
-tests & 301 \\
-statement coverage of \texttt{src/} & 100\,\% \\
-suite wall-clock & $<1$\,s \\
+statement coverage of \texttt{src/}, at least & 100\,\% \\
+docstring coverage of \texttt{src/} and \texttt{tests/}, at least & 100\,\% \\
+cyclomatic complexity of any one block, at most & 15 \\
 runtime dependencies & 3 \\
-CI matrix (OS $\times$ Python) & $3 \times 4$ \\
+CI matrix (OS $\times$ Python) & $3 \times 5$ \\
 \bottomrule
 \end{tabular}
-\caption{Implementation at the version described. The coverage floor is configured at 100
-and enforced wherever the test gate runs.}
+\caption{What the package holds itself to. The first three fail the build when they are
+missed.}
 \label{tab:impl}
 \end{table}
 
 Two aspects of the validation are worth separating from the numbers.
 
 \paragraph{The floor justifies a structural exemption.} The test suite is organised by
-behaviour rather than mirroring \texttt{src/} one-to-one: the twelve task modules share one
+behaviour rather than mirroring \texttt{src/} one-to-one: the task modules share one
 shape --- a guard, a provisioning call, an argument vector --- and per-module test files
-would be twelve copies of one test. A parity checker would report that as disorder, so the
+would be many copies of one test. A parity checker would report that as disorder, so the
 repository declares the exemption together with a machine-readable reason, and that reason
 appeals to the 100\,\% floor: no module a missing test file would have covered can go
 unexercised, because an unexercised module would put the total below the floor. The floor
@@ -360,12 +383,12 @@ template-managed and owns its own workflow files.
 \label{sec:limitations}
 
 \paragraph{Vectors are not executions.} As Section~\ref{sec:testing} states, a vector
-assertion cannot detect a flag the tool rejects. The mitigation is end-to-end coverage in
-CI, and it is uneven: the aggregate gate exercises the Python layer against real tools,
-while the Rust and Go layers --- despite full statement coverage --- are validated only as
-vectors unless a job provisions those toolchains. Since the cross-language naming is the
-package's headline claim, this is the gap most worth closing, and coverage figures actively
-conceal it.
+assertion cannot detect a flag the tool rejects. The mitigation is the fixture suite, which
+runs the Python, Rust and Go layers against real toolchains in CI, and it has limits of its
+own. Only the Python layer is run on Windows and macOS as well as Linux. Tasks that serve
+until interrupted cannot be run to completion at all. And a fixture is a small project: a
+consumer's workspace, build tags or private index can still reach a combination that none of
+the cases has.
 
 \paragraph{Statement coverage is not assertion quality.} A 100\,\% floor establishes that
 no statement is unvisited. It does not establish that any is meaningfully asserted, and once
@@ -373,12 +396,14 @@ the suite reaches the floor the number can no longer ratchet. No gate here measu
 assertion quality, so the property is held by review; the executed docstring and fenced
 examples narrow the gap only where the documentation makes a checkable claim.
 
-\paragraph{Complexity limits stated in prose decay.} Four blocks exceed a conventional
-cyclomatic-complexity threshold, each carrying a comment arguing why the flat form is
-preferred; three are bounded by closed sets, and the fourth grows by one branch per
-validated setting and therefore names an explicit ceiling. A ceiling that only a reader
-checks is the same class of artefact as an unexecuted docstring example: correct when
-written, and unmonitored precisely where growth is expected.
+\paragraph{Claims in prose decay.} A limit or a count that only a reader checks is correct
+when written and unmonitored afterwards. Several blocks once exceeded a conventional
+complexity threshold, each with a comment promising a ceiling; the ceiling is now a gate, and
+those blocks have been decomposed. The documentation is compared with the code in the same
+way: a test fails when a page names a task that does not exist, gives a setting the wrong
+default, or leaves out a module. This paper is the remaining exception. Its first version
+quoted counts of tests, tasks and lines that were wrong within a few releases, which is why
+it now quotes none.
 
 \paragraph{The single-name assumption.} One task name per gate per repository is a
 simplification. A monorepo with several Python packages under one root has one

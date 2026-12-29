@@ -60,13 +60,17 @@ The command line, generated from the registry rather than hand-maintained.
 
 ## Task modules
 
-The gates themselves, each loaded through the `rhiza_task.tasks` entry-point group. Every
-module docstring names the make fragment it replaces, and records any behaviour that
-changed on purpose.
+The gates themselves, each loaded through the `rhiza_task.tasks` entry-point group. The
+docstring of a module that replaces a make fragment names that fragment, and records any
+behaviour that changed on purpose.
 
 ### Python
 
 ::: rhiza_task.tasks.python
+
+### Python distributions
+
+::: rhiza_task.tasks.dist
 
 ### Rust
 
@@ -91,6 +95,18 @@ changed on purpose.
 ### Dev
 
 ::: rhiza_task.tasks.doctor
+
+### Environment setup hook
+
+::: rhiza_task.tasks.setup
+
+### Template sync
+
+::: rhiza_task.tasks.template
+
+### Release
+
+::: rhiza_task.tasks.release
 
 ### GitHub helpers
 

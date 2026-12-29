@@ -62,15 +62,17 @@ to remember:
 | `ty` **and** `mypy --strict` clean | `rhiza-task typecheck` |
 | Every fenced example under `docs/` parses, and `pycon` examples match their output | `rhiza-task docs-examples` |
 | Every task has a real run in `integration/cases.toml`, or an entry saying where else it runs or why it cannot | `tests/test_integration_cases.py`, under `rhiza-task test` |
+| The docs name real tasks, settings, defaults and modules | `tests/test_docs_match_code.py`, under `rhiza-task test` |
+| Workflows pin actions to a commit, tolerate no failure and paste no outside text into a script | `tests/test_workflows.py`, under `rhiza-task test` |
 
 The coverage floor is load-bearing rather than decorative: it is what justifies the
 test-layout opt-out in `pyproject.toml`, so **lowering it invalidates that opt-out**. The
 two move together or neither moves.
 
-## Invariants the gates do not fully check
+## Invariants to know before you start
 
-These are the ones a newcomer breaks first, which is why they are here rather than left to
-the tooling.
+These are the ones a newcomer breaks first, which is why they are explained here as well as
+checked.
 
 **The import graph is strictly layered**:
 
@@ -78,20 +80,10 @@ the tooling.
 config, spec  →  uv  →  tasks/*  →  runner  →  cli
 ```
 
-One of its rules is enforced: no underscore-prefixed name crosses a module boundary, in
-`src/` or `tests/`. `tests/test_layering.py` checks that in every `rhiza-task test` run, by
-reading the syntax tree rather than matching text.
-
-The others are held by discipline, so check them when you touch an import: a lower layer
-never imports an upper one, there are no cycles, and `src/` has no function-local (deferred)
-imports. A grep finds candidates for the last:
-
-```bash
-grep -rnE '^\s+(from|import) ' src/
-```
-
-Two of its hits are not violations: `spec.py`'s `TYPE_CHECKING` guard, which the rules
-permit, and a line of prose in a `config.py` docstring that begins with the word "from".
+A lower layer never imports an upper one, there are no cycles, `src/` has no function-local
+(deferred) imports, and no underscore-prefixed name crosses a module boundary in `src/` or
+`tests/`. `tests/test_layering.py` checks all four in every `rhiza-task test` run, by reading
+the syntax tree rather than matching text.
 
 **No test runs `uv`, or any other tool.** Every test patches `rhiza_task.uv`'s entry points
 through the `Recorder` fixture in `tests/conftest.py` and asserts on the argument vector that
