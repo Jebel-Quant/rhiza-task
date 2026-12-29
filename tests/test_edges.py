@@ -332,7 +332,8 @@ def test_no_arguments_shows_the_help(args: list[str]) -> None:
     out = CliRunner().invoke(cli.app, args).output
     assert "Usage" in out
     assert "Missing" not in out
-    assert "--install-completion" not in out
+    # The bare word: in CI the help is coloured, and the codes split `--install-completion`.
+    assert "completion" not in out
 
 
 def test_an_invalid_setting_is_quoted_whole_on_one_line(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
