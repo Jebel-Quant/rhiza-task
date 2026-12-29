@@ -55,6 +55,28 @@ def script_lines(text: str) -> list[str]:
     return found
 
 
+def jobs_without_a_timeout(text: str) -> list[str]:
+    """List the jobs that run steps and set no time limit of their own.
+
+    A limit on a single step does not count, because the other steps can still hang. A job
+    that calls another workflow has no steps, and GitHub does not accept a limit there.
+
+    Args:
+        text: The workflow.
+
+    Returns:
+        The names of those jobs.
+    """
+    _, _, jobs = "\n".join(code_lines(text)).partition("\njobs:\n")
+    _, *parts = re.split(r"^  ([\w-]+):[^\n]*$", jobs, flags=re.MULTILINE)
+    return [
+        name
+        for name, body in zip(parts[::2], parts[1::2], strict=True)
+        if re.search(r"^    steps:", body, re.MULTILINE)
+        and not re.search(r"^    timeout-minutes: *\d+", body, re.MULTILINE)
+    ]
+
+
 def test_there_are_workflows_to_check() -> None:
     """A moved folder would leave the tests below with no cases, and passing."""
     assert WORKFLOWS
@@ -99,6 +121,37 @@ def test_the_default_token_can_only_read(path: Path) -> None:
         path: The workflow to read.
     """
     assert re.search(r"^permissions:\n  contents: read\n(?!  \S)", path.read_text(encoding="utf-8"), re.MULTILINE)
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
+def test_every_job_has_a_timeout(path: Path) -> None:
+    """A job that hangs is otherwise stopped only after GitHub's six hours (#457).
+
+    Args:
+        path: The workflow to read.
+    """
+    assert jobs_without_a_timeout(path.read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize(
+    ("job", "caught"),
+    [
+        ("    runs-on: ubuntu-latest\n    steps:\n      - run: echo", True),
+        ("    steps:\n      - run: echo\n        timeout-minutes: 5", True),
+        ("    # timeout-minutes: 5\n    steps:\n      - run: echo", True),
+        ("    timeout-minutes: 5\n    steps:\n      - run: echo", False),
+        ("    uses: ./.github/workflows/other.yml", False),
+    ],
+)
+def test_the_job_reader_finds_a_missing_timeout(job: str, caught: bool) -> None:
+    """The test above finds nothing, so show that it would have, beside a job that has one.
+
+    Args:
+        job: The body of a job.
+        caught: Whether it should be reported.
+    """
+    text = f"on: push\njobs:\n  first:\n    timeout-minutes: 5\n    steps:\n      - run: echo\n  second:\n{job}\n"
+    assert jobs_without_a_timeout(text) == (["second"] if caught else [])
 
 
 @pytest.mark.parametrize(

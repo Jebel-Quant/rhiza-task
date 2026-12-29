@@ -18,6 +18,7 @@ jobs:
   test:
     name: pytest (${{ matrix.os }}, ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -141,6 +142,7 @@ jobs:
   lint:
     name: ruff (lint + format)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -183,6 +185,7 @@ jobs:
   links:
     name: local links in README and docs
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -223,6 +226,7 @@ jobs:
   gates:
     name: the gates this package applies to others
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # Since 0.9.0 pytest-rhiza checks that bumpversion neither commits nor tags only where the
     # rhiza release flow is declared. This repository releases with it but has no
     # `.rhiza/template.yml` to say so, and without this line the check skips.
@@ -459,6 +463,7 @@ jobs:
   python-layer:
     name: python tasks against a real toolchain (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -512,6 +517,7 @@ jobs:
   go-layer:
     name: go tasks against a real toolchain
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -531,6 +537,7 @@ jobs:
   rust-layer:
     name: cargo tasks against a real toolchain
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -578,6 +585,7 @@ jobs:
   bundle-layer:
     name: bundle tasks against a real toolchain
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       # The GitHub helpers are read-only queries, and each needs the scope for what it reads:
@@ -960,6 +968,7 @@ jobs:
   extras-layer:
     name: testing-extras tasks against a real toolchain
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -1064,6 +1073,7 @@ jobs:
   lowest-deps:
     name: lowest-direct dependency floors
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -1095,6 +1105,7 @@ jobs:
   template-layer:
     name: update against the real sync scripts
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
