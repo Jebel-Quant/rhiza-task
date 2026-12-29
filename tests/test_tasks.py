@@ -1231,6 +1231,23 @@ extra:
         assert book_tasks._built_candidates("faq.md") == ("faq.html", "faq/index.html")
         assert book_tasks._built_candidates("paper/paper.pdf") == ("paper/paper.pdf",)
 
+    @pytest.mark.parametrize(("page", "built"), [("README.md", "index.html"), ("guide/README.md", "guide/index.html")])
+    def test_a_readme_is_its_folder_s_index_page(self, cfg: Config, page: str, built: str) -> None:
+        """Mkdocs and zensical both publish it that way, and it was reported missing (#385).
+
+        Args:
+            cfg: The resolved config.
+            page: The nav entry.
+            built: Where the build puts it.
+        """
+        (cfg.root / "mkdocs.yml").write_text(f"nav:\n  - Guide: {page}\n")
+        target = cfg.path("book_output") / built
+        target.parent.mkdir(parents=True)
+        with pytest.raises(Failed, match="1 of 1"):
+            book_tasks.book_nav(cfg)
+        target.write_text("x")
+        book_tasks.book_nav(cfg)
+
     def test_passes_when_every_target_was_built(self, cfg: Config) -> None:
         """All four targets present, in both markdown forms, so the gate is silent.
 

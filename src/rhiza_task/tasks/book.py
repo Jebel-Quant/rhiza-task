@@ -20,7 +20,7 @@ import os
 import re
 import shutil
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from ..config import Config
 from ..spec import Failed, Guard, Skip, task
@@ -474,6 +474,9 @@ def _nav_target(item: str) -> str | None:
 def _built_candidates(target: str) -> tuple[str, ...]:
     """Return the paths a nav target may legitimately have become in the built site.
 
+    A ``README.md`` is its folder's index page, so ``guide/README.md`` is written as
+    ``guide/index.html`` and nowhere under its own name (#385).
+
     A markdown page is not published under its own name: with mkdocs's default
     ``use_directory_urls``, ``faq.md`` is written as ``faq/index.html``, and with it off as
     ``faq.html``. Both are correct, and which one applies is a theme-and-config question this
@@ -490,6 +493,9 @@ def _built_candidates(target: str) -> tuple[str, ...]:
     """
     if not target.endswith(".md"):
         return (target,)
+    page = PurePosixPath(target)
+    if page.name == "README.md":
+        return (page.with_name("index.html").as_posix(),)
     stem = target[: -len(".md")]
     return (f"{stem}.html", f"{stem}/index.html")
 
