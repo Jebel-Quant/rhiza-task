@@ -278,6 +278,24 @@ class TestGitHub:
             github_tasks.latest_release(cfg)
         assert recorder.calls == []
 
+    @pytest.mark.parametrize("name", ["workflow_status", "latest_release"])
+    def test_a_failing_gh_is_not_an_empty_answer(self, cfg: Config, recorder: Recorder, name: str) -> None:
+        """Both probes ask for a failure to be raised, and use a command that has one (#417).
+
+        ``gh release view`` exits 1 for a repository without releases too, so it cannot tell
+        the two apart.
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+            name: The task's function.
+        """
+        with pytest.raises(Skip):
+            getattr(github_tasks, name)(cfg)
+        (probe,) = recorder.calls
+        assert probe.kwargs["check"] is True
+        assert probe.args[2] == "list"
+
     def test_latest_release_renders_when_one_exists(
         self, cfg: Config, recorder: Recorder, present: set[str], monkeypatch: pytest.MonkeyPatch
     ) -> None:

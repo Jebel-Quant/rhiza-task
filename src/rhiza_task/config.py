@@ -1037,6 +1037,24 @@ def _from_environ(environ: Mapping[str, str]) -> dict[str, Any]:
     return {k: _coerce(k, v) for k, v in settings if k in _FIELD_NAMES and v.strip()}
 
 
+def _parse_number(value: str, decimal: bool) -> Any:
+    """Read a number from a string setting, or return the string when it is not one.
+
+    Args:
+        value: The stripped string.
+        decimal: Whether a decimal such as ``85.5`` is a number here. It is one for a numeric
+            setting in TOML, and was refused in the environment until #419. ``nan`` and
+            ``inf`` come back as floats, which :meth:`Config._validate_types` rejects.
+
+    Returns:
+        An ``int`` where the text is one, else a ``float`` when ``decimal``, else ``value``.
+    """
+    for parse in (int, float) if decimal else (int,):
+        with contextlib.suppress(ValueError):
+            return parse(value)
+    return value
+
+
 def _coerce(name: str, value: str) -> Any:
     """Turn a string setting into its field's type, as far as the string allows.
 
@@ -1053,7 +1071,7 @@ def _coerce(name: str, value: str) -> Any:
         value: The raw string.
 
     Returns:
-        A ``str``, ``int``, ``bool`` or ``tuple[str, ...]``.
+        A ``str``, ``int``, ``float``, ``bool`` or ``tuple[str, ...]``.
 
     Raises:
         ValueError: When a list setting opens with ``[`` and is not a JSON array.
@@ -1072,6 +1090,5 @@ def _coerce(name: str, value: str) -> Any:
         return value.lower() == "true"
     if kind in {"bool", "int"}:
         # `1` and `0` stay ints on a bool field, which is how `RHIZA_STRICT=1` is spelled.
-        with contextlib.suppress(ValueError):
-            return int(value)
+        return _parse_number(value, decimal=kind == "int")
     return value

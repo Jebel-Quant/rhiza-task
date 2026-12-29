@@ -195,8 +195,11 @@ def workflow_status(cfg: Config) -> None:
 
     Raises:
         Skip: When no workflow's name mentions "release".
+        Failed: When ``gh`` could not list the workflows.
     """
-    listing = capture("gh", "workflow", "list", "--json", "name,id", "--jq", RELEASE_WORKFLOW_JQ, cwd=cfg.root)
+    listing = capture(
+        "gh", "workflow", "list", "--json", "name,id", "--jq", RELEASE_WORKFLOW_JQ, cwd=cfg.root, check=True
+    )
     workflow = next((line.strip() for line in listing.splitlines() if line.strip()), "")
     if not workflow:
         raise Skip("no release workflow in this repository")
@@ -227,11 +230,14 @@ def latest_release(cfg: Config) -> None:
 
     Raises:
         Skip: When the repository has published no release.
+        Failed: When ``gh`` could not list the releases.
     """
-    # The probe is `capture`, not a second `gh release view`: it is the one call whose
-    # *value* matters rather than its output, and capture returns "" for a non-zero exit,
-    # which is exactly github.mk's `if gh release view ... >/dev/null 2>&1` branch.
-    if not capture("gh", "release", "view", "--json", "tagName", "--jq", ".tagName", cwd=cfg.root):
+    # `release list` and not github.mk's `release view`, which exits 1 both for a repository
+    # without releases and for an invalid login, so the second was reported as the first
+    # (#417). The list is empty and the status 0 when there are none. Drafts and
+    # pre-releases are left out because `release view` below never shows one.
+    probe = ("--exclude-drafts", "--exclude-pre-releases", "--limit", "1", "--json", "tagName", "--jq", ".[].tagName")
+    if not capture("gh", "release", "list", *probe, cwd=cfg.root, check=True):
         raise Skip("no releases in this repository")
 
     print("[INFO] Latest release:")

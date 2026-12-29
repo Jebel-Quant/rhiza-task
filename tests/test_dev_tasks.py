@@ -331,6 +331,20 @@ class TestClean:
         assert "notes/page.md:1" in out
         assert "site/page.md" not in out
 
+    def test_todos_lists_a_marker_that_names_somebody(self, cfg: Config, capsys: pytest.CaptureFixture[str]) -> None:
+        """Go writes ``TODO(name):``, which counts; a word without a colon still does not (#418).
+
+        Args:
+            cfg: The resolved config.
+            capsys: pytest's output capture.
+        """
+        lines = ("// TODO" + "(alice): b", "// FIXME" + "(#12): d", "// HACK" + ": e", "// TODO" + " c")
+        (cfg.root / "main.go").write_text("\n".join(lines) + "\n")
+        quality.todos(cfg)
+        out = capsys.readouterr().out
+        assert "[INFO] 3 item(s) found." in out
+        assert "main.go:4" not in out
+
     def test_todos_leaves_out_cargo_s_target_folder(self, cfg: Config, capsys: pytest.CaptureFixture[str]) -> None:
         """The packaged copy of a crate is not a second TODO, and another ``target`` still counts (#376).
 
@@ -651,6 +665,41 @@ class TestBookHelpers:
             cfg.root / "docs" / "notebooks" / "beta.html",
         }
         assert all(call.kwargs["grouped"] is True for call in exports)
+
+    def test_the_export_of_a_deleted_notebook_leaves_the_docs_tree(self, cfg: Config, recorder: Recorder) -> None:
+        """What an earlier book exported is removed; a page somebody added is not (#416).
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder, which writes no file, so the exports are made here.
+        """
+        folder = cfg.path("marimo_folder")
+        folder.mkdir(parents=True)
+        for name in ("one", "two"):
+            (folder / f"{name}.py").write_text("")
+        book_tasks._export_notebooks(cfg)
+        published = cfg.root / "docs" / "notebooks"
+        for name in ("one", "two", "by-hand"):
+            (published / f"{name}.html").write_text("<html/>")
+        (folder / "two.py").unlink()
+        book_tasks._export_notebooks(cfg)
+        assert not (published / "two.html").exists()
+        assert (published / "by-hand.html").is_file()
+        assert (published / book_tasks.EXPORTED_NOTEBOOKS).read_text() == "one.html\n"
+
+    def test_the_exports_go_with_the_notebook_folder(self, cfg: Config) -> None:
+        """Without a notebook folder nothing is exported, and nothing old is published either (#416).
+
+        Args:
+            cfg: The resolved config.
+        """
+        other = Config.load(root=cfg.root, marimo_folder="gone")
+        published = cfg.root / "docs" / "notebooks"
+        published.mkdir(parents=True)
+        (published / "one.html").write_text("<html/>")
+        (published / book_tasks.EXPORTED_NOTEBOOKS).write_text("one.html\n")
+        book_tasks._export_notebooks(other)
+        assert list(published.iterdir()) == []
 
     def test_notebooks_are_exported_at_the_same_time(self, cfg: Config, monkeypatch: pytest.MonkeyPatch) -> None:
         """Two exports overlap: each waits for the other, which a plain loop never satisfies.

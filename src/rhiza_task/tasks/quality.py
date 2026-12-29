@@ -34,7 +34,9 @@ from ..spec import Failed, Guard, Skip, task
 from ..uv import TOOL_NOT_FOUND, tool, uv_run, uvx
 from . import fences
 
-TODO_PATTERN = re.compile(r"\b(TODO|FIXME|HACK):")
+TODO_PATTERN = re.compile(r"\b(TODO|FIXME|HACK)(\([^()]*\))?:")
+"""A marker with its colon, and the name or issue Go's style puts between: ``(alice)`` (#418)."""
+
 TODO_SUFFIXES = frozenset({".py", ".mk", ".sh", ".md", ".yml", ".yaml", ".toml", ".rs", ".go"})
 TODO_SKIP_DIRS = frozenset(
     {

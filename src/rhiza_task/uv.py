@@ -326,7 +326,7 @@ def tool(
     return code
 
 
-def capture(name: str, *args: str, cwd: Path) -> str:
+def capture(name: str, *args: str, cwd: Path, check: bool = False) -> str:
     """Run a tool and return its stdout, for the one recipe that needs a value back.
 
     go.mk's licence gate is that recipe: ``go-licenses check ./... --ignore "$(go list -m)"``
@@ -342,9 +342,15 @@ def capture(name: str, *args: str, cwd: Path) -> str:
         name: The executable.
         *args: Its arguments.
         cwd: Working directory.
+        check: Raise when the tool fails. For a question whose empty answer means something:
+            ``gh`` with an invalid login read as "no releases" (#417).
 
     Returns:
         Stripped stdout, or an empty string when the tool failed or is absent.
+
+    Raises:
+        Failed: When ``check`` and the tool failed or is absent, with the first line of the
+            tool's own message.
     """
     try:
         result = subprocess.run(  # noqa: S603  # nosec B603
@@ -355,6 +361,11 @@ def capture(name: str, *args: str, cwd: Path) -> str:
             errors="replace",
             check=False,
         )
-    except OSError:
+    except OSError as exc:
+        if check:
+            raise Failed(TOOL_NOT_FOUND, f"{name} not found") from exc
         return ""
+    if check and result.returncode:
+        reason = next(iter(result.stderr.strip().splitlines()), "no message")
+        raise Failed(result.returncode, f"{name} {args[0] if args else ''} failed: {reason}")
     return result.stdout.strip() if result.returncode == 0 else ""

@@ -210,8 +210,14 @@ def _matches(root: Path, pattern: str) -> list[str]:
 
     Returns:
         POSIX-style relative paths, sorted, outside hidden folders and :data:`SKIPPED_ROOTS`.
+        Empty for a pattern pathlib refuses, so that the caller reports it as matching nothing.
     """
-    relative = (p.relative_to(root) for p in root.glob(pattern) if p.is_file())
+    try:
+        relative = [p.relative_to(root) for p in root.glob(pattern) if p.is_file()]
+    except (NotImplementedError, ValueError):
+        # An absolute path raises the first and an empty one the second, and either ended
+        # `dist-check` in a traceback (#420).
+        return []
     return sorted(r.as_posix() for r in relative if not _skipped(r.parts[0]))
 
 

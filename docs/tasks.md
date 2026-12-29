@@ -306,7 +306,8 @@ exports every Marimo notebook to `docs/notebooks/*.html`, up to four at a time, 
 skips entirely without a `mkdocs.yml`. Both folders are below `docs_folder`, which has to
 name the same folder as `docs_dir` in `mkdocs.yml`. `book` lists the reports it copied in
 `.copied-by-rhiza-task` and removes those before the next copy, so a page you add to that
-folder yourself is kept.
+folder yourself is kept. It does the same for the notebooks it exported, so a deleted
+notebook leaves the book.
 
 `paper` is a prerequisite but needs no copy step, unlike `_tests/`: tectonic writes the PDF
 beside its source, and `paper_folder` (default `docs/paper`) is already inside `docs_dir`,
@@ -451,9 +452,8 @@ to lose.
 !!! warning "This is the one task this repository cannot run against itself"
     `rhiza-task` is not rhiza-managed and has no `.rhiza/` — see `CLAUDE.md` — so `update`
     skips here, and CI's `gates` job cannot dogfood it the way it does every other gate. Its
-    vectors are unit-asserted and exercised against a scratch repository, but nothing in
-    *this* repository proves `sync.py` still takes the arguments it is passed. What would is
-    a job in rhiza-claude running its scripts against this front door.
+    vectors are unit-asserted, and `ci.yml`'s `template-layer` job runs it against the real
+    sync scripts, on a throwaway managed repository.
 
 ## Release
 
@@ -492,6 +492,9 @@ tool is absent, with `--strict` for a caller who wants the hard failure instead.
 | `workflow-status` | show recent runs for the release workflow |
 | `latest-release` | show information about the latest GitHub release |
 | `whoami` | check github auth status |
+
+`workflow-status` and `latest-release` skip when the repository has no release workflow or no
+release. When `gh` itself fails, for example on an invalid login, they fail with its message.
 
 ### Docker
 
@@ -566,8 +569,7 @@ package is bumped. Two things to know:
 
 - A folder holding both `paper.tex` and `paper.md` makes `paper` and `joss` write the same
   `paper.pdf`. Keep one manuscript per folder.
-- `paper-clean` removes the output of `.tex` documents only, so it leaves `joss`'s
-  `paper.pdf` in place unless a `paper.tex` sits beside it.
+- `paper-clean` removes `joss`'s `paper.pdf` as well, when `paper.md` is in the folder.
 
 ### Presentation
 

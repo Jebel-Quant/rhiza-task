@@ -238,6 +238,13 @@ def _prune_latex_artifacts(cfg: Config, output: Path) -> None:
 COPIED_REPORTS = ".copied-by-rhiza-task"
 """The file in the published reports folder that lists what the last ``book`` put there."""
 
+EXPORTED_NOTEBOOKS = ".exported-by-rhiza-task.html"
+"""The same list for the notebook exports, in the folder they are written to (#416).
+
+It ends in ``.html`` so that git ignores it. That folder usually holds the notebooks' sources
+as well, so it is tracked, and the template ignores only ``docs/notebooks/*.html`` in it.
+"""
+
 
 def _copy_reports(cfg: Config) -> None:
     """Copy the test-report tree into the docs folder, if the gates produced one.
@@ -250,7 +257,7 @@ def _copy_reports(cfg: Config) -> None:
     """
     reports = cfg.root / "_tests"
     destination = cfg.path("docs_folder") / "reports"
-    _remove_copied_reports(destination)
+    _remove_listed(destination / COPIED_REPORTS)
     if not reports.is_dir() or not any(reports.iterdir()):
         print("[WARN] no _tests output to fold into the book")
         return
@@ -261,19 +268,18 @@ def _copy_reports(cfg: Config) -> None:
     _scrub_local_paths(cfg.root, destination)
 
 
-def _remove_copied_reports(destination: Path) -> None:
-    """Remove the reports an earlier ``book`` copied, and nothing else.
+def _remove_listed(manifest: Path) -> None:
+    """Remove the files an earlier ``book`` wrote to a folder, and nothing else.
 
     From the list that run left rather than by clearing the folder: ``docs/reports`` is a
     plausible place for pages somebody wrote, and those must survive a build.
 
     Args:
-        destination: The published reports folder, which need not exist.
+        manifest: The list, inside the folder it describes. It need not exist.
     """
-    manifest = destination / COPIED_REPORTS
     if not manifest.is_file():
         return
-    folder = destination.resolve()
+    folder = manifest.parent.resolve()
     for name in manifest.read_text(encoding="utf-8").splitlines():
         # Resolved first: the list is an ordinary file, and an entry such as `../index.md`
         # must not reach outside the folder.
@@ -355,15 +361,23 @@ def _export_notebooks(cfg: Config) -> None:
     environment, and each writes its own file. A failing export still fails the task, and
     the exports that have not started by then are dropped.
 
+    What the previous run exported goes first, for the reason :func:`_copy_reports` gives: the
+    page of a deleted notebook was published by every later build (#416).
+
     Args:
         cfg: The resolved config.
     """
+    destination = cfg.path("docs_folder") / "notebooks"
+    _remove_listed(destination / EXPORTED_NOTEBOOKS)
     folder = cfg.path("marimo_folder")
     if not folder.is_dir():
         print("[WARN] no marimo folder; skipping notebook export")
         return
-    destination = cfg.path("docs_folder") / "notebooks"
     destination.mkdir(parents=True, exist_ok=True)
+    notebooks = sorted(folder.glob("*.py"))
+    # Before the exports rather than after, so that a run which fails halfway is cleaned up too.
+    names = "".join(f"{notebook.stem}.html\n" for notebook in notebooks)
+    (destination / EXPORTED_NOTEBOOKS).write_text(names, encoding="utf-8")
 
     def export(notebook: Path) -> None:
         """Export one notebook.
@@ -389,7 +403,7 @@ def _export_notebooks(cfg: Config) -> None:
     workers = min(MAX_NOTEBOOK_EXPORTS, os.cpu_count() or 1)
     with ThreadPoolExecutor(max_workers=workers) as pool:
         # `list` because `map` is lazy about results: without it a `Failed` would be lost.
-        list(pool.map(export, sorted(folder.glob("*.py"))))
+        list(pool.map(export, notebooks))
 
 
 _NAV_KEY = re.compile(r"^nav:\s*(?:#.*)?$")

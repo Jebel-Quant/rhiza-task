@@ -382,6 +382,25 @@ def test_a_non_numeric_value_names_its_setting(tmp_path: Path, field: str, value
         Config.load(root=tmp_path, **{field: value})
 
 
+@pytest.mark.parametrize("layer", ["toml", "dotenv", "environment"])
+def test_a_decimal_floor_is_read_in_every_layer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, layer: str) -> None:
+    """``85.5`` is a floor in TOML, so it is one in the two string layers as well (#419).
+
+    Args:
+        tmp_path: The repository root.
+        monkeypatch: pytest's patcher.
+        layer: Where the setting is written.
+    """
+    if layer == "toml":
+        (tmp_path / "rhiza.toml").write_text("coverage_fail_under = 85.5\n")
+    elif layer == "dotenv":
+        (tmp_path / ".rhiza").mkdir()
+        (tmp_path / ".rhiza" / ".env").write_text("COVERAGE_FAIL_UNDER=85.5\n")
+    else:
+        monkeypatch.setenv("COVERAGE_FAIL_UNDER", "85.5")
+    assert Config.load(root=tmp_path).coverage_fail_under == 85.5
+
+
 @pytest.mark.parametrize("field", [f.name for f in fields(Config) if f.name != "root"])
 def test_a_table_given_for_a_setting_names_it(tmp_path: Path, field: str) -> None:
     """``[tool.rhiza-task.coverage_fail_under]`` is an error, not an absent setting.
@@ -431,6 +450,9 @@ def test_a_toml_value_of_the_wrong_type_names_its_setting(tmp_path: Path, line: 
         ("RHIZA_CI_OS_MATRIX", "[ubuntu-latest]", "ci_os_matrix is not a valid JSON list (got '[ubuntu-latest]')"),
         ("RHIZA_CI_OS_MATRIX", "[1]", "ci_os_matrix must be a list of text (got (1,))"),
         ("COVERAGE_FAIL_UNDER", "high", "coverage_fail_under must be a number (got 'high')"),
+        ("COVERAGE_FAIL_UNDER", "nan", "coverage_fail_under must be a number (got nan)"),
+        ("COVERAGE_FAIL_UNDER", "inf", "coverage_fail_under must be a number (got inf)"),
+        ("RHIZA_STRICT", "0.5", "strict must be true or false (got '0.5')"),
         ("RHIZA_STRICT", "yes", "strict must be true or false (got 'yes')"),
     ],
 )
