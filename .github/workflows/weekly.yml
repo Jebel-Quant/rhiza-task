@@ -28,8 +28,8 @@ on:
 jobs:
   # The complement of ci.yml's `lowest-deps`: that job pins the floors the manifest
   # declares, this one resolves the ceiling nobody has seen yet. Between them, both ends
-  # of `typer>=0.15` are actually tested -- and a break here is upstream's release, not a
-  # commit, which is why it runs on a schedule rather than on push.
+  # of each requirement's range are actually tested -- and a break here is upstream's
+  # release, not a commit, which is why it runs on a schedule rather than on push.
   dep-compat:
     name: latest compatible dependencies
     runs-on: ubuntu-latest

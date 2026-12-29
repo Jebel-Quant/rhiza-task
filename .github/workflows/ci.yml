@@ -1022,10 +1022,9 @@ jobs:
             exit 1
           fi
 
-  # The floors in pyproject.toml -- typer>=0.15, rich>=13.0, python-dotenv>=1.0 -- are a
-  # claim, and `--frozen` everywhere else means nothing tests it: the lockfile resolves
-  # typer 0.27.1 and rich 15.0.0, nine and two minor versions above what the manifest
-  # says is enough. This job is the only place those numbers are asserted.
+  # The dependency floors in pyproject.toml are a claim, and `--frozen` everywhere else means
+  # nothing tests it: the lockfile resolves versions well above what the manifest says is
+  # enough. This job is the only place those numbers are asserted.
   #
   # It used to be the one job here that called plain uv, with `--all-extras --all-groups
   # --resolution lowest-direct` spelled out twice and a comment arguing that `rhiza-task
@@ -1052,7 +1051,7 @@ jobs:
       # in the failure itself, which is the moment anyone wants them.
       #
       # Against a real manifest with real floors, which is what this job adds over
-      # `python-layer`'s scratch project: `requires-python >=3.11` is resolved here too, so
+      # `python-layer`'s scratch project: `requires-python` is resolved here too, so
       # the suite runs on the oldest interpreter the package claims to support.
       - name: Run the tests against the declared floors
         run: uv run rhiza-task test-lowest

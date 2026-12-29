@@ -163,3 +163,11 @@ def test_every_release_checkout_fetches_the_full_history() -> None:
             f"derives the version from the tags in the clone, so a shallow one publishes "
             f"`0.1.dev1+g<sha>` and reports success."
         )
+
+
+def test_no_release_step_may_fail_unnoticed() -> None:
+    """A tolerated download failure would publish a release whose package never reached PyPI (#438)."""
+    text = (_ROOT / ".github" / "workflows" / "rhiza_release.yml").read_text(encoding="utf-8")
+    assert "actions/download-artifact" in text
+    tolerant = [line for line in text.splitlines() if line.strip().startswith("continue-on-error:")]
+    assert tolerant == []

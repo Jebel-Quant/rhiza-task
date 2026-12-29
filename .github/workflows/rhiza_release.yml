@@ -37,7 +37,7 @@
 #   - Skipped if pyproject.toml doesn't exist
 #
 # 🚀 PyPI Publishing:
-#   - Skipped if no dist/ artifacts exist
+#   - Fails, and leaves the release a draft, if the built distributions cannot be downloaded
 #   - Skipped if pyproject.toml contains "Private :: Do Not Upload"
 #   - Uses Trusted Publishing (OIDC) for PyPI (no stored credentials)
 #   - For custom feeds, use PYPI_REPOSITORY_URL and PYPI_TOKEN secrets
@@ -417,13 +417,15 @@ jobs:
       - name: Generate release notes with git-cliff
         run: uvx git-cliff --latest --output RELEASE_NOTES.md
 
+      # No `continue-on-error` on the downloads here and in `pypi`: the build job always uploads
+      # both artifacts, and ignoring a failed download would publish a GitHub release whose
+      # package never reached PyPI (#438). The release stays a draft instead, and the job can be rerun.
       - name: Download SBOM artifact
         # Downloads sbom.cdx.json and sbom.cdx.xml into sbom/ directory
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: sbom
           path: sbom
-        continue-on-error: true
 
       - name: Download dist artifact
         # Brings in provenance.intoto.jsonl (and the built distributions) staged
@@ -432,7 +434,6 @@ jobs:
         with:
           name: dist
           path: dist
-        continue-on-error: true
 
       - name: Create GitHub Release with artifacts
         uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1.21.0
@@ -472,21 +473,14 @@ jobs:
         with:
           name: dist
           path: dist
-        # Continue if dist folder is not found. Don't fail the job.
-        continue-on-error: true
 
-      - name: Check if dist contains artifacts and not marked as private
+      - name: Check that the package is not marked as private
         id: check_dist
         run: |
-          if [[ ! -d dist ]]; then
-            echo "::warning::No folder dist/. Skipping PyPI publish."
+          if grep "Private :: Do Not Upload" pyproject.toml; then
             echo "should_publish=false" >> "$GITHUB_OUTPUT"
           else
-            if grep -R "Private :: Do Not Upload" pyproject.toml; then
-              echo "should_publish=false" >> "$GITHUB_OUTPUT"
-            else
-              echo "should_publish=true" >> "$GITHUB_OUTPUT"
-            fi
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
           fi
           cat "$GITHUB_OUTPUT"
 
