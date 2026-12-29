@@ -318,7 +318,10 @@ def _scrub_local_paths(root: Path, destination: Path) -> None:
     """
     # `Path.home()` rather than $HOME: on Windows the variable is often unset, and the
     # masking has to be harmless there rather than crash.
-    masks = ((str(root), "."), (str(Path.home()), "~"))
+    #
+    # A folder that is itself the filesystem root is left out: masking `/` rewrites every URL and
+    # closing tag in the report, and a container run under an arbitrary user id has HOME=/ (#405).
+    masks = [(str(path), mask) for path, mask in ((root, "."), (Path.home(), "~")) if path != path.parent]
     for path in sorted(destination.rglob("*")):
         if not path.is_file() or not path.name.endswith(SCRUBBED_SUFFIXES):
             continue
@@ -392,6 +395,12 @@ def _export_notebooks(cfg: Config) -> None:
 _NAV_KEY = re.compile(r"^nav:\s*(?:#.*)?$")
 """The ``nav:`` mapping's own line: top-level, so no leading whitespace."""
 
+_NAV_LINK = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:|/")
+"""A target that is a link and not a page: anything with a scheme, or an absolute path.
+
+``mailto:`` and ``/api/`` were looked up in the built book and reported missing (#406).
+"""
+
 _NAV_SCALAR = r"""(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^\s"'#](?:[^:#]|:(?=\S)|(?<=\S)#)*)"""
 """A YAML scalar: double-quoted, single-quoted or plain.
 
@@ -460,13 +469,13 @@ def _nav_target(item: str) -> str | None:
 
     Returns:
         The target, or None for a line that names no file -- a nested key with no ``- ``, a
-        section header carrying no value, or an external URL.
+        section header carrying no value, or a link.
     """
     match = _NAV_ITEM.match(item)
     if match is None:
         return None
     target = (match["value"] if match["colon"] else match["first"]) or ""
-    if "://" in target:
+    if _NAV_LINK.match(target.strip("\"'")):
         return None
     return target.strip().strip("\"'") or None
 

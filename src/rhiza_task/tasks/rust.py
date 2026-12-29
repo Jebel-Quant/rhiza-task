@@ -45,6 +45,9 @@ The same name the Python layer's SBOM has, so the release workflow attaches one 
 every layer -- the root package's, in a workspace with one.
 """
 
+NEXTEST_NO_TESTS = 4
+"""nextest's exit status when no test was selected."""
+
 MANIFEST = Guard(file="Cargo.toml", reason="no Cargo.toml")
 """What every Rust gate is guarded on.
 
@@ -137,12 +140,20 @@ def test(cfg: Config) -> None:
     for a package with no library, so a crate that is only a binary, which is what ``cargo
     init`` creates, could never pass this gate (#359).
 
+    The other way round, a library tested by doctests alone passes: nextest, which does not
+    see them, fails it for having no tests (#404). A crate with neither still fails.
+
     Args:
         cfg: The resolved config.
+
+    Raises:
+        Failed: When nextest fails, or finds no test and there is no doctest either.
     """
     reports = cfg.root / "_tests"
     reports.mkdir(parents=True, exist_ok=True)
-    tool("cargo", "nextest", "run", "--all-targets", *cfg.cargo_flags, cwd=cfg.root)
+    code = tool("cargo", "nextest", "run", "--all-targets", *cfg.cargo_flags, cwd=cfg.root, check=False)
+    if code and not (code == NEXTEST_NO_TESTS and _lists_doctests(cfg)):
+        raise Failed(code, "cargo nextest failed")
     if not _has_doctests(cfg):
         print("[INFO] no library target with doctests; skipping them")
         return
@@ -536,6 +547,22 @@ def _package_flags(flags: Sequence[str], locked: bool) -> list[str]:
     """
     kept = [flag for flag in flags if flag not in ("--release", "-r")]
     return ["--locked", *kept] if locked and "--locked" not in kept else kept
+
+
+def _lists_doctests(cfg: Config) -> bool:
+    """Say whether there is at least one doctest, by asking cargo to list them.
+
+    Unlike :func:`_has_doctests`, which says whether cargo would look for any: every library
+    answers yes to that.
+
+    Args:
+        cfg: The resolved config.
+
+    Returns:
+        True when cargo lists one. False when it lists none, or refuses for want of a library.
+    """
+    listing = capture("cargo", "test", "--doc", *cfg.cargo_flags, "--", "--list", cwd=cfg.root)
+    return any(line.endswith(": test") for line in listing.splitlines())
 
 
 def _has_doctests(cfg: Config) -> bool:

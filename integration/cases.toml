@@ -291,6 +291,16 @@ status = "ok"
 output = ["1 test run: 1 passed", "no library target with doctests"]
 tools = ["cargo"]
 
+# nextest exits 4 when it finds no test, and it does not look at doctests (#404).
+[[case]]
+id = "rust-test-doctests-only"
+task = "rust:test"
+fixture = "rust/doctests"
+flags = ["--strict"]
+status = "ok"
+output = ["test result: ok. 1 passed"]
+tools = ["cargo"]
+
 # As go-coverage: ran nowhere before #253, and checked by the file it writes.
 [[case]]
 id = "rust-coverage"
