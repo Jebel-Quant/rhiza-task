@@ -81,6 +81,21 @@ updates:
     commit-message:
       prefix: "build"
 
+  # The seven tools the Go layer's `go-tools` installs. They are `tool` directives in a go.mod
+  # that exists only so this ecosystem can read them (jebel-quant/rhiza#2029).
+  #
+  # Not grouped, unlike everything above: each tool decides a Go gate's verdict, so a bump that
+  # turns a gate red has to name the tool that did it. The limit is seven so none waits.
+  - package-ecosystem: gomod
+    directory: /src/rhiza_task/tasks/gotools
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+    open-pull-requests-limit: 7
+    commit-message:
+      prefix: "build"
+
 # Pins dependabot cannot reach, all reviewed by hand. Recorded here rather
 # than only at the call sites, because this is the file a reader consults to learn what is
 # and is not automated -- and silence here would read as "everything is covered".
@@ -112,9 +127,6 @@ updates:
 #   * The tools a workflow starts with `uvx`, besides ruff: radon and mypy in ci.yml,
 #     git-cliff and cyclonedx-bom in rhiza_release.yml. No ecosystem reads a version out of a `run:` line.
 #     radon and mypy must equal the defaults above, which tests/test_safeguards.py checks.
-#   * `GO_TOOLS` in src/rhiza_task/tasks/go.py, the seven tools `go-tools` installs. The
-#     `gomod` ecosystem reads a go.mod, not a string in Python, and each tool decides a Go
-#     gate's verdict, so a bump is a deliberate edit (jebel-quant/rhiza#2029).
 #   * `JOSS_IMAGE` in src/rhiza_task/tasks/paper.py, the inara image `joss` runs. The
 #     `docker` ecosystem reads Dockerfiles and compose files, not a string in Python, and
 #     the reason it is pinned at all is the tectonic one: the image decides what the PDF

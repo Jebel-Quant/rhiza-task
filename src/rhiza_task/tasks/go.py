@@ -15,6 +15,7 @@ whatever the developer's ``GOPATH`` happens to be.
 from __future__ import annotations
 
 import math
+import re
 import shutil
 
 # The one call below is a fixed argument vector, and `shell=True` appears nowhere -- which is what
@@ -30,23 +31,55 @@ from ..uv import capture, tool
 from .quality import install_hooks
 from .reports import cobertura_files, cyclonedx_documents
 
-GO_TOOLS = (
-    "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0",
-    "golang.org/x/vuln/cmd/govulncheck@v1.11.0",
-    "github.com/google/go-licenses@v1.6.0",
-    "github.com/boumenot/gocover-cobertura@v1.6.0",
-    "github.com/mgechev/revive@v1.18.0",
-    "github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.12.0",
-    "github.com/fzipp/gocyclo/cmd/gocyclo@v0.6.0",
-)
+GO_TOOLS_MODULE = Path(__file__).parent / "gotools" / "go.mod"
+"""Where the versions of the Go tools are written.
+
+A ``go.mod`` and not a tuple here, because it is the one form dependabot can raise: its
+``gomod`` ecosystem reads the ``tool`` directives and opens a pull request per release.
+Nothing builds this module. ``go install pkg@version`` resolves each tool on its own, so the
+``// indirect`` lines are only what ``go mod tidy`` needs to keep the file valid.
+"""
+
+
+def _pinned_tools(manifest: str) -> tuple[str, ...]:
+    """Return the ``go install`` argument of each ``tool`` directive.
+
+    A tool is named by its package and a version by its module, so each package takes the
+    version of the longest required module path that contains it.
+
+    Args:
+        manifest: The text of a ``go.mod`` with a ``tool`` block.
+
+    Returns:
+        One ``package@version`` per tool, in file order.
+
+    Raises:
+        ValueError: If there is no ``tool`` block, or no required module contains a tool.
+    """
+    block = re.search(r"^tool \(\n(.*?)^\)", manifest, re.MULTILINE | re.DOTALL)
+    if block is None:
+        msg = "no tool block in the Go tools module"
+        raise ValueError(msg)
+    versions = dict(re.findall(r"^\s*(?:require )?(\S+) (v\S+)", manifest, re.MULTILINE))
+    specs = []
+    for package in block[1].split():
+        owners = [module for module in versions if f"{package}/".startswith(f"{module}/")]
+        if not owners:
+            msg = f"no required module provides {package}"
+            raise ValueError(msg)
+        specs.append(f"{package}@{versions[max(owners, key=len)]}")
+    return tuple(specs)
+
+
+GO_TOOLS = _pinned_tools(GO_TOOLS_MODULE.read_text(encoding="utf-8"))
 """What ``go-tools`` installs, as go.mk lists them, plus ``gocyclo``.
 
 ``gocyclo`` is the one go.mk never listed: ``complexity`` needs it (#245).
 
 Each names an exact version (jebel-quant/rhiza#2029), for the reason ``ty_version`` in
 :mod:`rhiza_task.config` gives: a tool release must not change a gate's verdict on an
-unchanged repository. go.mk held them at ``latest`` and left pinning to the template, which
-has now asked for it.
+unchanged repository. To add a tool, run ``go get -tool <package>@<version>`` and
+``go mod tidy`` next to :data:`GO_TOOLS_MODULE`.
 
 A tool already in ``bin/`` is not reinstalled, so a bump here reaches a fresh checkout, CI
 included, and an existing one once its ``bin/`` is cleared.
