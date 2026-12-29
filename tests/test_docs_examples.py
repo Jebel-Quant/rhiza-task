@@ -99,6 +99,36 @@ class TestDocsExamples:
         fences = fence_checker._fences("d.md", '```python title="a.py"\nx = 1\n```\n\n```\nplain\n```\n')
         assert [f.language for f in fences] == ["python", ""]
 
+    @pytest.mark.parametrize(
+        ("text", "line"),
+        [
+            pytest.param("```pip install x```\n\n```python\nx = (\n```\n", 4, id="after a code span"),
+            pytest.param("``` python\nx = (\n```\n", 2, id="a space before the language"),
+            pytest.param("~~~python\nx = (\n~~~\n", 2, id="tildes"),
+            pytest.param("````python\nx = (\n````\n", 2, id="four backticks"),
+        ],
+    )
+    def test_finds_every_way_markdown_writes_a_fence(self, text: str, line: int) -> None:
+        """A broken example is reported however its fence is spelled (#384).
+
+        Args:
+            text: A markdown page with one python fence that does not parse.
+            line: The line the violation is on.
+        """
+        violations = fence_checker._syntax_violations(fence_checker._fences("d.md", text))
+        assert [v.split(": ")[0] for v in violations] == [f"d.md:{line}"]
+
+    @pytest.mark.parametrize(("outer", "inner"), [("````", "```"), ("~~~", "```"), ("```", "~~~")])
+    def test_a_fence_inside_another_is_content(self, outer: str, inner: str) -> None:
+        """A page showing how to write a fence does not have that fence checked.
+
+        Args:
+            outer: The marker of the enclosing fence.
+            inner: The marker of the fence it shows.
+        """
+        text = f"{outer}markdown\n{inner}python\nx = (\n{inner}\n{outer}\n\n```toml\na = 1\n```\n"
+        assert [f.language for f in fence_checker._fences("d.md", text)] == ["markdown", "toml"]
+
     def test_reports_a_python_fence_that_does_not_parse(self) -> None:
         """A malformed python fence is a violation, and a mere fragment is not.
 
