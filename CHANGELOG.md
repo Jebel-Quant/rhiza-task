@@ -1,5 +1,70 @@
 # Changelog
 
+## [1.20.0] - 2026-12-29
+
+> ⚠️ **Upgrade note.** This release needs Python 3.11.4 and typer 0.16. Several gates also reject
+> what used to pass -- the check working, not a regression. `docs-examples` checks fences it used
+> to miss (`~~~`, a space before the language, in lists and in block quotes) and fails on a fence
+> that is never closed. `rhiza-test` and `test-pyproject` run pytest-rhiza 0.9.0, which refuses,
+> for example, a `pyproject.toml` without dependency groups; the `pytest-rhiza` setting keeps an
+> older one. `test`, `coverage`, `test-lowest` and `hypothesis-test` run suites named `*_test.py`.
+> `audit` runs under the project's Python and can report advisories it missed, but leaves out
+> extras and groups that `uv-sync-args` does not select. Go `coverage` no longer rounds up to the
+> floor. `book` fails when `site_dir` in `mkdocs.yml` differs from `book_output`. Outside the
+> gates, `clean`, `docker-clean`, `doctor`, `workflow-status` and `latest-release` now fail on
+> errors they used to pass over.
+>
+> Three more change what runs: the Go tools are pinned and always run from `bin/`, `serve` listens
+> on localhost only, and `book` writes reports and notebooks below `docs_folder`, which must match
+> `docs_dir` in `mkdocs.yml`. To defer all of it, pin `rhiza-task<1.20` -- but in 1.19.0 and
+> earlier `clean` can delete files that git tracks in `build/` or `dist/` (#358), and `serve`
+> listens on every network interface (#436).
+
+### 🚀 Features
+
+- Fail book when the site is built outside book_output (#360) (#366)
+- Pin the Go gate tools (Jebel-Quant/rhiza#2029) (#370)
+- Run test suites named *_test.py (#371) (#377)
+- Check every python fence markdown renders (#384) (#392)
+- Fail on unclosed fences and on Go coverage just below the floor (#402, #403) (#408)
+- Check fences in lists and block quotes in docs-examples (#410) (#414)
+- Audit under the project's Python, and run the pinned Go tools (#430-#434) (#435)
+- Run the pytest-rhiza 0.9.0 checks by default (#451)
+
+### 🐛 Bug Fixes
+
+- Keep build artifacts that git tracks in clean (#358) (#364)
+- Run Rust doctests only where a target has them (#359) (#365)
+- Read .python-version the way uv does (#361) (#367)
+- Stop todos following symlinks (#362) (#368)
+- Handle non-ASCII text outside UTF-8 locales (#363) (#369)
+- Drop outdated reports from the book and follow docs_folder (#372) (#378)
+- Keep print and summary lines in one piece (#373) (#379)
+- Tell an unknown task from a KeyError inside a task (#374) (#380)
+- Skip serve when there is no built book (#375) (#381)
+- Leave cargo's target folder out of todos (#376) (#382)
+- Correct seven quality findings in tasks, cli and docs (#383, #385-#390) (#399)
+- Correct five quality findings in tasks and the uv layer (#400, #401, #404-#406) (#407)
+- Stop clean deleting tracked files when git fails, and two output defects (#409, #411, #412) (#413)
+- Drop deleted notebooks from book, report gh failures, and four smaller defects (#415-#420) (#421)
+- Ignore every go.work module in license, keep benchmarks out of stress, and five smaller defects (#422-#428) (#429)
+- Serve on localhost only, need Python 3.11.4, and four smaller defects (#436) (#437)
+- Keep a release a draft when its files cannot be downloaded, and three smaller defects (#438-#441) (#442)
+
+### 📚 Documentation
+
+- Correct the notes on the paper, manual pins and the gates job (#448) (#449)
+
+### 🧪 Testing
+
+- Compare the docs, workflows and import layers with the code, and correct the docs and the paper (#443) (#444)
+- Fail when a limit, pin, CI step or task contract is loosened, and run all under --strict (#445) (#446)
+- Fail when no test notices a changed operator in src (#445) (#447)
+
+### 💼 Other
+
+- Bump python-dotenv from 1.2.4 to 1.2.5 in the python group (#450)
+
 ## [1.19.0] - 2026-12-28
 
 > ⚠️ **Upgrade note.** Three changes reject what used to pass -- the check working, not a
