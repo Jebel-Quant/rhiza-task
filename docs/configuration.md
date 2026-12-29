@@ -97,8 +97,8 @@ setting decides how it is read.
 value a task will actually see:
 
 ```bash
-uvx rhiza-task@1.19.0 print coverage_fail_under
-uvx rhiza-task@1.19.0 print COVERAGE_FAIL_UNDER   # either spelling
+uvx rhiza-task@1.20.0 print coverage_fail_under
+uvx rhiza-task@1.20.0 print COVERAGE_FAIL_UNDER   # either spelling
 ```
 
 Field names are the lowercased make variables, so the mapping to what a consumer already
@@ -110,7 +110,7 @@ In the two string-valued layers, an empty value **leaves the layer below it alon
 than resolving to `""`:
 
 ```bash
-RHIZA_CI_OS_MATRIX= uvx rhiza-task@1.19.0 ci-os-matrix   # still the default
+RHIZA_CI_OS_MATRIX= uvx rhiza-task@1.20.0 ci-os-matrix   # still the default
 ```
 
 That is make's `$(or ...)` rule, and the reusable workflows depend on it: `rhiza_ci.yml`
@@ -321,7 +321,7 @@ layers = ["rust"]
 ```
 
 ```bash
-RHIZA_LAYERS=rust uvx rhiza-task@1.19.0 test
+RHIZA_LAYERS=rust uvx rhiza-task@1.20.0 test
 ```
 
 ## No `+=` successor, and none needed
