@@ -659,7 +659,9 @@ def _shell_violations(fences: list[Fence], bash: str, scratch: Path) -> list[str
         checked = subprocess.run(  # noqa: S603  # nosec B603
             [bash, "-n", str(script)],
             capture_output=True,
-            text=True,
+            # Not the locale's encoding: bash quotes the broken line, whatever is in it (#412).
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
         if checked.returncode:

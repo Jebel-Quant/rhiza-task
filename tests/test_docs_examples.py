@@ -191,6 +191,34 @@ class TestDocsExamples:
             quality.docs_examples(cfg)
         assert "docs/guide.md:3: fence is never closed" in capsys.readouterr().out
 
+    def test_bash_s_message_is_decoded_as_utf_8(self, cfg: Config, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Bash quotes the broken line, and the locale's encoding may not hold it (#412).
+
+        Args:
+            cfg: The resolved config.
+            monkeypatch: pytest's patcher.
+        """
+        decoding: list[tuple[object, object]] = []
+
+        def fake_run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            """Record how the output is to be decoded.
+
+            Args:
+                argv: The argument vector.
+                **kwargs: The keyword arguments.
+
+            Returns:
+                A completed process that found nothing wrong.
+            """
+            decoding.append((kwargs.get("encoding"), kwargs.get("errors")))
+            return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+        monkeypatch.setattr(fence_checker.shutil, "which", lambda _name: "/bin/bash")
+        monkeypatch.setattr(fence_checker.subprocess, "run", fake_run)
+        self._docs(cfg, "guide.md", "```bash\necho ok\n```\n")
+        quality.docs_examples(cfg)
+        assert decoding == [("utf-8", "replace")]
+
     def test_reports_a_python_fence_that_does_not_parse(self) -> None:
         """A malformed python fence is a violation, and a mere fragment is not.
 

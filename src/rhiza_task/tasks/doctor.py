@@ -126,7 +126,8 @@ def doctor(cfg: Config) -> None:
         output = subprocess.run(  # noqa: S603  # nosec B603
             [path, "--version"],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         ).stdout
         version = parse_version(output)

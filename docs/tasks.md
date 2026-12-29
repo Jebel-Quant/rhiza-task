@@ -348,6 +348,7 @@ book, for example when there is no `mkdocs.yml`, it skips.
 | `setup` | — | run the repository's own environment setup hook |
 
 `clean` keeps a folder such as `build/` or `dist/` when git tracks files in it, and says so.
+When git cannot answer, `clean` fails and deletes nothing.
 
 `setup` runs a repo-owned `local-setup.sh` at the repository root, and **every layer's
 `install` names it as a prerequisite** — so it reaches local `make test`, CI and a
