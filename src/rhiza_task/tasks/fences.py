@@ -247,11 +247,12 @@ def _verdict(cfg: Config, scan: Scan, broken: list[str], yaml_ran: bool) -> None
 # ```python title="x", and an opening fence this pattern failed to match would have its
 # *closing* fence read as the next opening one, cascading the misparse through the rest of
 # the file. Matching any fence line and keeping only the first word cannot do that.
-DOC_FENCE_OPEN = re.compile(r"^(?P<indent>[ \t]*)```(?P<language>[^`\s]*)(?P<flags>.*)")
-
-# A closing fence carries nothing but backticks. A bare ``` therefore matches both patterns,
-# which is why :func:`_fences` tracks state instead of classifying lines independently.
-DOC_FENCE_CLOSE = re.compile(r"^[ \t]*```[ \t]*$")
+#
+# The one line that looks like a fence and is not has a backtick after the marker, as
+# ```pip install x``` does: that is a code span, and reading it as a fence swallowed the next
+# real one (#384). Tildes have no such rule. A bare marker both opens and closes, which is why
+# :func:`_fences` tracks state instead of classifying lines independently.
+DOC_FENCE_OPEN = re.compile(r"^[ \t]*(?P<marker>`{3,}(?=[^`]*$)|~{3,})[ \t]*(?P<language>\S*)(?P<flags>.*)")
 
 # `bash` and `sh` only. `console` and `shell-session` are excluded on purpose: their content
 # is a transcript -- prompts, output and all -- so `bash -n` would reject the very thing that
@@ -449,10 +450,8 @@ def _fences(path: str, text: str) -> list[Fence]:
     what makes those compile -- without it every fence inside an admonition is an
     ``IndentationError``, which would be a finding against this checker rather than the docs.
 
-    Nested fences are not handled, and cannot be: distinguishing them needs the four-backtick
-    form, which no file in this repository uses. If one appears, its inner fence closes the
-    outer block early and the languages reported go wrong -- visible in the inventory line
-    rather than silent, which is the reason that line prints a per-language count.
+    A fence inside another is content, not an example of its own. The outer one has the longer
+    marker, or the other character, and only its own kind closes it: see :func:`_closes`.
 
     Args:
         path: Repository-relative path, stored on each returned fence.
@@ -463,6 +462,7 @@ def _fences(path: str, text: str) -> list[Fence]:
     """
     fences: list[Fence] = []
     language: str | None = None
+    marker = ""
     start = 0
     skip = False
     body: list[str] = []
@@ -471,14 +471,29 @@ def _fences(path: str, text: str) -> list[Fence]:
             opening = DOC_FENCE_OPEN.match(line)
             if opening:
                 language, start, body = opening.group("language").lower(), number, []
+                marker = opening.group("marker")
                 skip = SKIP_FLAG in opening.group("flags").split()
             continue
-        if DOC_FENCE_CLOSE.match(line):
+        if _closes(line, marker):
             fences.append(Fence(path, start, language, textwrap.dedent("\n".join(body)), skip))
             language = None
             continue
         body.append(line)
     return fences
+
+
+def _closes(line: str, marker: str) -> bool:
+    """Say whether a line ends the fence that ``marker`` opened.
+
+    Args:
+        line: A line inside the fence.
+        marker: The backticks or tildes of the opening line.
+
+    Returns:
+        True when the line holds nothing but the same character, at least as many times.
+    """
+    text = line.strip()
+    return len(text) >= len(marker) and set(text) == {marker[0]}
 
 
 def _readme_fences(cfg: Config) -> list[Fence]:
