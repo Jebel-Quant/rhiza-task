@@ -241,6 +241,11 @@ def test_ci_runs_the_documented_checks() -> None:
         assert set(re.findall(r"uv run rhiza-task (.+)", block)) == ran, page
 
 
+def test_ci_declares_the_release_flow() -> None:
+    """Without the declaration, pytest-rhiza skips its check that bumpversion never commits or tags."""
+    assert re.search(r'^      RHIZA_RELEASE_FLOW: "1"$', job(CI, "gates"), re.MULTILINE)
+
+
 def test_ci_covers_every_system_and_supported_python() -> None:
     """A Python the package says it supports is one the tests run on."""
     matrix = job(CI, "test")

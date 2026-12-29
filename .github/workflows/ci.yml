@@ -223,6 +223,11 @@ jobs:
   gates:
     name: the gates this package applies to others
     runs-on: ubuntu-latest
+    # Since 0.9.0 pytest-rhiza checks that bumpversion neither commits nor tags only where the
+    # rhiza release flow is declared. This repository releases with it but has no
+    # `.rhiza/template.yml` to say so, and without this line the check skips.
+    env:
+      RHIZA_RELEASE_FLOW: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
