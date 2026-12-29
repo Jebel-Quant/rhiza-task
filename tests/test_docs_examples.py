@@ -129,6 +129,50 @@ class TestDocsExamples:
         text = f"{outer}markdown\n{inner}python\nx = (\n{inner}\n{outer}\n\n```toml\na = 1\n```\n"
         assert [f.language for f in fence_checker._fences("d.md", text)] == ["markdown", "toml"]
 
+    @pytest.mark.parametrize(
+        ("page", "line"),
+        [
+            pytest.param("1. ```python\n   x = (\n   ```\n2. Done.\n", 2, id="numbered"),
+            pytest.param("- ~~~python\n  x = (\n  ~~~\n", 2, id="bullet"),
+            pytest.param("> ```python\n> x = (\n> ```\n", 2, id="quote"),
+            pytest.param(">```python\n>x = (\n>```\n", 2, id="quote without spaces"),
+            pytest.param("> - ```python\n>   x = (\n>   ```\n", 2, id="list in a quote"),
+            pytest.param("- > ```python\n  > x = (\n  > ```\n", 2, id="quote in a list"),
+            pytest.param("> ```python\n> x = (\n\nText.\n", 2, id="ended by its quote"),
+            pytest.param("1. ```text\n   a\n   ```\n\n```python\nx = (\n```\n", 6, id="the fence after a list"),
+        ],
+    )
+    def test_reads_fences_in_lists_and_block_quotes(
+        self, cfg: Config, capsys: pytest.CaptureFixture[str], page: str, line: int
+    ) -> None:
+        """They were missed, and with them the next fence, whose markers then paired up wrongly (#410).
+
+        Args:
+            cfg: The resolved config.
+            capsys: pytest's output capture.
+            page: The page, with one broken example.
+            line: The line it breaks on.
+        """
+        self._docs(cfg, "guide.md", page)
+        with pytest.raises(Failed, match=r"^1 broken example"):
+            quality.docs_examples(cfg)
+        out = capsys.readouterr().out
+        assert f"docs/guide.md:{line}: python fence does not parse" in out
+        assert "fence is never closed" not in out
+
+    def test_a_sound_page_with_a_fence_on_a_list_line_passes(
+        self, cfg: Config, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Its closing line was taken for an opening one, and reported as never closed (#410).
+
+        Args:
+            cfg: The resolved config.
+            capsys: pytest's output capture.
+        """
+        self._docs(cfg, "guide.md", "1. ```python\n   x = 1\n   ```\n2. Done.\n\n> ```python\n> y = 2\n> ```\n")
+        quality.docs_examples(cfg)
+        assert "2 fence(s): 2 checked" in capsys.readouterr().out
+
     @pytest.mark.parametrize("language", ["python", "text", ""])
     def test_fails_on_a_fence_that_is_never_closed(
         self, cfg: Config, capsys: pytest.CaptureFixture[str], language: str

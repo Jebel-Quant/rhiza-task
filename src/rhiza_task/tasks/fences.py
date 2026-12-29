@@ -254,7 +254,13 @@ def _verdict(cfg: Config, scan: Scan, broken: list[str], yaml_ran: bool) -> None
 # ```pip install x``` does: that is a code span, and reading it as a fence swallowed the next
 # real one (#384). Tildes have no such rule. A bare marker both opens and closes, which is why
 # :func:`_fences` tracks state instead of classifying lines independently.
-DOC_FENCE_OPEN = re.compile(r"^[ \t]*(?P<marker>`{3,}(?=[^`]*$)|~{3,})[ \t]*(?P<language>\S*)(?P<flags>.*)")
+#
+# Block quotes and list markers may come first, as in ``1. ```bash``. Missing those took the
+# closing line for an opening one, which hid the next real fence or failed a sound page (#410).
+DOC_FENCE_OPEN = re.compile(
+    r"^(?P<containers>(?:[ \t]*(?:>|(?:[-*+]|\d{1,9}[.)])(?=[ \t])))*)"
+    r"[ \t]*(?P<marker>`{3,}(?=[^`]*$)|~{3,})[ \t]*(?P<language>\S*)(?P<flags>.*)"
+)
 
 # `bash` and `sh` only. `console` and `shell-session` are excluded on purpose: their content
 # is a transcript -- prompts, output and all -- so `bash -n` would reject the very thing that
@@ -404,7 +410,7 @@ class Fence:
         skip: Whether the info string carries :data:`SKIP_FLAG`. Honoured by the pycon check
             alone, which is the one that executes; defaulted so a fence built by hand is an
             ordinary one.
-        closed: Whether a closing marker was found before the end of the file.
+        closed: Whether a closing marker, or the end of its block quote, ended it.
     """
 
     path: str
@@ -472,16 +478,50 @@ def _fences(path: str, text: str) -> list[Fence]:
     start = 0
     body: list[str] = []
     for number, line in enumerate(text.splitlines(), start=1):
-        if opening is None:
+        content = _content(line, opening)
+        if content is None:
+            fences += _still_open(path, start, opening, body)
             opening, start, body = DOC_FENCE_OPEN.match(line), number, []
-        elif _closes(line, opening["marker"]):
+        elif opening is not None and _closes(content, opening["marker"]):
             fences.append(_fence(path, start, opening, body))
             opening = None
         else:
-            body.append(line)
-    if opening is not None:
-        fences.append(_fence(path, start, opening, body, closed=False))
-    return fences
+            body.append(content)
+    return fences + _still_open(path, start, opening, body)
+
+
+def _content(line: str, opening: re.Match[str] | None) -> str | None:
+    """Return a line of the open fence without the block quote markers in front of it.
+
+    Args:
+        line: The line.
+        opening: The match that opened the fence, or None when none is open.
+
+    Returns:
+        The content, or None when the line is in no fence: none is open, or its quote has ended.
+    """
+    if opening is None:
+        return None
+    quote = re.match(rf"(?:[ \t]*>[ \t]?){{{opening['containers'].count('>')}}}", line)
+    return line[quote.end() :] if quote else None
+
+
+def _still_open(path: str, line: int, opening: re.Match[str] | None, body: list[str]) -> list[Fence]:
+    """Return the fence that has not met its closing marker, if there is one.
+
+    In a block quote that is sound markdown: the fence ends with the quote, and what follows
+    is shown as text. Anywhere else it is an error, see :func:`_unclosed_violations`.
+
+    Args:
+        path: Repository-relative path.
+        line: The opening line's number.
+        opening: The match that opened the fence, or None when none is open.
+        body: The lines after it.
+
+    Returns:
+        That fence, or nothing.
+    """
+    return [_fence(path, line, opening, body, closed=">" in opening["containers"])] if opening else []
 
 
 def _fence(path: str, line: int, opening: re.Match[str], body: list[str], closed: bool = True) -> Fence:
@@ -492,7 +532,7 @@ def _fence(path: str, line: int, opening: re.Match[str], body: list[str], closed
         line: The opening line's number.
         opening: What :data:`DOC_FENCE_OPEN` matched there.
         body: The lines after it.
-        closed: Whether a closing marker ended it.
+        closed: Whether something ended it.
 
     Returns:
         The fence, dedented.
