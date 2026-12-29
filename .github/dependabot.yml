@@ -58,7 +58,7 @@ updates:
     commit-message:
       prefix: "build"
 
-  # pyproject.toml and uv.lock. The floors here (`typer>=0.15`, `rich>=13.0`,
+  # pyproject.toml and uv.lock. The floors here (`typer>=0.16`, `rich>=13.0`,
   # `python-dotenv>=1.0`) are asserted by ci.yml's `lowest-deps` job and the ceiling by
   # weekly.yml's `dep-compat`, so both ends of every range already have a gate -- what was
   # missing is anything that *moves* the lockfile between them.

@@ -239,7 +239,7 @@ def coverage(cfg: Config) -> Measured | None:
 def test_lowest(cfg: Config) -> None:
     """Run the suite with every direct dependency resolved to its declared floor.
 
-    A declared floor is a claim -- ``typer>=0.15`` says the package works with typer 0.15 --
+    A declared floor is a claim -- ``typer>=0.16`` says the package works with typer 0.16 --
     and ``--frozen`` everywhere else means nothing reads it back: the lock file resolves
     whatever is newest, so a floor can be years stale while every gate stays green.
 
