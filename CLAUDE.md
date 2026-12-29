@@ -396,8 +396,8 @@ Three more came from asking what could get worse without a build failing (#445):
   case does not list under `leaves`, and runs the cases marked `repeat` twice.
 
 They check names and values, not sentences. A paragraph that explains something wrongly still
-needs a reader, and `docs/paper/paper.tex` is compared with nothing, which is why it quotes
-settings and no measured counts.
+needs a reader. In `docs/paper/paper.tex` only the table of limits is compared, by
+`tests/test_safeguards.py`, which is why the paper quotes settings and no measured counts.
 
 ## The coverage floor is 100, and it is load-bearing
 
@@ -431,8 +431,8 @@ an integer in this sentence would be one more measured figure with nothing readi
   CLI smoke step because the suite stubs every subprocess and so never starts the CLI.
 - **`lint`** — `ruff check` and `ruff format --check`, both halves always running.
 - **`gates`** — the dogfood `uv run rhiza-task all --strict`, plus the gates deliberately outside
-  `all`: `complexity`, `docs-examples` and `test-pyproject`. The last is outside it for a
-  different reason than the other two — `rhiza-test` already runs pytest-rhiza's pyproject
+  `all`: `coverage`, `complexity`, `docs-examples` and `test-pyproject`. The last is outside it
+  for a different reason than the others — `rhiza-test` already runs pytest-rhiza's pyproject
   checks, so this is the same assertions at higher verbosity — and looking redundant is how
   it came to run nowhere at all until #152. Its `--pyargs` selection is its own, and nothing
   else would notice it breaking. `test-minimal` runs there too, under `--strict`, as the

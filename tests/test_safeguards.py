@@ -192,17 +192,43 @@ def test_every_workflow_uses_one_uv() -> None:
     assert len(versions) == 1
 
 
-def test_every_tool_a_workflow_runs_has_a_version() -> None:
-    """``uvx tool`` takes the newest, so the same commit can pass today and fail tomorrow."""
-    bare = set()
+def workflow_tools() -> set[str]:
+    """List what the workflows start with ``uvx``.
+
+    Returns:
+        Each tool as written, with its version if it has one.
+    """
+    tools = set()
     for path in WORKFLOWS:
         for line in path.read_text(encoding="utf-8").splitlines():
             if line.lstrip().startswith("#") or not (command := re.search(r"\buvx (.+)", line)):
                 continue
             words = re.sub(r"--(with|python) (\"[^\"]*\"|\S+) ", "", command[1]).removeprefix("--from ").split()
-            if not re.search(r"[@=<>]", words[0]):
-                bare.add(words[0])
-    assert bare == UNPINNED_IN_CI
+            tools.add(words[0].strip("'"))
+    return tools
+
+
+def test_every_tool_a_workflow_runs_has_a_version() -> None:
+    """``uvx tool`` takes the newest, so the same commit can pass today and fail tomorrow."""
+    assert {tool for tool in workflow_tools() if not re.search(r"[@=<>]", tool)} == UNPINNED_IN_CI
+
+
+def test_every_manual_pin_is_on_the_list() -> None:
+    """Dependabot reads no ``run:`` line, so its file says which versions a person raises (#448)."""
+    listed = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    notes = listed[listed.index("#   * ") :]
+    pinned = {re.split(r"[@=<>]", tool)[0] for tool in workflow_tools() - UNPINNED_IN_CI}
+    assert pinned >= {"ruff", "radon", "git-cliff"}, "the scan no longer sees the commands"
+    assert {name for name in pinned if not re.search(rf"\b{name}\b", notes)} == set()
+
+
+def test_the_gates_job_is_described_in_full() -> None:
+    """CLAUDE.md names what the job runs, and left ``coverage`` out for a while (#448)."""
+    guide = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    entry = re.search(r"^- \*\*`gates`\*\*.*?(?=^- \*\*`)", guide, re.MULTILINE | re.DOTALL)
+    assert entry
+    tasks = {command.split()[0] for command in re.findall(r"uv run rhiza-task (.+)", job(CI, "gates"))}
+    assert {task for task in tasks - {"all"} if f"`{task}`" not in entry[0]} == set()
 
 
 def test_ci_runs_the_documented_checks() -> None:
