@@ -333,8 +333,8 @@ jobs:
         run: |
           printf "[INFO] Generating SBOM in CycloneDX format...\n"
           # Note: uvx caches the tool environment, so the second call is fast
-          uvx --from 'cyclonedx-bom>=7.0.0' cyclonedx-py environment --pyproject pyproject.toml --of JSON -o sbom.cdx.json
-          uvx --from 'cyclonedx-bom>=7.0.0' cyclonedx-py environment --pyproject pyproject.toml --of XML -o sbom.cdx.xml
+          uvx --from 'cyclonedx-bom>=7,<8' cyclonedx-py environment --pyproject pyproject.toml --of JSON -o sbom.cdx.json
+          uvx --from 'cyclonedx-bom>=7,<8' cyclonedx-py environment --pyproject pyproject.toml --of XML -o sbom.cdx.xml
           printf "[INFO] SBOM generation complete\n"
           printf "Generated files:\n"
           ls -lh sbom.cdx.*
@@ -415,7 +415,7 @@ jobs:
           version: "0.14.0"
 
       - name: Generate release notes with git-cliff
-        run: uvx git-cliff --latest --output RELEASE_NOTES.md
+        run: uvx git-cliff@2.14.2 --latest --output RELEASE_NOTES.md
 
       # No `continue-on-error` on the downloads here and in `pypi`: the build job always uploads
       # both artifacts, and ignoring a failed download would publish a GitHub release whose

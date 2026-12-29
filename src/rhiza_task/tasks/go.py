@@ -418,8 +418,11 @@ def _cobertura(cfg: Config, profile: Path, target: Path) -> None:
         target: Where to write the Cobertura XML.
 
     Raises:
-        Failed: When the conversion exits non-zero.
+        Failed: When there is no profile to convert, or the conversion exits non-zero.
     """
+    # `go test` passing without a profile was a traceback from the `open` below (#445).
+    if not profile.is_file():
+        raise Failed(1, f"go test wrote no {COVERAGE_PROFILE}")
     converter = _tool_path(cfg, "gocover-cobertura")
     print(f"[INFO] writing {target.name}")
     with profile.open("rb") as source, target.open("wb") as out:

@@ -1,5 +1,4 @@
-# This file is part of the jebel-quant/rhiza repository
-# (https://github.com/jebel-quant/rhiza).
+# Started as a copy of jebel-quant/rhiza's ruff.toml. Locally owned since: nothing syncs it.
 #
 # Maximum line length for the entire project
 line-length = 120
@@ -133,9 +132,8 @@ line-ending = "auto"
 # typer.Option, which is how the CLI's help text and flag names are declared. There is no
 # alternative spelling, so B008 cannot be satisfied here without abandoning the framework.
 "src/rhiza_task/cli.py" = ["B008"]
-# All test code, wherever it lives (project suite under tests/, smoke tests under
-# .rhiza/tests/, and their bundle copies under bundles/). This glob subsumes the
-# project suite; tests/**/*.py below adds project-suite-only allowances on top.
+# All test code: the suite under tests/ and the test files of the integration fixtures.
+# tests/**/*.py below adds allowances for the suite alone.
 "**/tests/**/*.py" = [
     "ANN",   # tests prioritize readability and fixtures over strict annotation coverage
     "S101",  # assert is the test idiom
@@ -143,21 +141,7 @@ line-ending = "auto"
     "S607",  # partial executable paths (git, make) are intentional in test drivers
     "ARG",   # pytest fixtures are requested by name for their side effects, not always read
 ]
-# The installed checks. They are test code, but they no longer live under a `tests/`
-# directory — they ship inside the package so they can be installed — so the glob above
-# does not reach them. Same allowances, same reasons.
-#
-# NOTE: this repo is not yet rhiza-managed. Once it is, ruff.toml becomes template-owned
-# and this entry has to either land upstream or be held here by an `exclude:` entry in
-# .rhiza/template.yml. Recorded in README.md under "still to decide".
-"src/pytest_rhiza/checks/*.py" = [
-    "ANN",   # tests prioritize readability and fixtures over strict annotation coverage
-    "S101",  # assert is the test idiom
-    "S603",  # the checks drive git/bash/python via subprocess with fixed argument lists
-    "S607",  # partial executable paths (git, bash) are intentional
-    "ARG",   # pytest fixtures are requested by name for their side effects, not always read
-]
-# Project test suite only — allowances the synced .rhiza/tests should not inherit
+# The suite alone, not the fixtures' test files.
 "tests/**/*.py" = [
     "RUF002",  # docstrings quote prose with typographic unicode (e.g. en dash)
     "RUF012",  # pytest class attributes are conventionally bare mutables, not ClassVar
@@ -167,15 +151,4 @@ line-ending = "auto"
 # their own `noqa` with the reason, one per call, rather than a file-wide allowance.
 "integration/*.py" = [
     "S101",  # assert is the test idiom
-]
-# Marimo notebooks - allow flexible coding patterns for interactive exploration
-"**/notebooks/*.py" = [
-    "ANN",     # notebooks prioritize interactive readability over strict annotation coverage
-    "D100",    # No module docstring - marimo requires `import marimo` as the first statement
-    "N803",    # Allow non-lowercase variable names in notebooks
-    "S101",    # Allow assert statements in notebooks
-    "PLC0415", # Allow imports not at top-level in notebooks
-    "B018",    # Allow useless expressions in notebooks
-    "RUF001",  # Allow ambiguous unicode in notebooks
-    "RUF002",  # Allow ambiguous unicode in notebooks
 ]

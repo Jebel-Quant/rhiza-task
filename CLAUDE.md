@@ -383,6 +383,18 @@ the next drift is a failing test rather than a finding:
   commit, a read-only default token, and no tag name, branch name or event text inside a
   `run:` script, where it would be executed. Pass such text through `env:`.
 
+Three more came from asking what could get worse without a build failing (#445):
+
+- `tests/test_safeguards.py`: the limits, ruff families, tool pins, CI steps and release order
+  are as strict as they were. A gate stays green when its own setting is loosened, so
+  **loosening one means changing the expected value here in the same commit, and saying why.**
+- `tests/test_every_task.py`: every registered task ends in a message, never a traceback, when
+  its tool is missing, fails, or succeeds and writes nothing. A new task gets all three without
+  being added. It is the one test file that runs the real `uv.py`, over a stand-in for
+  `subprocess`, and it also fails for a tool that is provisioned without a version.
+- `integration/test_cases.py` fails when a task leaves a file that git does not ignore and the
+  case does not list under `leaves`, and runs the cases marked `repeat` twice.
+
 They check names and values, not sentences. A paragraph that explains something wrongly still
 needs a reader, and `docs/paper/paper.tex` is compared with nothing, which is why it quotes
 settings and no measured counts.
@@ -418,7 +430,7 @@ an integer in this sentence would be one more measured figure with nothing readi
   deliberate**, as the assertion that the shell dependency is gone, and the job carries a
   CLI smoke step because the suite stubs every subprocess and so never starts the CLI.
 - **`lint`** — `ruff check` and `ruff format --check`, both halves always running.
-- **`gates`** — the dogfood `uv run rhiza-task all`, plus the gates deliberately outside
+- **`gates`** — the dogfood `uv run rhiza-task all --strict`, plus the gates deliberately outside
   `all`: `complexity`, `docs-examples` and `test-pyproject`. The last is outside it for a
   different reason than the other two — `rhiza-test` already runs pytest-rhiza's pyproject
   checks, so this is the same assertions at higher verbosity — and looking redundant is how

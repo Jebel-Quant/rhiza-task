@@ -182,3 +182,19 @@ def test_exemptions_give_a_reason(entry: dict[str, Any]) -> None:
         entry: One ``[[exempt]]`` row.
     """
     assert entry.get("reason", "").strip()
+
+
+@pytest.mark.parametrize("layer", ["python", "go", "rust"])
+def test_every_layer_keeps_the_shared_contract(layer: str) -> None:
+    """A real run in each layer proves what a workflow relies on without knowing the language.
+
+    The coverage and SBOM paths are read by the book and by a release, and ``complexity`` has
+    to fail as well as pass, or a ceiling that never reaches the tool would look the same.
+
+    Args:
+        layer: The language layer.
+    """
+    written = {(case["task"], name) for case in CASES if case["status"] == "ok" for name in case.get("files", [])}
+    assert (f"{layer}:coverage", "_tests/coverage.xml") in written
+    assert (f"{layer}:sbom", "sbom.cdx.json") in written
+    assert {case["status"] for case in CASES if case["task"] == f"{layer}:complexity"} == {"ok", "failed"}

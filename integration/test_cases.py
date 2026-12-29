@@ -2,11 +2,15 @@
 
 Each case copies its fixture (and optional overlay) into a fresh temporary directory,
 commits it to a throwaway git repository, runs ``python -m rhiza_task <task> --root <dir>``,
-and then asserts three things about what happened:
+and then asserts four things about what happened:
 
 - the summary row for the task carries the expected status;
 - the exit code agrees with it -- zero for ``ok`` and ``skipped``, non-zero for ``failed``;
-- every ``output`` substring appears, and every ``files`` pattern matches a non-empty file.
+- every ``output`` substring appears, and every ``files`` pattern matches a non-empty file;
+- nothing else is left behind: ``git status`` shows only what the case lists under ``leaves``.
+
+A case with ``repeat`` runs its task twice first, because the second run meets the first
+one's reports, builds and caches, and has to end the same way (#445).
 
 The copy is what lets a fixture live in this repository at all. A ``go.mod`` or
 ``Cargo.toml`` at the root of *this* checkout would change which layers it resolves to, but
@@ -35,6 +39,10 @@ HERE = Path(__file__).parent
 FIXTURES = HERE / "fixtures"
 CASES_FILE = HERE / "cases.toml"
 
+# What a consumer ignores, which the fixtures mostly do not say themselves. This repository's
+# own list stands in for it, so a new output has to be ignored here or named by its case.
+IGNORED = HERE.parent / ".gitignore"
+
 # How long one case may take. `rust:all` compiles cargo-nextest, cargo-llvm-cov, cargo-deny
 # and the rest on a cold runner, which is the slowest thing here by a distance.
 TIMEOUT_SECONDS = 3600
@@ -57,6 +65,8 @@ class Case:
         files: Glob patterns, relative to the fixture root, that must each match a
             non-empty file once the task has run.
         tools: Executables the case needs on PATH.
+        leaves: Paths the task may add or change that git does not ignore.
+        repeat: Run the task twice, and expect the same of the second run.
     """
 
     id: str
@@ -69,6 +79,8 @@ class Case:
     output: tuple[str, ...] = ()
     files: tuple[str, ...] = ()
     tools: tuple[str, ...] = ()
+    leaves: tuple[str, ...] = ()
+    repeat: bool = False
 
     @property
     def layer(self) -> str:
@@ -99,6 +111,8 @@ def load_cases() -> list[Case]:
             output=tuple(row.get("output", ())),
             files=tuple(row.get("files", ())),
             tools=tuple(row.get("tools", ())),
+            leaves=tuple(row.get("leaves", ())),
+            repeat=row.get("repeat", False),
         )
         for row in rows
     ]
@@ -155,6 +169,22 @@ def run(case: Case, root: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
+def leftovers(root: Path) -> set[str]:
+    """List what differs from the committed fixture, apart from ignored files.
+
+    Args:
+        root: The fixture, after its task has run.
+
+    Returns:
+        Paths relative to ``root``, untracked, changed and deleted alike.
+    """
+    vector = ["git", "-c", f"core.excludesFile={IGNORED}", "status", "--porcelain", "-z", "--untracked-files=all"]
+    listed = subprocess.run(  # noqa: S603 - a fixed vector
+        vector, cwd=root, stdout=subprocess.PIPE, encoding="utf-8", check=True
+    )
+    return {entry[3:] for entry in listed.stdout.split("\0") if entry}
+
+
 def summary_status(output: str, task: str) -> str | None:
     """Return the status on a task's summary row, as the CLI prints it.
 
@@ -197,6 +227,9 @@ def test_case(case: Case, tmp_path: Path, request: pytest.FixtureRequest) -> Non
 
     root = tmp_path / "project"
     build(case, root)
+    if case.repeat:
+        first = run(case, root)
+        assert summary_status(first.stdout, case.task) == case.status, f"first run\n{first.stdout}"
     result = run(case, root)
     shown = f"\n--- output of {case.task} ---\n{result.stdout}"
 
@@ -210,3 +243,5 @@ def test_case(case: Case, tmp_path: Path, request: pytest.FixtureRequest) -> Non
     for pattern in case.files:
         found = [path for path in root.glob(pattern) if path.is_file() and path.stat().st_size > 0]
         assert found, f"no non-empty file matches {pattern!r}{shown}"
+    unexpected = leftovers(root) - set(case.leaves)
+    assert not unexpected, f"left behind {sorted(unexpected)}{shown}"
