@@ -1,0 +1,15 @@
+version = 1
+revision = 5
+requires-python = ">=3.11"
+conflicts = [[
+    { package = "auditdemo", extra = "new" },
+    { package = "auditdemo", extra = "old" },
+]]
+
+[[package]]
+name = "auditdemo"
+version = "0.1.0"
+source = { virtual = "." }
+
+[package.metadata]
+provides-extras = ["new", "old"]

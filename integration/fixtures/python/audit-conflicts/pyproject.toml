@@ -1,0 +1,17 @@
+# `python/audit` with two extras that cannot be installed together. Both are empty, so there
+# is still nothing an advisory can name.
+[project]
+name = "auditdemo"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+new = []
+old = []
+
+[tool.uv]
+conflicts = [[{ extra = "new" }, { extra = "old" }]]
+
+[tool.rhiza-task]
+uv-sync-args = ["--extra", "new"]

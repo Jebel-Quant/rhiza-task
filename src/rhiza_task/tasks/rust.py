@@ -538,6 +538,10 @@ def _package_flags(flags: Sequence[str], locked: bool) -> list[str]:
     source, and is the same file either way. cargo also refuses a repeated ``--locked``, which
     is what a repository that sets it for every command used to get (#349).
 
+    The flags that select packages are left out too, because ``dist-check`` selects them itself:
+    ``--workspace`` won over its ``-p`` and packaged the ``publish = false`` members as well,
+    which failed (#433). ``--exclude`` goes with it, since cargo refuses it on its own.
+
     Args:
         flags: The configured ``cargo_flags``.
         locked: Whether to add ``--locked``, because there is a ``Cargo.lock`` to hold to.
@@ -545,7 +549,13 @@ def _package_flags(flags: Sequence[str], locked: bool) -> list[str]:
     Returns:
         The flags to pass.
     """
-    kept = [flag for flag in flags if flag not in ("--release", "-r")]
+    kept = [
+        flag
+        for before, flag in zip(("", *flags), flags, strict=False)
+        if flag not in ("--release", "-r", "--workspace", "--all", "--exclude")
+        and not flag.startswith("--exclude=")
+        and before != "--exclude"
+    ]
     return ["--locked", *kept] if locked and "--locked" not in kept else kept
 
 

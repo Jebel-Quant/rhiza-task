@@ -837,10 +837,10 @@ class TestGoGates:
         """
         assert re.fullmatch(r"[^@]+@v\d+\.\d+\.\d+", spec)
 
-    def test_a_tool_on_path_is_preferred(
+    def test_the_pinned_tool_runs_whatever_is_on_path(
         self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """``bin/`` fills gaps; it does not shadow a tool the developer already has.
+        """A tool of the same name on PATH may be any version, so ``bin/`` wins (#434).
 
         Args:
             module: A Go module root.
@@ -849,7 +849,7 @@ class TestGoGates:
         """
         monkeypatch.setattr(go_tasks.shutil, "which", lambda name: f"/usr/local/bin/{name}")
         go_tasks.security(Config.load(root=module))
-        assert recorder.calls[-1].tool == "govulncheck"
+        assert recorder.calls[-1].tool == str(module / "bin" / "govulncheck")
 
     def test_install_without_go_says_where_to_get_it(self, module: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         """A missing toolchain is a failure with an address, as the Rust layer does it.
@@ -882,38 +882,30 @@ class TestGoGates:
         assert "no go.mod" in capsys.readouterr().out
         assert recorder.calls == []
 
-    def test_typecheck_vets_then_lints(self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_typecheck_vets_then_lints(self, module: Path, recorder: Recorder) -> None:
         """The compiler already type-checks, so this layer's ``typecheck`` is vet plus lint.
 
         Args:
             module: A Go module root.
             recorder: The command recorder.
-            monkeypatch: pytest's patcher.
         """
-        monkeypatch.setattr(go_tasks.shutil, "which", lambda name: f"/usr/local/bin/{name}")
         go_tasks.typecheck(Config.load(root=module))
         assert [(c.tool, c.flags) for c in recorder.calls] == [
             ("go", ["vet", "./..."]),
-            ("golangci-lint", ["run"]),
+            (str(module / "bin" / "golangci-lint"), ["run"]),
         ]
 
-    def test_typecheck_passes_the_configured_go_flags(
-        self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_typecheck_passes_the_configured_go_flags(self, module: Path, recorder: Recorder) -> None:
         """``go_flags`` reaches vet, before the pattern that ends its flags (#342).
 
         Args:
             module: A Go module root.
             recorder: The command recorder.
-            monkeypatch: pytest's patcher.
         """
-        monkeypatch.setattr(go_tasks.shutil, "which", lambda name: f"/usr/local/bin/{name}")
         go_tasks.typecheck(Config.load(root=module, go_flags=("-tags=integration",)))
         assert recorder.find("go").flags == ["vet", "-tags=integration", "./..."]
 
-    def test_docs_coverage_sets_the_exit_status(
-        self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_docs_coverage_sets_the_exit_status(self, module: Path, recorder: Recorder) -> None:
         """Undocumented exports are revive's job, and ``-set_exit_status`` makes it a gate.
 
         Without that flag revive prints its findings and exits 0, which is a report rather
@@ -922,11 +914,9 @@ class TestGoGates:
         Args:
             module: A Go module root.
             recorder: The command recorder.
-            monkeypatch: pytest's patcher.
         """
-        monkeypatch.setattr(go_tasks.shutil, "which", lambda name: f"/usr/local/bin/{name}")
         go_tasks.docs_coverage(Config.load(root=module))
-        assert recorder.find("revive").flags == ["-config", "revive.toml", "-set_exit_status", "./..."]
+        assert recorder.calls[-1].flags == ["-config", "revive.toml", "-set_exit_status", "./..."]
 
     def test_a_failed_cobertura_conversion_propagates_its_status(
         self, module: Path, monkeypatch: pytest.MonkeyPatch
@@ -952,19 +942,16 @@ class TestGoGates:
 class TestLayerComplexity:
     """``go:complexity`` and ``rust:complexity``: ``complexity_max`` outside Python (#245)."""
 
-    def test_go_runs_gocyclo_over_the_ceiling(
-        self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_go_runs_gocyclo_over_the_ceiling(self, module: Path, recorder: Recorder) -> None:
         """The whole module goes to gocyclo, with ``complexity_max`` as its ``-over``.
 
         Args:
             module: A Go module root.
             recorder: The command recorder.
-            monkeypatch: pytest's patcher.
         """
-        monkeypatch.setattr(go_tasks.shutil, "which", lambda name: f"/usr/local/bin/{name}")
         go_tasks.complexity(Config.load(root=module, complexity_max=12))
-        call = recorder.find("gocyclo")
+        call = recorder.calls[-1]
+        assert call.tool == str(module / "bin" / "gocyclo")
         assert call.kind == "tool"
         assert call.flags == ["-over", "12", "."]
 

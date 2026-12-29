@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from collections.abc import Sequence
 from pathlib import Path
 
 from ..config import Config
@@ -517,6 +518,14 @@ def security(cfg: Config) -> None:
 
 AUDIT_REQUIREMENTS = "_tests/audit-requirements.txt"
 
+SELECTING_FLAGS = frozenset(
+    {"--all-extras", "--all-groups", "--all-packages", "--no-default-groups", "--no-dev", "--only-dev"}
+)
+"""The ``uv sync`` flags without a value that choose what is installed."""
+
+SELECTING_OPTIONS = frozenset({"--extra", "--no-extra", "--group", "--no-group", "--only-group", "--package"})
+"""The ones that take a value, as the next argument or after ``=``."""
+
 
 @task(
     "audit",
@@ -547,6 +556,15 @@ def audit(cfg: Config) -> None:
     refuses an editable requirement, so the task failed whatever was locked (#350). What the
     members themselves depend on is still exported.
 
+    The extras and groups are the ones ``install`` selects, not always all of them: uv refuses
+    to export extras that a project declares as conflicting (#432). ``--no-hashes``, because
+    with hashes pip wants one for every requirement and a git dependency has none, so nothing
+    was audited at all (#431). pip-audit now lists such a dependency as skipped.
+
+    pip-audit runs under the project's Python. It reads the environment markers in the export
+    for its own interpreter, and ``uvx`` picks any: on 3.14, a vulnerable dependency marked
+    ``python_version < "3.13"`` was left out of a 3.12 project's audit without a word (#430).
+
     pip-audit is provisioned with ``uvx`` rather than declared, for the reason ``yaml`` in
     ``docs-examples`` is: a runtime dependency is an install cost every consumer pays on
     every invocation, for a task most never run.
@@ -559,16 +577,35 @@ def audit(cfg: Config) -> None:
     uv(
         "export",
         "--frozen",
-        "--all-extras",
-        "--all-groups",
+        *_selection(cfg.uv_sync_args),
         "--no-emit-workspace",
+        "--no-hashes",
         "--format",
         "requirements-txt",
         "-o",
         AUDIT_REQUIREMENTS,
         cwd=cfg.root,
     )
-    uvx("pip-audit", "-r", AUDIT_REQUIREMENTS, cwd=cfg.root)
+    uvx("pip-audit", "-r", AUDIT_REQUIREMENTS, python=cfg.python_version, cwd=cfg.root)
+
+
+def _selection(flags: Sequence[str]) -> list[str]:
+    """Return the ``uv sync`` flags that choose dependencies, which ``uv export`` takes as well.
+
+    The others, such as ``--no-install-project``, say how to install and are refused there.
+
+    Args:
+        flags: The configured ``uv_sync_args``.
+
+    Returns:
+        The selecting flags among them, in order, each with its value.
+    """
+    kept: list[str] = []
+    for position, flag in enumerate(flags):
+        if flag in SELECTING_FLAGS or flag.split("=", 1)[0] in SELECTING_OPTIONS:
+            # An option written without `=` has its value in the next argument.
+            kept += flags[position : position + (2 if flag in SELECTING_OPTIONS else 1)]
+    return kept
 
 
 @task("deps", "run deptry over the contributed folders", section="Python", layer="python", needs=("install",))

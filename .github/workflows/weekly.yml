@@ -86,10 +86,11 @@ jobs:
       # versions this repository has not pinned and miss the ones it has. `--all-extras
       # --all-groups` because a vulnerable test-only dependency still executes in CI, and
       # `--no-emit-workspace` drops rhiza-task itself, which is the thing being audited rather
-      # than an input to the audit.
+      # than an input to the audit. `--no-hashes` as in the task: with hashes, one git
+      # dependency would fail the whole audit (#431).
       - name: Export the locked dependency set
         run: >
-          uv export --frozen --all-extras --all-groups --no-emit-workspace
+          uv export --frozen --all-extras --all-groups --no-emit-workspace --no-hashes
           --format requirements-txt -o requirements.txt
 
       # This is the same scan as `rhiza-task audit` (#247), the same export and the same
@@ -99,8 +100,11 @@ jobs:
       # gains an ignore-list setting, this step should become a call to it. `uvx` rather
       # than a dependency, as in the task: it keeps pip-audit out of the manifest that
       # `lowest-deps` has to resolve.
+      #
+      # `--python` because pip-audit reads the environment markers for its own interpreter: on
+      # a newer one, what only this repository's Python needs would go unaudited (#430).
       - name: Audit them against the advisory database
-        run: uvx pip-audit -r requirements.txt
+        run: uvx --python "$(cat .python-version)" pip-audit -r requirements.txt
 
   # The README carries six badges and a dozen links -- to PyPI, to sibling repos, to the
   # uv and Ruff endpoints -- and docs/ adds eleven files of prose linking outward again.

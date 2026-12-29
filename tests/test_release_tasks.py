@@ -193,6 +193,11 @@ class TestRustDistCheck:
         rust_tasks.dist_check(Config.load(root=crate, cargo_flags=("--release", "--locked", "-r")))
         assert _runs(recorder, "cargo") == [["package", "-p", "demo", "--locked"]]
 
+    def test_the_task_selects_the_packages_itself(self) -> None:
+        """``--workspace`` would package the unpublished members too, whatever ``-p`` says (#433)."""
+        flags = ("--workspace", "--exclude", "tools", "--all", "--exclude=other", "--all-features")
+        assert rust_tasks._package_flags(flags, locked=False) == ["--all-features"]
+
     def test_unpublished_packages_are_left_out(
         self, crate: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -328,10 +333,10 @@ class TestGoReleaseTasks:
             recorder: The command recorder.
             monkeypatch: pytest's patcher.
         """
-        monkeypatch.setattr(go_tasks.shutil, "which", lambda name: f"/usr/local/bin/{name}")
         monkeypatch.setattr(go_tasks, "tool", _writing(recorder.make("tool"), (module / "sbom.cdx.json", _SBOM)))
         assert go_tasks.sbom(Config.load(root=module)) == Measured(1, "SBOM")
-        assert recorder.calls[-1].args == ("cyclonedx-gomod", "mod", "-json", "-output", "sbom.cdx.json")
+        tool = str(module / "bin" / "cyclonedx-gomod")
+        assert recorder.calls[-1].args == (tool, "mod", "-json", "-output", "sbom.cdx.json")
 
     def test_go_tools_provisions_the_sbom_generator(self) -> None:
         """Sbom's tool is installed the way every other Go tool is."""

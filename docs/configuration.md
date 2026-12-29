@@ -218,7 +218,7 @@ not a property of the repository:
 
 | setting | default | what |
 |---|---|---|
-| `cargo_flags` | `()` | extra flags for every cargo command that compiles the crate, e.g. `--locked`, `--release` or `--all-features`. `dist-check` leaves out `--release`, which `cargo package` refuses. `--profile` is not usable here: nextest reads it as its own setting |
+| `cargo_flags` | `()` | extra flags for every cargo command that compiles the crate, e.g. `--locked`, `--release` or `--all-features`. `dist-check` leaves out `--release`, which `cargo package` refuses, and `--workspace` and `--exclude`, because it selects the publishable crates itself. `--profile` is not usable here: nextest reads it as its own setting |
 | `go_flags` | `()` | extra flags for the go commands that compile the module, e.g. `-tags=integration`: `go test`, `go vet`, `go build` and `go list ./...`. The other tools, such as golangci-lint and govulncheck, do not get them |
 | `go_test_flags` | `("-race", "-shuffle=on")` | the Go idiom for a CI run — `-shuffle=on` catches tests that depend on declaration order |
 
@@ -262,7 +262,7 @@ $(CURDIR))` cannot be spelled as a dataclass default, and keeping it empty keeps
 
 | setting | default | what |
 |---|---|---|
-| `uv_sync_args` | `("--all-extras", "--all-groups")` | what `install` passes to `uv sync` |
+| `uv_sync_args` | `("--all-extras", "--all-groups")` | what `install` passes to `uv sync`. `audit` checks the extras and groups it selects |
 | `ci_os_matrix` | `("ubuntu-latest",)` | feeds `ci-os-matrix` |
 | `deploy_pages` | `true` | whether rhiza's reusable book workflow publishes to GitHub Pages |
 | `pytest_rhiza` | pinned to a tag | the `rhiza-test` provider — a gate that moves under you is not a gate |
