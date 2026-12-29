@@ -664,11 +664,19 @@ jobs:
         env:
           GH_PAT: not-a-real-token
 
-      # Immediately after, so the image it removes is one this run built. `docker rmi` is
-      # `check=False` in the task -- removing an image that was never built is the expected
-      # state of a clean target -- so this asserts the vector parses, not that it found work.
+      # Immediately after, so the image it removes is one this run built. Twice, because the
+      # second run finds no image, which the task tolerates, and then once without a daemon,
+      # which it must not: that used to report `ok` (#425).
       - name: rhiza-task docker-clean
-        run: uv run rhiza-task docker-clean --root "$RUNNER_TEMP/bundle"
+        run: |
+          set -euo pipefail
+          uv run rhiza-task docker-clean --root "$RUNNER_TEMP/bundle"
+          test -z "$(docker images --quiet bundle:latest)"
+          uv run rhiza-task docker-clean --strict --root "$RUNNER_TEMP/bundle"
+          if DOCKER_HOST=tcp://127.0.0.1:1 uv run rhiza-task docker-clean --root "$RUNNER_TEMP/bundle"; then
+            echo "::error::docker-clean passed without a docker daemon"
+            exit 1
+          fi
 
       # The default image name comes from the folder, and docker refuses capitals and spaces
       # that a folder may have (#341). `inspect` asserts the name docker was given, and the

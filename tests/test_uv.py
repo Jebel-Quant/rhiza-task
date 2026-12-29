@@ -221,9 +221,9 @@ def test_extra_environment_is_merged(spy: list[dict[str, object]], tmp_path: Pat
         spy: The subprocess spy.
         tmp_path: Working directory.
     """
-    uv_module.uv_run("pytest", cwd=tmp_path, env={"PYTEST_HTML_TITLE": "Hypothesis tests"})
+    uv_module.uv_run("pytest", cwd=tmp_path, env={"RHIZA_DOCTEST_FOLDERS": "src"})
     env = spy[0]["env"]
-    assert env["PYTEST_HTML_TITLE"] == "Hypothesis tests"
+    assert env["RHIZA_DOCTEST_FOLDERS"] == "src"
     assert "PATH" in env
 
 

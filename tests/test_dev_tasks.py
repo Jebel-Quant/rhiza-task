@@ -52,6 +52,8 @@ class TestDoctor:
             return subprocess.CompletedProcess(argv, 0, stdout=versions.get(name, ""), stderr="")
 
         monkeypatch.setattr(doctor_module.subprocess, "run", fake_run)
+        # A developer's own override would otherwise be what these tests look up.
+        monkeypatch.delenv("RHIZA_UV_BIN", raising=False)
         return versions
 
     def test_passes_when_everything_is_current(
@@ -117,6 +119,25 @@ class TestDoctor:
         del tools["git"]
         with pytest.raises(Failed, match="git"):
             doctor_module.doctor(cfg)
+
+    def test_checks_the_uv_the_tasks_would_run(
+        self, cfg: Config, tools: dict[str, str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """``RHIZA_UV_BIN`` is asked, not PATH, whether or not PATH has a uv as well (#426).
+
+        Args:
+            cfg: The resolved config.
+            tools: The faked tool versions.
+            monkeypatch: pytest's patcher.
+            capsys: pytest's output capture.
+        """
+        monkeypatch.setenv("RHIZA_UV_BIN", "pinned-uv")
+        with pytest.raises(Failed, match="uv"):
+            doctor_module.doctor(cfg)
+        assert "RHIZA_UV_BIN=pinned-uv is not an executable" in capsys.readouterr().out
+        tools["pinned-uv"] = "uv 0.10.0"
+        doctor_module.doctor(cfg)
+        assert "0.10.0" in capsys.readouterr().out
 
     def test_unparseable_version_fails_rather_than_passing(self, cfg: Config, tools: dict[str, str]) -> None:
         """A tool that prints no version is not assumed to be fine.
@@ -798,7 +819,7 @@ class TestExtrasGuards:
         assert "pytest-benchmark==5.3.1" in call.kwargs["withs"]
 
     def test_stress_runs_only_marked_tests(self, cfg: Config, recorder: Recorder) -> None:
-        """The stress gate selects by marker, not by folder alone.
+        """The stress gate selects by marker, and leaves the benchmarks folder uncollected (#423).
 
         Args:
             cfg: The resolved config.
@@ -808,7 +829,7 @@ class TestExtrasGuards:
 
         (cfg.path("tests_folder") / "stress").mkdir()
         extras.stress(cfg)
-        assert recorder.find("pytest").flags[1:3] == ["-m", "stress"]
+        assert recorder.find("pytest").flags[1:4] == ["-m", "stress", "--ignore=tests/benchmarks"]
 
 
 class TestHookInstall:

@@ -95,7 +95,6 @@ def hypothesis_test(cfg: Config) -> None:
         "--html=_tests/hypothesis/report.html",
         cwd=cfg.root,
         withs=("pytest", "hypothesis", "pytest-html"),
-        env={"PYTEST_HTML_TITLE": "Hypothesis tests"},
         check=False,
     )
     _outcome(code, nothing="no hypothesis/property tests collected", failed="property tests failed")
@@ -112,6 +111,10 @@ def hypothesis_test(cfg: Config) -> None:
 def stress(cfg: Config) -> None:
     """Run the stress-marked tests.
 
+    The benchmarks folder is left out, as in ``hypothesis-test``: pytest imports every file
+    before it looks at markers, and a benchmark may import ``pytest_benchmark``, which only
+    ``benchmark`` provisions. That failed this task, and ``book`` with it (#423).
+
     Args:
         cfg: The resolved config.
 
@@ -125,6 +128,7 @@ def stress(cfg: Config) -> None:
         "-v",
         "-m",
         "stress",
+        f"--ignore={cfg.tests_folder}/benchmarks",
         "--tb=short",
         "--html=_tests/stress/report.html",
         cwd=cfg.root,

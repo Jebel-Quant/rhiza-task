@@ -20,7 +20,7 @@ import re
 
 from ..config import Config
 from ..spec import Guard, Skip, task
-from ..uv import tool
+from ..uv import capture, tool
 
 SECTION = "Docker"
 
@@ -165,12 +165,20 @@ def docker_run(cfg: Config) -> None:
 def docker_clean(cfg: Config) -> None:
     """Delete the image, tolerating its absence.
 
-    ``check=False`` is docker.mk's ``2>/dev/null || true``: removing an image that was
-    never built is the expected state of a clean target, not a failure.
+    Removing an image that was never built is the expected state of a clean target, not a
+    failure. docker.mk said so with ``2>/dev/null || true``, which also passed when docker
+    could not be reached at all (#425). So docker is asked for the image first: the answer is
+    empty when there is none, and only a failure to answer is a failure.
 
     Args:
         cfg: The resolved config.
+
+    Raises:
+        Failed: When docker cannot be asked, or refuses to remove the image.
     """
     tag = f"{image_name(cfg)}:latest"
+    if not capture("docker", "image", "ls", "--quiet", tag, cwd=cfg.root, check=True):
+        print(f"[INFO] no image {tag}; nothing to remove")
+        return
     print(f"[INFO] removing {tag}")
-    tool("docker", "rmi", tag, cwd=cfg.root, check=False)
+    tool("docker", "rmi", tag, cwd=cfg.root)

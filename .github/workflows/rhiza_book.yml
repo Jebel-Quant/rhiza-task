@@ -158,7 +158,9 @@ jobs:
         with:
           egress-policy: audit
 
+      # No `continue-on-error`, which this step had from upstream: a failed deployment left the
+      # run green and the old book online (#424). It blocks no pull request, because this job
+      # runs only on the default branch.
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
-        continue-on-error: true
