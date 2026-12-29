@@ -76,8 +76,8 @@ def _bin(name: str, env_var: str) -> str:
         env_var: The override variable, e.g. ``RHIZA_UV_BIN``.
 
     Returns:
-        An absolute path when one is found, else the bare name so the OS reports the
-        failure with its own message.
+        An absolute path when one is found, else the bare name, which :func:`_run` then
+        reports as not found.
     """
     return os.environ.get(env_var) or shutil.which(name) or name
 
@@ -101,6 +101,9 @@ def _run(
 
     Returns:
         The process exit status.
+
+    Raises:
+        Failed: When there is no such program.
     """
     # Built as an explicitly typed dict rather than a `{**a, **b}` literal: subprocess's
     # `env` parameter is narrowly typed, and the inferred type of the literal is not
@@ -127,18 +130,27 @@ def _run(
     # every clean run. The suppression is live: B603 is a real finding here, low severity and
     # so below `bandit -ll`'s threshold. Hence one call per line rather than a deletion.
     command = list(argv)
-    if not grouped:
-        return subprocess.call(command, cwd=cwd, env=merged)  # noqa: S603  # nosec B603
-    done = subprocess.run(  # noqa: S603  # nosec B603
-        command,
-        cwd=cwd,
-        env=merged,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
+    try:
+        if not grouped:
+            return subprocess.call(command, cwd=cwd, env=merged)  # noqa: S603  # nosec B603
+        done = subprocess.run(  # noqa: S603  # nosec B603
+            command,
+            cwd=cwd,
+            env=merged,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+    except FileNotFoundError as exc:
+        # Also raised for a missing working directory, or a script whose interpreter is
+        # missing, and there the program itself is found: the caller gets those as they are.
+        if shutil.which(argv[0]):
+            raise
+        # A traceback here lost the run summary, and with it the message of the `install` that
+        # had just failed for the same reason and said what to do about it (#383, #400).
+        raise Failed(TOOL_NOT_FOUND, f"{Path(argv[0]).name} not found") from exc
     # One print of one string, so that two threads finishing together cannot mix their blocks.
     print(f"{echo}{done.stdout}", end="", file=sys.stderr, flush=True)
     return done.returncode
@@ -308,16 +320,7 @@ def tool(
         Failed: When ``check`` and the tool exited non-zero, or, whatever ``check`` says, when
             there is no such tool.
     """
-    try:
-        code = _run([shutil.which(name) or name, *args], cwd, env)
-    except FileNotFoundError as exc:
-        # Also raised for a missing working directory, or a script whose interpreter is
-        # missing, and there the tool itself is found: the caller gets those as they are.
-        if shutil.which(name):
-            raise
-        # A traceback here lost the run summary, and with it the message of the `install` that
-        # had just failed for the same reason and said what to do about it (#383).
-        raise Failed(TOOL_NOT_FOUND, f"{Path(name).name} not found") from exc
+    code = _run([shutil.which(name) or name, *args], cwd, env)
     if check and code:
         raise Failed(code, f"{Path(name).name} {args[0] if args else ''} failed".strip())
     return code

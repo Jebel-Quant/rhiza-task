@@ -30,8 +30,8 @@ import subprocess  # nosec B404
 from pathlib import Path
 
 from ..config import Config
-from ..spec import Guard, Skip, task
-from ..uv import tool, uv_run, uvx
+from ..spec import Failed, Guard, Skip, task
+from ..uv import TOOL_NOT_FOUND, tool, uv_run, uvx
 from . import fences
 
 TODO_PATTERN = re.compile(r"\b(TODO|FIXME|HACK):")
@@ -349,8 +349,13 @@ def clean(cfg: Config) -> None:
 
     Args:
         cfg: The resolved config.
+
+    Raises:
+        Failed: When there is no git, which is also what says an artifact may be deleted.
     """
-    git = shutil.which("git") or "git"
+    git = shutil.which("git")
+    if git is None:
+        raise Failed(TOOL_NOT_FOUND, "git not found")
     _git(git, ["clean", "-d", "-X", "-f", "-e", "!.env", "-e", "!.env.*"], cfg.root)
 
     eggs = sorted(egg.name for egg in cfg.root.glob("*.egg-info"))
@@ -578,7 +583,11 @@ def install_hooks(cfg: Config) -> None:
     """
     if not (cfg.root / ".pre-commit-config.yaml").is_file():
         return
-    git = shutil.which("git") or "git"
+    git = shutil.which("git")
+    if git is None:
+        # Not a failure: a slim container image often has no git, and nothing commits there.
+        print("[INFO] skipping hook install: git not found")
+        return
     hooks_path = _git(git, ["config", "--get", "core.hooksPath"], cfg.root, capture=True).strip()
     if hooks_path:
         print("[INFO] skipping hook install: core.hooksPath is set")

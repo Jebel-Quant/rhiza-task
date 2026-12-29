@@ -351,6 +351,37 @@ def test_tool_reports_a_missing_binary_as_a_failure(tmp_path: Path, monkeypatch:
         uv_module.tool("go", "install", "x@v1", cwd=tmp_path)
 
 
+@pytest.mark.parametrize("grouped", [False, True])
+def test_a_missing_uv_is_a_failure_too(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, grouped: bool) -> None:
+    """Every way of starting a program reports a missing one the same way (#400).
+
+    Args:
+        tmp_path: Working directory.
+        monkeypatch: pytest's patcher.
+        grouped: Whether the output is held back, which starts the process differently.
+    """
+
+    def absent(*_args: object, **_kwargs: object) -> int:
+        """Stand in for the OS refusing to start a program that does not exist.
+
+        Args:
+            *_args: Ignored.
+            **_kwargs: Ignored.
+
+        Raises:
+            FileNotFoundError: Always.
+        """
+        raise FileNotFoundError(2, "No such file or directory", "uv")
+
+    monkeypatch.delenv("RHIZA_UV_BIN", raising=False)
+    monkeypatch.setattr(uv_module.subprocess, "call", absent)
+    monkeypatch.setattr(uv_module.subprocess, "run", absent)
+    monkeypatch.setattr(uv_module.shutil, "which", lambda name: None)
+    with pytest.raises(Failed, match=r"^uv not found$") as excinfo:
+        uv_module.uv_run("pytest", cwd=tmp_path, grouped=grouped)
+    assert excinfo.value.code == 127
+
+
 def test_tool_propagates_the_toolchain_s_own_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """``cargo``'s 101 reaches the caller, rather than collapsing to 1.
 
