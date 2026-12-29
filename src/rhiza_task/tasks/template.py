@@ -246,8 +246,8 @@ def _script(cfg: Config, scripts: Path, name: str, *args: str, check: bool = Tru
     # and git as the two prerequisites a process running `uvx rhiza-task` cannot do without,
     # and fails on a miss. Guarding a task on one of them would demote that hard requirement
     # to a per-task skip, so `test_probes_nothing_a_guard_already_owns` asserts the two sets
-    # are disjoint -- and caught this guard on the first run. A machine with no git gets the
-    # OS's own message from the clone, which is what `uv.py`'s `_bin` already settles for uv.
+    # are disjoint -- and caught this guard on the first run. A machine with no git gets
+    # "git not found" from the clone, which is how `uv.py`'s `tool` reports any missing binary.
     guards=(Guard(file=TEMPLATE_YML, reason=f"no {TEMPLATE_YML}; this repository is not rhiza-managed"),),
 )
 def update(cfg: Config) -> None:
