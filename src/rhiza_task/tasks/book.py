@@ -85,7 +85,8 @@ def book(cfg: Config) -> None:
 
     coverage = cfg.root / "_tests" / "coverage.xml"
     if coverage.is_file():
-        uvx(
+        # The book is worth having without its badge, so a failure warns and does not fail (#436).
+        code = uvx(
             "genbadge[coverage]",
             "coverage",
             "-i",
@@ -95,6 +96,8 @@ def book(cfg: Config) -> None:
             cwd=cfg.root,
             check=False,
         )
+        if code:
+            print(f"[WARN] genbadge exited {code}; the book has no coverage badge")
     print(f"[SUCCESS] book built at {cfg.book_output}/")
 
 
@@ -104,6 +107,9 @@ def serve(cfg: Config) -> None:
 
     Python's own server rather than an editor's built-in one, because the JetBrains server
     refuses to serve gitignored directories and ``_book`` is one.
+
+    Bound to localhost, as the message says. The server's own default is every interface, so
+    anyone on the same network could read an unpublished book (#436).
 
     Args:
         cfg: The resolved config.
@@ -115,7 +121,7 @@ def serve(cfg: Config) -> None:
     if not cfg.path("book_output").is_dir():
         raise Skip(f"no built book at '{cfg.book_output}'")
     print("[INFO] serving at http://localhost:8000 (Ctrl-C to stop)")
-    uv_run("python", "-m", "http.server", "8000", cwd=cfg.path("book_output"))
+    uv_run("python", "-m", "http.server", "8000", "--bind", "127.0.0.1", cwd=cfg.path("book_output"))
 
 
 @task(

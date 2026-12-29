@@ -6,7 +6,9 @@ name = "rhiza-task"
 dynamic = ["version"]
 description = "The rhiza developer tasks as a pinned CLI: one set of task names across Python, Rust and Go, replacing a synced make layer"
 readme = "README.md"
-requires-python = ">=3.11"
+# 3.11.4 and not 3.11: `dist-check` unpacks with tarfile's `filter=`, which came in that patch
+# release, and it crashed on the three before it (#436).
+requires-python = ">=3.11.4"
 authors = [{ name = "Jebel Quant Research" }]
 keywords = ["rhiza", "task-runner", "make", "uv", "ci"]
 classifiers = [

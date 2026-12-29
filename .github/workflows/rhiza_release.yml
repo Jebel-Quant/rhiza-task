@@ -115,9 +115,13 @@ jobs:
 
       - name: Set Tag Variable
         id: set_tag
+        # Through `env:`, here and below: an expression inside `run:` is pasted into the script
+        # before bash reads it, so a tag holding `$(...)` would be executed (#436).
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          if [[ -n "${{ inputs.tag }}" ]]; then
-            TAG="${{ inputs.tag }}"
+          if [[ -n "$INPUT_TAG" ]]; then
+            TAG="$INPUT_TAG"
           else
             TAG="${GITHUB_REF#refs/tags/}"
           fi
@@ -289,14 +293,15 @@ jobs:
       # agreeing with the tag says nothing about what the backend then produced.
       - name: Verify version matches tag
         if: steps.buildable.outputs.buildable == 'true'
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
         run: |
-          TAG_VERSION="${{ needs.tag.outputs.tag }}"
-          TAG_VERSION=${TAG_VERSION#v}
+          TAG_VERSION=${TAG#v}
 
           # Normalize tag version to PEP 440 format for comparison.
           # Tags use semver format (e.g., 0.11.1-beta.1) while a built wheel carries the
           # PEP 440 normalized format (e.g., 0.11.1b1).
-          NORMALIZED_TAG=$(uv run --with packaging --no-project python3 -c "from packaging.version import Version; print(Version('$TAG_VERSION'))")
+          NORMALIZED_TAG=$(uv run --with packaging --no-project python3 -c "import sys; from packaging.version import Version; print(Version(sys.argv[1]))" "$TAG_VERSION")
 
           # `{name}-{version}-{python}-{abi}-{platform}.whl`, and PEP 427 escapes any
           # hyphen in the distribution name to an underscore, so field 2 is the version.
@@ -550,12 +555,13 @@ jobs:
       - name: Generate PyPI Link
         id: pypi_link
         if: needs.pypi.outputs.should_publish == 'true' && needs.pypi.result == 'success'
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+          REPO_URL: ${{ vars.PYPI_REPOSITORY_URL || '' }}
         run: |
           PACKAGE_NAME=$(uv run python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['name'])")
-          VERSION="${{ needs.tag.outputs.tag }}"
-          VERSION=${VERSION#v}
+          VERSION=${TAG#v}
 
-          REPO_URL="${{ vars.PYPI_REPOSITORY_URL || '' }}"
           if [ -z "$REPO_URL" ]; then
              LINK="https://pypi.org/project/$PACKAGE_NAME/$VERSION/"
              NAME="PyPI Package"

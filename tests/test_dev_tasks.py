@@ -785,7 +785,7 @@ class TestBookHelpers:
         cfg.path("book_output").mkdir()
         book_tasks.serve(cfg)
         call = recorder.find("python")
-        assert call.flags == ["-m", "http.server", "8000"]
+        assert call.flags == ["-m", "http.server", "8000", "--bind", "127.0.0.1"]
         assert call.kwargs["cwd"] == cfg.path("book_output")
 
     def test_serve_skips_when_there_is_no_book(self, cfg: Config, recorder: Recorder) -> None:

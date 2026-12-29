@@ -154,7 +154,7 @@ def _load_or_exit(root: Path | None = None, *, strict: bool | None = None) -> Co
     """
     try:
         return Config.load(root=root, strict=strict)
-    except ValueError as exc:  # invalid configuration, e.g. typechecker=tpye
+    except (ValueError, OSError) as exc:  # typechecker=tpye, or a file that cannot be read (#436)
         err.print(str(exc), style="red", markup=False, highlight=False, soft_wrap=True)
         raise typer.Exit(2) from exc
 
