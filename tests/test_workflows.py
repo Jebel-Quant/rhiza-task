@@ -1,0 +1,122 @@
+"""Rules for every workflow and composite action, which actionlint does not check.
+
+Each one is a mistake that leaves the run green: a step allowed to fail, an action that can
+change under its tag, a token with more rights than the job needs, or text from a pull request
+or a tag pasted into a shell script. The release workflow runs only on a release, so nothing
+else would report them before then.
+
+Read as text, because the test environment has no YAML parser and does not need one for this.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+GITHUB = Path(__file__).resolve().parents[1] / ".github"
+WORKFLOWS = sorted((GITHUB / "workflows").glob("*.yml"))
+FILES = [*WORKFLOWS, *sorted((GITHUB / "actions").rglob("action.y*ml"))]
+
+OUTSIDE_TEXT = re.compile(r"\$\{\{[^}]*\b(github\.(event\b|head_ref|ref\b|ref_name)|inputs\.)")
+"""An expression whose text someone outside the workflow chooses. It belongs in ``env:``."""
+
+
+def code_lines(text: str) -> list[str]:
+    """Drop the comments, which discuss the settings these tests look for.
+
+    Args:
+        text: The workflow.
+
+    Returns:
+        Every line that is not a comment.
+    """
+    return [line for line in text.splitlines() if not line.lstrip().startswith("#")]
+
+
+def script_lines(text: str) -> list[str]:
+    """List the lines of every ``run:`` script.
+
+    Args:
+        text: The workflow.
+
+    Returns:
+        The ``run:`` lines and everything indented below them.
+    """
+    found, indent = [], None
+    for line in code_lines(text):
+        if match := re.match(r"(\s*(?:- )?)run:", line):
+            indent = len(match[1])
+        elif indent is not None and line.strip() and len(line) - len(line.lstrip()) <= indent:
+            indent = None
+        if indent is not None:
+            found.append(line)
+    return found
+
+
+def test_there_are_workflows_to_check() -> None:
+    """A moved folder would leave the tests below with no cases, and passing."""
+    assert WORKFLOWS
+    assert len(FILES) > len(WORKFLOWS)
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda path: path.parent.name + "/" + path.name)
+class TestEveryWorkflow:
+    """One case per file, so a failure names the file."""
+
+    def test_no_step_may_fail_unnoticed(self, path: Path) -> None:
+        """A tolerated failure hid a release whose package had not been downloaded (#438).
+
+        Args:
+            path: The file to read.
+        """
+        assert [line for line in code_lines(path.read_text(encoding="utf-8")) if "continue-on-error:" in line] == []
+
+    def test_every_action_is_pinned_to_a_commit(self, path: Path) -> None:
+        """A tag can be moved to other code, and a commit cannot.
+
+        Args:
+            path: The file to read.
+        """
+        uses = re.findall(r"^\s*(?:- )?uses: *(\S+)", path.read_text(encoding="utf-8"), re.MULTILINE)
+        assert [ref for ref in uses if not ref.startswith("./") and not re.search(r"@[0-9a-f]{40}$", ref)] == []
+
+    def test_no_script_contains_text_from_outside(self, path: Path) -> None:
+        """A tag name pasted into a script runs as part of it, so it goes through ``env:`` (#436).
+
+        Args:
+            path: The file to read.
+        """
+        assert [line for line in script_lines(path.read_text(encoding="utf-8")) if OUTSIDE_TEXT.search(line)] == []
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
+def test_the_default_token_can_only_read(path: Path) -> None:
+    """A job that needs to write asks for it itself, where a reader sees why.
+
+    Args:
+        path: The workflow to read.
+    """
+    assert re.search(r"^permissions:\n  contents: read\n(?!  \S)", path.read_text(encoding="utf-8"), re.MULTILINE)
+
+
+@pytest.mark.parametrize(
+    ("script", "caught"),
+    [
+        ('      - run: echo "${{ github.event.release.tag_name }}"', True),
+        ("        run: |\n          echo ${{ github.head_ref }}", True),
+        ("        run: |\n          echo ${{ inputs.name }}", True),
+        ("        run: pytest --python ${{ matrix.python }}", False),
+        ("        run: echo\n        env:\n          TAG: ${{ github.ref_name }}", False),
+        ("        # run: echo ${{ github.head_ref }}", False),
+    ],
+)
+def test_the_script_reader_finds_outside_text(script: str, caught: bool) -> None:
+    """The scan above finds nothing, so show that it would have.
+
+    Args:
+        script: A piece of a workflow.
+        caught: Whether it should be reported.
+    """
+    assert any(OUTSIDE_TEXT.search(line) for line in script_lines(script)) is caught

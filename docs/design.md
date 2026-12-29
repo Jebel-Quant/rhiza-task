@@ -101,7 +101,8 @@ status. That is why neither this page nor the module docstring states a total an
 
 `book` depends on gates the `tests` bundle may never have contributed. In make that
 required four no-op stubs (`test:: ; @:`) so the dependency could exist at all. Here the
-runner skips unregistered prerequisites, so the question is just `"test" in REGISTRY`.
+runner asks `lookup` for each prerequisite, in the task's own layer first, and leaves out a
+name that nothing registers.
 
 ### Skip is a first-class outcome
 

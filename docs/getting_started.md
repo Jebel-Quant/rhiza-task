@@ -103,9 +103,10 @@ uvx rhiza-task@1.19.0 all --strict
 
 !!! note "Which one belongs in your CI"
     `--strict` is the right setting in a **consumer** repository, where a skip means a
-    gate lost its subject and nobody noticed. This repository runs its own dogfood job
-    *without* it, because several of its gates skip on purpose — asserting otherwise
-    would only assert that it is something it is not.
+    gate lost its subject and nobody noticed. This repository's own `gates` job
+    leaves it out, although `all --strict` passes here too. The
+    [FAQ](faq.md#why-does-this-repository-not-use-strict-on-itself) says which tasks
+    outside `all` skip, and why.
 
 ## Exit codes
 

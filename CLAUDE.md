@@ -97,8 +97,8 @@ action pin in the repository.
 
 ## The layering invariant
 
-The import graph is strictly layered. `tests/test_layering.py` enforces rule 4 below; the
-other three are held by discipline:
+The import graph is strictly layered. `tests/test_layering.py` enforces the
+rules below in every `test` run:
 
 ```
 config, spec  →  uv  →  tasks/*  →  runner  →  cli
@@ -132,19 +132,13 @@ point that takes the gate's whole body. It has one, `check`, and the helpers sta
 Reach for the same shape rather than promoting a handful of privates the next time a task
 body outgrows its module.
 
-Rule 4 is checked in every `test` run. For rule 3, a grep finds the candidates:
+All four are read off the syntax tree. Rules 1 to 3 were held by discipline until #443, with
+a grep to run by hand, which matched text: it reported a docstring line that begins with the
+word "from", and could not tell `spec.py`'s permitted `TYPE_CHECKING` guard from a violation.
+A new top-level module has to be given its place in that file's `LAYERS`, or the test fails.
 
-```bash
-grep -rnE '^\s+(from|import) ' src/          # deferred imports
-```
-
-It returns **two** lines, and only one is an import: `spec.py`'s `TYPE_CHECKING`
-guard, which rule 1 permits. The other is prose inside a `config.py` docstring that happens
-to begin with the word "from" — a false positive of matching text rather than syntax, and
-worth knowing so it is not read as a violation to fix.
-
-**Rules 3 and 4 do not carry over to `tests/` identically.** Worth stating, because running
-that grep over `tests/` returns many hits and nothing explains them:
+**Rules 3 and 4 do not carry over to `tests/` identically.** Worth stating, because `tests/`
+has many deferred imports and nothing explains them:
 
 - **Rule 3 (no deferred imports) does not apply to `tests/`, and should not.** A test that
   registers a task with `@task` wants that import *inside* the test, so the registry is
@@ -273,7 +267,7 @@ ships the fix for "Python outside the package is checked by ruff alone" should b
 first consumer.
 
 The exception is the doctests: `Config.load`, `Config.field_for`, `Run.exit_code`,
-`lookup` and `Guard.check` carry 39 executable examples that do run. `tests/test_doctests.py`
+`lookup` and `Guard.check` carry executable examples that do run. `tests/test_doctests.py`
 is what runs them — `doctest.testmod` over every module `pkgutil` finds under
 `src/rhiza_task`, one parametrised case each, plus five cases asserting those particular
 docstrings still carry examples at all.
@@ -375,6 +369,23 @@ rule — the fences are counted out of `checked` and named on their own `[INFO]`
 assumed sound. Parsing is not validation: a fence that parses may still name a setting
 this package does not have, and for the workflow snippets actionlint already owns that
 question over the real files.
+
+### What a page or a workflow claims is compared with the code
+
+Two test modules hold what repeated quality reviews kept finding by reading (#443), so that
+the next drift is a failing test rather than a finding:
+
+- `tests/test_docs_match_code.py`: every task a page tells someone to run exists, every task
+  is on `docs/tasks.md`, every setting is on `docs/configuration.md` with its real default,
+  every settings example loads, every registered module is on `docs/api.md`, and every link to
+  a heading finds it. **Raising a pinned tool version therefore means editing its row too.**
+- `tests/test_workflows.py`: no `continue-on-error`, every third-party action pinned to a
+  commit, a read-only default token, and no tag name, branch name or event text inside a
+  `run:` script, where it would be executed. Pass such text through `env:`.
+
+They check names and values, not sentences. A paragraph that explains something wrongly still
+needs a reader, and `docs/paper/paper.tex` is compared with nothing, which is why it quotes
+settings and no measured counts.
 
 ## The coverage floor is 100, and it is load-bearing
 
@@ -629,7 +640,7 @@ already states for a block's own figure. The lesson generalises past radon: when
 the convention it runs beside pull in opposite directions, one of them is measuring the wrong
 thing, and it is worth finding out which before adjusting either.
 
-Unlike most of the layering invariant above, this one **is** gated: `rhiza-task complexity` fails on
+Like the layering invariant above, this one is gated: `rhiza-task complexity` fails on
 any block above `complexity_max`, which `pyproject.toml` leaves at the shipped 15, and
 `ci.yml`'s `gates` job names it. So a ceiling a comment commits to is read back by a build
 rather than by a reader who remembers to — which is the whole reason
