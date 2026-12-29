@@ -303,6 +303,41 @@ class TestRustGates:
         rust_tasks.test(Config.load(root=crate, cargo_flags=flags))
         assert (["test", "--doc", *flags] in [c.flags for c in recorder.calls]) is runs
 
+    def test_a_crate_with_only_doctests_passes(self, crate: Path, recorder: Recorder) -> None:
+        """Nextest finds nothing in it, and the doctests are its suite (#404).
+
+        Args:
+            crate: A Rust project root.
+            recorder: The command recorder.
+        """
+        recorder.codes = [rust_tasks.NEXTEST_NO_TESTS]
+        recorder.outputs = [
+            "src/lib.rs - one (line 4): test\n\n1 test, 0 benchmarks",
+            _workspace(("demo",), demo=True),
+        ]
+        rust_tasks.test(Config.load(root=crate, cargo_flags=("--all-features",)))
+        assert [c.flags for c in recorder.calls if c.tool == "cargo"] == [
+            ["nextest", "run", "--all-targets", "--all-features"],
+            ["test", "--doc", "--all-features", "--", "--list"],
+            ["metadata", "--no-deps", "--format-version", "1"],
+            ["test", "--doc", "--all-features"],
+        ]
+
+    @pytest.mark.parametrize("status", [rust_tasks.NEXTEST_NO_TESTS, 100])
+    def test_no_tests_at_all_and_a_failing_test_both_fail(self, crate: Path, recorder: Recorder, status: int) -> None:
+        """The exception is for doctests, not for a crate that tests nothing.
+
+        Args:
+            crate: A Rust project root.
+            recorder: The command recorder.
+            status: What nextest exits with.
+        """
+        recorder.codes = [status]
+        recorder.outputs = ["0 tests, 0 benchmarks"]
+        with pytest.raises(Failed, match="cargo nextest failed") as excinfo:
+            rust_tasks.test(Config.load(root=crate))
+        assert excinfo.value.code == status
+
     def test_coverage_writes_the_path_the_badge_reads(self, crate: Path, recorder: Recorder) -> None:
         """Cobertura XML at ``_tests/coverage.xml``, and the floor is the shared setting.
 

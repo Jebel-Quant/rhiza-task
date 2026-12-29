@@ -42,9 +42,14 @@ def benchmark(cfg: Config) -> None:
 
     Args:
         cfg: The resolved config.
+
+    Raises:
+        Skip: When the folder holds no test, only a ``conftest.py`` say. As a failure it kept
+            ``book`` from being built (#401).
+        Failed: When a benchmark fails.
     """
     (cfg.root / "_tests" / "benchmarks").mkdir(parents=True, exist_ok=True)
-    uv_run(
+    code = uv_run(
         "pytest",
         f"{cfg.tests_folder}/benchmarks/",
         "--benchmark-only",
@@ -52,7 +57,9 @@ def benchmark(cfg: Config) -> None:
         "--benchmark-json=_tests/benchmarks/results.json",
         cwd=cfg.root,
         withs=("pytest", "pytest-benchmark==5.3.1", "pygal==3.1.0"),
+        check=False,
     )
+    _outcome(code, nothing="no benchmarks collected", failed="benchmarks failed")
 
 
 @task(
@@ -91,10 +98,7 @@ def hypothesis_test(cfg: Config) -> None:
         env={"PYTEST_HTML_TITLE": "Hypothesis tests"},
         check=False,
     )
-    if code == PYTEST_NO_TESTS_COLLECTED:
-        raise Skip("no hypothesis/property tests collected")
-    if code:
-        raise Failed(code, "property tests failed")
+    _outcome(code, nothing="no hypothesis/property tests collected", failed="property tests failed")
 
 
 @task(
@@ -110,9 +114,13 @@ def stress(cfg: Config) -> None:
 
     Args:
         cfg: The resolved config.
+
+    Raises:
+        Skip: When no test carries the ``stress`` marker, which the guard cannot see (#401).
+        Failed: When a stress test fails.
     """
     (cfg.root / "_tests" / "stress").mkdir(parents=True, exist_ok=True)
-    uv_run(
+    code = uv_run(
         "pytest",
         "-v",
         "-m",
@@ -121,4 +129,24 @@ def stress(cfg: Config) -> None:
         "--html=_tests/stress/report.html",
         cwd=cfg.root,
         withs=("pytest", "pytest-html"),
+        check=False,
     )
+    _outcome(code, nothing="no tests marked `stress` collected", failed="stress tests failed")
+
+
+def _outcome(code: int, nothing: str, failed: str) -> None:
+    """Turn pytest's exit status into the gate's.
+
+    Args:
+        code: The exit status.
+        nothing: What to say when pytest collected no test.
+        failed: What to say for any other failure.
+
+    Raises:
+        Skip: When nothing was collected, so nothing was measured.
+        Failed: On any other non-zero status.
+    """
+    if code == PYTEST_NO_TESTS_COLLECTED:
+        raise Skip(nothing)
+    if code:
+        raise Failed(code, failed)

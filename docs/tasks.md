@@ -285,8 +285,9 @@ project environment's own copy when the setting is empty.
 
 No `all` names the three, and each is guarded on the folder convention it needs —
 `benchmarks/`, `stress/`, or any test file at all (`test_*.py` or `*_test.py`) — so a project without one skips rather
-than fails. `hypothesis-test` also skips when there are test files but none is marked
-`hypothesis` or `property`, so `--strict` fails it. `book` is the one aggregate that does
+than fails. Each also skips when pytest collects nothing: `hypothesis-test` when no test is marked
+`hypothesis` or `property`, `stress` when none is marked `stress`, and `benchmark` when the
+folder holds no test. `--strict` fails them then. `book` is the one aggregate that does
 name them, which is how their reports reach the published book.
 
 ## Book

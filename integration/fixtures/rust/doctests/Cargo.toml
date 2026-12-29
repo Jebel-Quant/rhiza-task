@@ -1,0 +1,8 @@
+[package]
+name = "demo-crate"
+version = "0.1.0"
+edition = "2021"
+description = "Throwaway crate for the rust integration cases"
+license = "MIT"
+
+[dependencies]

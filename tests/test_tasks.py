@@ -886,6 +886,43 @@ class TestHypothesis:
             extras.hypothesis_test(cfg)
 
 
+@pytest.mark.parametrize(("gate", "folder"), [("benchmark", "benchmarks"), ("stress", "stress")])
+class TestNothingCollected:
+    """``benchmark`` and ``stress``: a folder with nothing to run in it."""
+
+    def test_is_a_skip_that_does_not_block_the_book(
+        self, cfg: Config, recorder: Recorder, gate: str, folder: str
+    ) -> None:
+        """An ``__init__.py`` alone satisfied the guard, and pytest's 5 then failed the gate (#401).
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+            gate: The task.
+            folder: Its folder below the tests.
+        """
+        (cfg.path("tests_folder") / folder).mkdir()
+        (cfg.path("tests_folder") / folder / "__init__.py").touch()
+        body = getattr(extras, gate)
+        recorder.codes = [extras.PYTEST_NO_TESTS_COLLECTED]
+        with pytest.raises(Skip, match="collected"):
+            body(cfg)
+
+    def test_any_other_status_is_a_failure(self, cfg: Config, recorder: Recorder, gate: str, folder: str) -> None:
+        """A failing test keeps its own status.
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+            gate: The task.
+            folder: Its folder below the tests.
+        """
+        recorder.codes = [1]
+        with pytest.raises(Failed, match=f"{folder} (tests )?failed") as excinfo:
+            getattr(extras, gate)(cfg)
+        assert excinfo.value.code == 1
+
+
 class TestBook:
     """book.mk's ``book``."""
 
@@ -1060,6 +1097,19 @@ class TestBook:
 
         # The source of truth for a local reader is untouched.
         assert (reports / "report.html").read_text() == original
+
+    def test_a_home_of_slash_masks_nothing(self, cfg: Config, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A container run under an arbitrary user id has ``HOME=/``, and every link broke (#405).
+
+        Args:
+            cfg: The resolved config.
+            monkeypatch: pytest's patcher.
+        """
+        monkeypatch.setattr(book_tasks.Path, "home", lambda: Path(cfg.root.anchor))
+        page = cfg.root / "report.html"
+        page.write_text(f'<link href="css/x.css"></link> {cfg.root}')
+        book_tasks._scrub_local_paths(cfg.root, cfg.root)
+        assert page.read_text() == '<link href="css/x.css"></link> .'
 
     def test_leaves_binary_and_unreadable_report_files_alone(self, cfg: Config, recorder: Recorder) -> None:
         """A report file that is not decodable UTF-8 is skipped, not fatal.
@@ -1261,6 +1311,17 @@ extra:
         here; inventing a target is not, because this gate's whole output is a list of names.
         """
         assert book_tasks._nav_targets("nav:\n  Home: index.md\n") == []
+
+    @pytest.mark.parametrize(
+        "link", ["https://a.b/c", "mailto:a@b.c", "'mailto:a@b.c'", "tel:123", "/api/", "//cdn.example/x"]
+    )
+    def test_a_link_is_not_a_target(self, link: str) -> None:
+        """Only what the build writes can be missing from it (#406).
+
+        Args:
+            link: The entry's value.
+        """
+        assert book_tasks._nav_targets(f"nav:\n  - Link: {link}\n  - Home: index.md\n") == ["index.md"]
 
     def test_markdown_resolves_to_either_built_form(self) -> None:
         """A page may be published as ``x.html`` or ``x/index.html``; an asset only as itself.
