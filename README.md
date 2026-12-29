@@ -78,7 +78,8 @@ fresh Python clone needs uv and nothing else; the Rust and Go layers call the `c
 | Paper | `paper` `joss` `paper-clean` |
 | Presentation | `presentation` `presentation-pdf` `presentation-serve` |
 
-Every task has three outcomes — **ok**, **failed** and **skipped**. A task skips when what
+Every task ends in one of four outcomes — **ok**, **failed**, **skipped** or **blocked**. A
+task is blocked, and does not run, when a task it needs has failed. A task skips when what
 it measures is absent: no tests folder, no `Dockerfile`, no `docker` on the machine. Skipping
 keeps one command usable across very different repositories; `--strict` turns every skip
 into a failure, so CI can assert that a gate actually measured something.

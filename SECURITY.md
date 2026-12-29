@@ -75,7 +75,7 @@ This project implements several security measures:
 ### Supply Chain Security
 - **SLSA Provenance**: Build attestations for release artifacts (public repositories only)
 - **Locked Dependencies**: `uv.lock` ensures reproducible builds
-- **Dependabot**: Weekly version updates for GitHub Actions and Python dependencies, plus alerts and security updates
+- **Dependabot**: Weekly version updates for GitHub Actions, Python dependencies and the Go tools, plus alerts and security updates
 - **Advisory Scan**: A weekly `pip-audit` run over the dependencies in `uv.lock`
 
 ### Release Security
