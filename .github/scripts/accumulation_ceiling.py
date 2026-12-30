@@ -31,20 +31,19 @@ HARD = 6
 worth counting rather than a getter."""
 
 CEILING = 6
-"""How many such blocks one module may hold.
+"""How many such blocks are too many for one module.
 
-Set one above the worst module when it was written. The current worst is not restated here,
-because a measured figure in prose is read back by nothing and this one drifted the commit
-after it was written (#196) -- the script's own output names it.
+The current worst is not restated here, because a measured figure in prose is read back by
+nothing and this one drifted the commit after it was written (#196).
 
-A ceiling rather than a target, and the rule CLAUDE.md already states for a block's own
-figure applies: a module that reaches it is the point to decompose, not the point to raise
-the number.
+A module that *reaches* it fails. It used to take one more, while CLAUDE.md said that reaching
+it is the point to decompose, so three modules sat at it on a green build until a review said
+so (#458, #476). Decompose the module; do not raise the number.
 """
 
 
 def over_ceiling(report: dict[str, object]) -> dict[str, int]:
-    """Return each module holding more than :data:`CEILING` blocks at :data:`HARD` or above.
+    """Return each module holding :data:`CEILING` blocks or more at :data:`HARD` or above.
 
     Args:
         report: radon's ``cc --json`` output. A module radon could not parse maps to a dict
@@ -53,24 +52,24 @@ def over_ceiling(report: dict[str, object]) -> dict[str, int]:
             gate answering for the first.
 
     Returns:
-        Module path to count, for the modules over the ceiling.
+        Module path to count, for the modules at or over the ceiling.
     """
     counted = {
         path: sum(1 for block in blocks if block["complexity"] >= HARD)
         for path, blocks in report.items()
         if isinstance(blocks, list)
     }
-    return {path: n for path, n in counted.items() if n > CEILING}
+    return {path: n for path, n in counted.items() if n >= CEILING}
 
 
 def main(argv: list[str]) -> int:
-    """Report every module over the ceiling and set the exit status.
+    """Report every module that reaches the ceiling and set the exit status.
 
     Args:
         argv: One path, to radon's JSON report.
 
     Returns:
-        2 when the report path is missing, 1 when any module is over the ceiling, else 0.
+        2 when the report path is missing, 1 when any module reaches the ceiling, else 0.
     """
     # A usage line rather than an IndexError, because CLAUDE.md invites running this by hand
     # to reproduce the CI step, and a traceback reads as the gate crashing. 2 is the
@@ -80,9 +79,9 @@ def main(argv: list[str]) -> int:
         return 2
     over = over_ceiling(json.loads(Path(argv[1]).read_text()))
     for path, n in sorted(over.items()):
-        print(f"::error::{path} holds {n} blocks at CC >= {HARD}; the ceiling is {CEILING}")
+        print(f"::error::{path} holds {n} blocks at CC >= {HARD}; at {CEILING} it is time to split it")
     if not over:
-        print(f"[INFO] no module holds more than {CEILING} blocks at CC >= {HARD}")
+        print(f"[INFO] no module holds {CEILING} blocks at CC >= {HARD}")
     return 1 if over else 0
 
 

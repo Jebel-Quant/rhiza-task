@@ -42,6 +42,9 @@ def load(path: Path) -> ModuleType:
     assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[path.stem] = module
+    # A script finds its neighbours because Python puts its folder on the path; do the same.
+    if str(path.parent) not in sys.path:
+        sys.path.append(str(path.parent))
     spec.loader.exec_module(module)
     return module
 
@@ -71,8 +74,8 @@ def block(complexity: int) -> dict[str, object]:
 class TestAccumulationCeiling:
     """``over_ceiling``: which modules hold too many complex blocks."""
 
-    def test_a_module_at_the_ceiling_is_not_over_it(self, ceiling: ModuleType) -> None:
-        """The comparison is strict, so the ceiling itself is allowed.
+    def test_a_module_that_reaches_the_ceiling_fails(self, ceiling: ModuleType) -> None:
+        """Reaching it is the point to decompose, so one block fewer is the most allowed.
 
         The off-by-one that would make this gate fire one block early, or one block late,
         and which the manual run at the time could not distinguish -- it only ever saw a
@@ -81,11 +84,11 @@ class TestAccumulationCeiling:
         Args:
             ceiling: The loaded script.
         """
-        exactly = {"m.py": [block(ceiling.HARD) for _ in range(ceiling.CEILING)]}
-        assert ceiling.over_ceiling(exactly) == {}
+        one_fewer = {"m.py": [block(ceiling.HARD) for _ in range(ceiling.CEILING - 1)]}
+        assert ceiling.over_ceiling(one_fewer) == {}
 
-        one_more = {"m.py": [block(ceiling.HARD) for _ in range(ceiling.CEILING + 1)]}
-        assert ceiling.over_ceiling(one_more) == {"m.py": ceiling.CEILING + 1}
+        exactly = {"m.py": [block(ceiling.HARD) for _ in range(ceiling.CEILING)]}
+        assert ceiling.over_ceiling(exactly) == {"m.py": ceiling.CEILING}
 
     def test_blocks_below_the_rank_boundary_do_not_count(self, ceiling: ModuleType) -> None:
         """A module of trivial blocks is not complex, however many of them there are.
@@ -117,7 +120,7 @@ class TestAccumulationCeiling:
         Args:
             ceiling: The loaded script.
         """
-        over = [block(ceiling.HARD)] * (ceiling.CEILING + 1)
+        over = [block(ceiling.HARD)] * ceiling.CEILING
         report = {"a.py": over, "b.py": over, "fine.py": [block(1)]}
         assert set(ceiling.over_ceiling(report)) == {"a.py", "b.py"}
 
@@ -133,7 +136,7 @@ class TestAccumulationCeiling:
         assert ceiling.main(["_", str(clean)]) == 0
 
         dirty = tmp_path / "dirty.json"
-        blocks = ", ".join(['{"name": "b", "complexity": 9}'] * (ceiling.CEILING + 1))
+        blocks = ", ".join(['{"name": "b", "complexity": 9}'] * ceiling.CEILING)
         dirty.write_text(f'{{"m.py": [{blocks}]}}')
         assert ceiling.main(["_", str(dirty)]) == 1
 

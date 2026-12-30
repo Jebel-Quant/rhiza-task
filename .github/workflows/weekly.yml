@@ -135,6 +135,26 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: uv run --group test python .github/scripts/mutation_check.py --shard "$SHARD"
 
+  # Which checks a pull request has to pass is a repository setting, so no pull request shows it
+  # changing, and a new CI job is not required until somebody adds it (#445, #455).
+  # tests/test_workflows.py holds the list to ci.yml's jobs; this holds GitHub to the list.
+  required-checks:
+    name: the required checks are the listed ones
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: compare the setting with the list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LC_ALL: C
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/rules/branches/main" --jq '.[]
+            | select(.type == "required_status_checks")
+            | .parameters.required_status_checks[].context' | sort > "$RUNNER_TEMP/live.txt"
+          grep -v '^#' .github/required-checks.txt | sort | diff - "$RUNNER_TEMP/live.txt"
+
   # The README carries six badges and a dozen links -- to PyPI, to sibling repos, to the
   # uv and Ruff endpoints -- and docs/ adds eleven files of prose linking outward again.
   # Nothing else notices when one of them rots.

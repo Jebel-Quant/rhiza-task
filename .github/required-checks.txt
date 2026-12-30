@@ -1,0 +1,33 @@
+# The checks a pull request to `main` has to pass, one per line: every job of ci.yml.
+#
+# Adding a job, or a value to a matrix, means adding it here, which tests/test_workflows.py asks
+# for, and to the `main` ruleset in the repository settings, which weekly.yml compares with this.
+bundle tasks against a real toolchain
+cargo tasks against a real toolchain
+go tasks against a real toolchain
+local links in README and docs
+lowest-direct dependency floors
+pytest (macos-latest, 3.11)
+pytest (macos-latest, 3.12)
+pytest (macos-latest, 3.13)
+pytest (macos-latest, 3.14)
+pytest (macos-latest, 3.15)
+pytest (ubuntu-latest, 3.11)
+pytest (ubuntu-latest, 3.12)
+pytest (ubuntu-latest, 3.13)
+pytest (ubuntu-latest, 3.14)
+pytest (ubuntu-latest, 3.15)
+pytest (windows-latest, 3.11)
+pytest (windows-latest, 3.12)
+pytest (windows-latest, 3.13)
+pytest (windows-latest, 3.14)
+pytest (windows-latest, 3.15)
+python tasks against a real toolchain (macos-latest)
+python tasks against a real toolchain (ubuntu-latest)
+python tasks against a real toolchain (windows-latest)
+python tasks on the oldest supported uv
+ruff (lint + format)
+testing-extras tasks against a real toolchain
+the gates this package applies to others
+the tests notice a changed operator
+update against the real sync scripts

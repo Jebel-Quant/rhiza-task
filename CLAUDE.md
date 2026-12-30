@@ -386,21 +386,26 @@ the next drift is a failing test rather than a finding:
 - `tests/test_docs_match_code.py`: every task a page tells someone to run exists, every task
   is on `docs/tasks.md`, every setting is on `docs/configuration.md` with its real default,
   every settings example loads, every registered module is on `docs/api.md`, and every link to
-  a heading finds it. **Raising a pinned tool version therefore means editing its row too.**
+  a heading finds it. Wherever a dependency's minimum or the number of outcomes is quoted, in
+  `src/`, the workflows and this file too, it is the real one. **Raising a pinned tool version therefore means editing its row too.**
 - `tests/test_workflows.py`: no `continue-on-error`, a time limit on every job, every
   third-party action pinned to a commit, a read-only default token, and no tag name, branch
   name or event text inside a `run:` script, where it would be executed. Pass such text
-  through `env:`.
+  through `env:`. **A new CI job goes in `.github/required-checks.txt`**, which this compares
+  with `ci.yml`, and in the `main` ruleset, which `weekly.yml` compares with that file.
 
-Three more came from asking what could get worse without a build failing (#445):
+The rest came from asking what could get worse without a build failing (#445):
 
 - `tests/test_safeguards.py`: the limits, ruff families, tool pins, CI steps and release order
   are as strict as they were. A gate stays green when its own setting is loosened, so
   **loosening one means changing the expected value here in the same commit, and saying why.**
 - `tests/test_every_task.py`: every registered task ends in a message, never a traceback, when
-  its tool is missing, fails, or succeeds and writes nothing. A new task gets all three without
+  its tool is missing, fails, or succeeds and writes nothing or nonsense, and a gate that counts
+  from a report does not end `ok` when that report is nonsense. A new task gets all of it without
   being added. It is the one test file that runs the real `uv.py`, over a stand-in for
   `subprocess`, and it also fails for a tool that is provisioned without a version.
+- `tests/test_broken_settings.py`: a wrong value for any setting, or a broken settings file, ends
+  in one line naming it. It reads the settings off `Config`, so a new one is covered too.
 - `integration/test_cases.py` fails when a task leaves a file that git does not ignore and the
   case does not list under `leaves`, and runs the cases marked `repeat` twice.
 
@@ -666,7 +671,8 @@ The measurement that settled it is the part worth keeping, because it says MI wa
 fragile here but wrong: it ranked `config.py` B and `tasks/fences.py` A, while fences.py
 carries *more* blocks at rank B or worse and the same total complexity. So the ceiling is now
 a count of blocks at CC ≥ 6 per module — `.github/scripts/accumulation_ceiling.py`, run from
-the `gates` job, prose-insensitive by construction. **A module reaching the ceiling is the
+the `gates` job, prose-insensitive by construction. It fails when a
+module *reaches* the ceiling, over the same folders as the other gates. **That is the
 point to decompose, not the point to raise the number**, which is the same rule this section
 already states for a block's own figure. The lesson generalises past radon: when a gate and
 the convention it runs beside pull in opposite directions, one of them is measuring the wrong
@@ -713,6 +719,13 @@ Gating the prose instead was considered and not done: it means a bespoke parser 
 file's sentences, plus a public task name on a published CLI, to police figures that mostly
 did not need to be there. Deleting them was cheaper and removes the failure surface rather
 than watching it.
+
+**A comment explains the code it sits on, and claims nothing about the rest of the
+repository.** Most stale comments that reviews found were not about their own code: "the only
+vector that pins", "nothing here proves", "the four C-ranked blocks elsewhere". Each was true
+until somebody changed the other place, with no reason to look here. So leave out *only*,
+*nothing else*, *nowhere* and counts of things defined elsewhere, or have a test make the
+claim. No gate checks this, because a sentence cannot be compared with code.
 
 When changing such code, update the comment with it. A stale comment is worse than none:
 `ci.yml` once asserted that `rhiza-task fmt` skipped for want of a pre-commit config, for

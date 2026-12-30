@@ -19,6 +19,7 @@ import pytest
 
 from rhiza_task.cli import app
 from rhiza_task.config import Config
+from rhiza_task.runner import Status
 from rhiza_task.spec import REGISTRY
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -103,6 +104,44 @@ def shown(value: object) -> str:
         inner = ", ".join(f'"{item}"' for item in value)
         return f"({inner},)" if len(value) == 1 else f"({inner})"
     return '""' if value == "" else str(value)
+
+
+def prose() -> dict[str, str]:
+    """Read everything that describes the package.
+
+    Returns:
+        The text of each page, module, workflow and note, by path.
+    """
+    files = [*PAGES, *(ROOT / name for name in ("CLAUDE.md", "SECURITY.md", "docs/paper/paper.tex"))]
+    files += [*(ROOT / "src").rglob("*.py"), *(ROOT / ".github").rglob("*.yml")]
+    return {path.relative_to(ROOT).as_posix(): path.read_text(encoding="utf-8") for path in files}
+
+
+def test_a_quoted_minimum_is_the_declared_one() -> None:
+    """Raising typer's minimum left the old one in a comment and a docstring (#440, #456)."""
+    manifest = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    declared = dict(re.findall(r"^([\w.-]+)>=([\d.]+)", "\n".join(manifest["project"]["dependencies"]), re.MULTILINE))
+    quoted = {
+        (path, name, version)
+        for path, text in prose().items()
+        for name, version in re.findall(r"\b([\w-]+) ?>= ?(\d+(?:\.\d+)*)", text)
+        if name in declared
+    }
+    assert any(name == "typer" for _, name, _ in quoted), "the scan no longer sees them"
+    assert {quote for quote in quoted if quote[2] != declared[quote[1]]} == set()
+
+
+def test_the_number_of_outcomes_is_right() -> None:
+    """``blocked`` was the fourth, and three places went on saying three (#456, #464)."""
+    words = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
+    counted = {
+        (path, number.lower())
+        for path, text in prose().items()
+        if not path.endswith("fences.py")  # it counts the outcomes of its own checker
+        for number in re.findall(rf"\b({'|'.join(words)}) outcomes\b", text, re.IGNORECASE)
+    }
+    assert ("README.md", "four") in counted, "the scan no longer sees them"
+    assert {found for found in counted if words[found[1]] != len(Status)} == set()
 
 
 def test_the_api_page_lists_every_task_module() -> None:

@@ -793,7 +793,7 @@ def complexity(cfg: Config) -> Measured:
 
     Raises:
         Skip: When radon produced no report, so nothing was measured.
-        Failed: When at least one block is above the ceiling.
+        Failed: When at least one block is above the ceiling, or the report cannot be read.
     """
     report = cfg.root / "_tests" / "complexity.json"
     report.parent.mkdir(parents=True, exist_ok=True)
@@ -806,7 +806,7 @@ def complexity(cfg: Config) -> Measured:
     if not report.is_file():
         raise Skip("radon wrote no report")
 
-    scored = json.loads(report.read_text(encoding="utf-8"))
+    scored = _scores(report)
     over = _over_ceiling(scored, cfg.complexity_max)
     for label, score in over:
         print(f"{label}: {score}")
@@ -814,6 +814,27 @@ def complexity(cfg: Config) -> Measured:
         raise Failed(1, f"{len(over)} block(s) above the complexity ceiling of {cfg.complexity_max}")
     print(f"[INFO] no block above the complexity ceiling of {cfg.complexity_max}")
     return Measured(sum(isinstance(blocks, list) for blocks in scored.values()), "file")
+
+
+def _scores(report: Path) -> dict[str, object]:
+    """Read radon's JSON report.
+
+    Args:
+        report: Where radon wrote it.
+
+    Returns:
+        What radon says about each file, by path.
+
+    Raises:
+        Failed: When it is not the JSON object radon writes, so the ceiling cannot be checked.
+    """
+    try:
+        scored = json.loads(report.read_text(encoding="utf-8"))
+    except ValueError:  # what a decoding error and a JSON error both are
+        scored = None
+    if not isinstance(scored, dict):
+        raise Failed(1, f"radon's report {report.name} cannot be read, so the ceiling cannot be checked")
+    return scored
 
 
 def _over_ceiling(measured: dict[str, object], ceiling: int) -> list[tuple[str, int]]:

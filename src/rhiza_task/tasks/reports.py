@@ -7,9 +7,9 @@ measured is read the same way in all three.
 
 The counts come from what the *tool* wrote rather than from a glob this package runs,
 because the failure being caught is a tool that was handed input and measured none of it.
-A missing or unreadable report is None -- no count -- rather than zero: this module cannot
-tell "measured nothing" from "wrote somewhere else", and a zero is a verdict the runner acts
-on.
+A missing report is None -- no count -- rather than zero: this module cannot tell "measured
+nothing" from "wrote somewhere else", and a zero is a verdict the runner acts on. A report
+that is there and makes no sense counts zero, so that the gate does not end ``ok``.
 
 Both readers match with a regular expression rather than an XML parser. The stdlib parsers
 are what bandit's B314 family warns about for untrusted input, and the only thing needed
@@ -39,11 +39,12 @@ def _read(report: Path) -> str | None:
         report: The report path.
 
     Returns:
-        The text, or None when the file is missing or unreadable.
+        The text, or None when the file is missing or cannot be opened. Bytes that are not
+        UTF-8 are replaced, so a garbled report is one with nothing in it to count.
     """
     try:
-        return report.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+        return report.read_text(encoding="utf-8", errors="replace")
+    except OSError:
         return None
 
 
