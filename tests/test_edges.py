@@ -66,6 +66,7 @@ def test_a_task_runs_with_and_without_its_report_folder(
         monkeypatch: pytest's patcher.
     """
     monkeypatch.setattr(go, "_cobertura", lambda *_: None)
+    monkeypatch.setattr(go, "_total_coverage", lambda _: 100.0)
     monkeypatch.setattr(rust, "_has_doctests", lambda _: False)
     calls = []
     for _ in range(2):

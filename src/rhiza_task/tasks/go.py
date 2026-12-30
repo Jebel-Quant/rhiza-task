@@ -188,7 +188,8 @@ def coverage(cfg: Config) -> Measured | None:
         How many source files the Cobertura report covers.
 
     Raises:
-        Failed: When coverage is below ``coverage_fail_under``.
+        Failed: When coverage is below ``coverage_fail_under``, or no total can be read to
+            compare with it.
     """
     reports = cfg.root / "_tests"
     (reports / "html-coverage").mkdir(parents=True, exist_ok=True)
@@ -216,13 +217,13 @@ def coverage(cfg: Config) -> Measured | None:
 
     total = _total_coverage(profile)
     if total is None:
-        print(f"[WARN] could not read a total from {COVERAGE_PROFILE}; floor not enforced")
-    elif total < cfg.coverage_fail_under:
+        # A warning here left the gate `ok` with its floor unchecked, even under --strict (#465).
+        raise Failed(1, f"could not read a total from {COVERAGE_PROFILE}, so the floor cannot be checked")
+    if total < cfg.coverage_fail_under:
         # Rounded down, or 99.96 would be reported as "100.0% is below the 100% floor".
         shown = math.floor(total * 10) / 10
         raise Failed(1, f"coverage {shown:.1f}% is below the {cfg.coverage_fail_under}% floor")
-    else:
-        print(f"[INFO] coverage {total:.1f}% (floor: {cfg.coverage_fail_under}%)")
+    print(f"[INFO] coverage {total:.1f}% (floor: {cfg.coverage_fail_under}%)")
     return cobertura_files(reports / "coverage.xml")
 
 
