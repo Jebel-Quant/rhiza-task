@@ -81,8 +81,8 @@ Each names an exact version (jebel-quant/rhiza#2029), for the reason ``ty_versio
 unchanged repository. To add a tool, run ``go get -tool <package>@<version>`` and
 ``go mod tidy`` next to :data:`GO_TOOLS_MODULE`.
 
-A tool already in ``bin/`` is not reinstalled, so a bump here reaches a fresh checkout, CI
-included, and an existing one once its ``bin/`` is cleared.
+A bump here reaches an existing checkout too: ``go-tools`` replaces a tool in ``bin/`` that has
+another version (#474).
 """
 
 COVERAGE_PROFILE = "_tests/coverage.out"
@@ -124,22 +124,27 @@ def install(cfg: Config) -> None:
 
 @task("go-tools", "install the Go tools the gates need", section="Go", layer="go")
 def go_tools(cfg: Config) -> None:
-    """Install each missing tool into the repository's ``bin/``.
+    """Install into the repository's ``bin/`` each tool that is not there at its pinned version.
 
     ``GOBIN`` rather than the developer's ``GOPATH``, so a gate never depends on what
     happens to be installed globally -- go.mk's reason, and the same directory the Makefile
     shim uses for uv.
+
+    What is there is asked of go, which records in each binary the package and version it was
+    built from. Finding a file of the right name was not enough: a checkout kept the old version
+    after a pin changed, so its gates could disagree with CI's (#474). go refuses to overwrite a
+    file it did not build, and says so.
 
     Args:
         cfg: The resolved config.
     """
     target = _bin_dir(cfg)
     target.mkdir(parents=True, exist_ok=True)
+    installed = _built_from(capture("go", "version", "-m", str(target), cwd=cfg.root))
     for spec in GO_TOOLS:
-        name = _program(spec)
-        if (target / name).exists():
+        if spec in installed:
             continue
-        print(f"[INFO] installing {name}")
+        print(f"[INFO] installing {spec}")
         tool("go", "install", spec, cwd=cfg.root, env={"GOBIN": str(target)})
     print(f"[INFO] all Go tools available in {target}")
 
@@ -497,20 +502,17 @@ def _total_coverage(profile: Path) -> float | None:
     return 100 * sum(statements for statements, covered in blocks.values() if covered) / max(total, 1)
 
 
-def _program(spec: str) -> str:
-    """Return the file name ``go install`` gives a tool.
-
-    The last part of the package path, or the one before it when the last is a major version:
-    ``example.com/tool/v2`` installs ``tool``. Looking for ``v2`` found nothing in ``bin/``, so
-    the tool would be installed again on every run (#462).
+def _built_from(report: str) -> set[str]:
+    """Return what each binary was built from, spelled like :data:`GO_TOOLS`.
 
     Args:
-        spec: One ``package@version`` argument.
+        report: What ``go version -m`` prints for a folder. A file go did not build is left out.
 
     Returns:
-        The program's name.
+        One ``package@version`` per binary.
     """
-    return re.sub(r"/v\d+$", "", spec.split("@")[0]).rsplit("/", 1)[-1]
+    found = re.findall(r"^\tpath\t(\S+)\n\tmod\t\S+\t(\S+)", report, re.MULTILINE)
+    return {f"{package}@{version}" for package, version in found}
 
 
 def _bin_dir(cfg: Config) -> Path:
