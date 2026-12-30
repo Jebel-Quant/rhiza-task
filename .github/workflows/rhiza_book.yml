@@ -116,7 +116,7 @@ jobs:
       # them have run -- the two `reports/` pages need a `_tests/` tree, the paper needs
       # tectonic -- so on a branch a dangling entry is the machine's shape, and on the ref
       # that publishes it is a defect. `book-nav` is deliberately not a prerequisite of
-      # `book` for the same reason; a test in tests/tasks/test_book.py holds that.
+      # `book` for the same reason; a test in tests/tasks/test_nav.py holds that.
       - name: Check every nav entry resolves (publishing refs only)
         if: ${{ github.ref_name == github.event.repository.default_branch }}
         run: uv run rhiza-task book-nav
