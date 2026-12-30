@@ -10,9 +10,6 @@ import pytest
 
 from rhiza_task.config import Config
 from rhiza_task.spec import Failed, Skip, lookup
-from rhiza_task.tasks import (
-    book,
-)
 from rhiza_task.tasks import book as book_tasks
 
 from ..conftest import Recorder
@@ -658,8 +655,8 @@ def test_a_failed_badge_is_reported_and_the_book_kept(
         (cfg.path("book_output") / "index.html").write_text("home")
         return 0
 
-    monkeypatch.setattr(book, "uvx", fake_uvx)
-    book.book(cfg)
+    monkeypatch.setattr(book_tasks, "uvx", fake_uvx)
+    book_tasks.book(cfg)
     out = capsys.readouterr().out
     assert ("genbadge exited 3; the book has no coverage badge" in out) is warned
     assert "[SUCCESS]" in out
@@ -673,7 +670,7 @@ def test_only_text_reports_are_scrubbed(tmp_path: Path) -> None:
     """
     for name in ("page.html", "data.bin"):
         (tmp_path / name).write_text(f"{tmp_path}/src")
-    book._scrub_local_paths(tmp_path, tmp_path)
+    book_tasks._scrub_local_paths(tmp_path, tmp_path)
     assert (tmp_path / "page.html").read_text() == "./src"
     assert (tmp_path / "data.bin").read_text() == f"{tmp_path}/src"
 
@@ -687,6 +684,6 @@ def test_notebooks_are_exported_into_a_docs_folder_that_is_not_there(tmp_path: P
     """
     (tmp_path / "nb").mkdir()
     (tmp_path / "nb" / "demo.py").write_text("import marimo\n", encoding="utf-8")
-    book._export_notebooks(Config.load(root=tmp_path, marimo_folder="nb"))
+    book_tasks._export_notebooks(Config.load(root=tmp_path, marimo_folder="nb"))
     assert recorder.calls
     assert (tmp_path / "docs" / "notebooks").is_dir()

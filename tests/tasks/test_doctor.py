@@ -9,9 +9,6 @@ import pytest
 
 from rhiza_task.config import Config
 from rhiza_task.spec import REGISTRY, Failed
-from rhiza_task.tasks import (
-    doctor,
-)
 from rhiza_task.tasks import doctor as doctor_module
 from rhiza_task.tasks.doctor import at_least, parse_version
 
@@ -239,14 +236,16 @@ def test_doctor_marks_every_kind_of_miss(
         monkeypatch: pytest's patcher.
         capsys: pytest's output capture.
     """
-    monkeypatch.setattr(doctor, "TOOLS", tuple(doctor.Tool(n, "2.0", "https://x") for n in ("none", "old", "odd")))
-    monkeypatch.setattr(doctor.shutil, "which", lambda name: None if name == "none" else name)
     monkeypatch.setattr(
-        doctor.subprocess,
+        doctor_module, "TOOLS", tuple(doctor_module.Tool(n, "2.0", "https://x") for n in ("none", "old", "odd"))
+    )
+    monkeypatch.setattr(doctor_module.shutil, "which", lambda name: None if name == "none" else name)
+    monkeypatch.setattr(
+        doctor_module.subprocess,
         "run",
         lambda argv, **_: subprocess.CompletedProcess(argv, 0, stdout="1.0" if argv[0] == "old" else "?"),
     )
-    with pytest.raises(doctor.Failed, match="none, old, odd"):
-        doctor.doctor(cfg)
+    with pytest.raises(doctor_module.Failed, match="none, old, odd"):
+        doctor_module.doctor(cfg)
     out = capsys.readouterr().out
     assert (out.count("[FAIL]"), out.count("[ OK ]")) == (3, 0)

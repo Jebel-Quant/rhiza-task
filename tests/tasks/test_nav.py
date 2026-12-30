@@ -7,9 +7,6 @@ import pytest
 from rhiza_task.config import Config
 from rhiza_task.spec import Failed, Skip, lookup
 from rhiza_task.tasks import book as book_tasks
-from rhiza_task.tasks import (
-    nav,
-)
 from rhiza_task.tasks import nav as nav_checks
 
 
@@ -217,4 +214,4 @@ extra:
 
 def test_nav_survives_blank_lines_and_unindented_comments() -> None:
     """Neither ends the ``nav:`` block, so the pages after them are still checked."""
-    assert nav._nav_targets("nav:\n  - a.md\n\n# later\n  - b.md\n") == ["a.md", "b.md"]
+    assert nav_checks._nav_targets("nav:\n  - a.md\n\n# later\n  - b.md\n") == ["a.md", "b.md"]

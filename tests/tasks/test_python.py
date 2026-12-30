@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import dataclasses
 import json
 import shutil
 from dataclasses import replace
@@ -283,7 +282,7 @@ class TestAudit:
             recorder: The uv recorder.
         """
         flags = ("--extra", "new", "--no-install-project", "--group=docs", "--no-dev")
-        python.audit(dataclasses.replace(cfg, uv_sync_args=flags))
+        python.audit(replace(cfg, uv_sync_args=flags))
         export = recorder.calls[0].args
         assert export[2 : export.index("--no-emit-workspace")] == ("--extra", "new", "--group=docs", "--no-dev")
 

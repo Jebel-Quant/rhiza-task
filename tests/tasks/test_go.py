@@ -9,9 +9,6 @@ import pytest
 
 from rhiza_task.config import Config
 from rhiza_task.spec import Failed, Measured
-from rhiza_task.tasks import (
-    go,
-)
 from rhiza_task.tasks import go as go_tasks
 
 from ..conftest import Recorder
@@ -515,7 +512,7 @@ def test_go_coverage_exactly_at_the_floor_passes(
         monkeypatch: pytest's patcher.
         capsys: pytest's output capture.
     """
-    monkeypatch.setattr(go, "_cobertura", lambda *_: None)
-    monkeypatch.setattr(go, "_total_coverage", lambda _: float(cfg.coverage_fail_under))
-    go.coverage(cfg)
+    monkeypatch.setattr(go_tasks, "_cobertura", lambda *_: None)
+    monkeypatch.setattr(go_tasks, "_total_coverage", lambda _: float(cfg.coverage_fail_under))
+    go_tasks.coverage(cfg)
     assert f"(floor: {cfg.coverage_fail_under}%)" in capsys.readouterr().out.splitlines()[-1]

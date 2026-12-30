@@ -740,7 +740,7 @@ def test_every_subprocess_call_leaves_status_and_output_to_its_caller() -> None:
     """``check=True`` would raise what nothing here catches, and uncaptured output reads as None."""
     calls = [
         {keyword.arg: ast.unparse(keyword.value) for keyword in node.keywords}
-        for path in Path(rhiza_task.__file__).parent.rglob("*.py")
+        for path in Path(uv_module.__file__).parent.rglob("*.py")
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
         if isinstance(node, ast.Call) and ast.unparse(node.func) == "subprocess.run"
     ]

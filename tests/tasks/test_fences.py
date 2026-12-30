@@ -10,14 +10,13 @@ import pytest
 
 from rhiza_task.config import Config
 from rhiza_task.spec import Failed, Skip, lookup
-from rhiza_task.tasks import (
-    fences,
-    quality,
-)
 
 # Aliased: the tests bind local `fences` lists all over this file, and the module would
 # shadow them.
 from rhiza_task.tasks import fences as fence_checker
+from rhiza_task.tasks import (
+    quality,
+)
 
 from ..conftest import Recorder
 
@@ -840,10 +839,10 @@ def test_unchecked_fences_are_reported_only_when_there_are_some(
         bash: The bash found.
         yaml_ran: Whether the yaml parser ran.
     """
-    shell, yaml = (fences.Fence("a.md", 1, language, "x") for language in ("bash", "yaml"))
-    fences._report([fences.Fence("a.md", 1, "python", "x")], None, False, 1)
+    shell, yaml = (fence_checker.Fence("a.md", 1, language, "x") for language in ("bash", "yaml"))
+    fence_checker._report([fence_checker.Fence("a.md", 1, "python", "x")], None, False, 1)
     assert "unchecked" not in capsys.readouterr().out
-    fences._report([shell, yaml], bash, yaml_ran, 1)
+    fence_checker._report([shell, yaml], bash, yaml_ran, 1)
     assert capsys.readouterr().out.count("went unchecked") == (0 if bash else 2)
 
 
@@ -857,9 +856,9 @@ def test_the_fence_drivers_report_a_crash_themselves(cfg: Config, recorder: Reco
     scratch = cfg.root / "_tests" / "docs-examples"
     scratch.mkdir(parents=True)
     recorder.codes = [1, 1, 1]
-    found = [fences.Fence("a.md", 1, "yaml", "a: 1"), fences.Fence("a.md", 5, "pycon", ">>> 1\n1")]
-    assert fences._yaml_violations(found, cfg, scratch) is None
-    assert fences._yaml_violations(found, cfg, scratch) is None
-    assert fences._pycon_violations([found], cfg, scratch) == [
+    found = [fence_checker.Fence("a.md", 1, "yaml", "a: 1"), fence_checker.Fence("a.md", 5, "pycon", ">>> 1\n1")]
+    assert fence_checker._yaml_violations(found, cfg, scratch) is None
+    assert fence_checker._yaml_violations(found, cfg, scratch) is None
+    assert fence_checker._pycon_violations([found], cfg, scratch) == [
         "pycon_fences.py: the pycon checker did not finish (exit 1)"
     ]

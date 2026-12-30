@@ -22,9 +22,6 @@ from rhiza_task.config import Config
 from rhiza_task.spec import Failed, Measured, Skip, lookup
 from rhiza_task.tasks import go as go_tasks
 from rhiza_task.tasks import python as python_tasks
-from rhiza_task.tasks import (
-    rust,
-)
 from rhiza_task.tasks import rust as rust_tasks
 from rhiza_task.tasks.reports import cyclonedx_documents
 
@@ -423,9 +420,9 @@ def test_rust_dist_check_names_either_form_of_licence(
         declared: The licence entry in cargo's metadata.
     """
     package = {"name": "demo", "version": "0.1.0", **declared}
-    monkeypatch.setattr(rust, "_metadata", lambda _: {"target_directory": str(cfg.root / "target")})
-    monkeypatch.setattr(rust, "_publishable", lambda _: [package])
+    monkeypatch.setattr(rust_tasks, "_metadata", lambda _: {"target_directory": str(cfg.root / "target")})
+    monkeypatch.setattr(rust_tasks, "_publishable", lambda _: [package])
     (cfg.root / "target" / "package").mkdir(parents=True)
     (cfg.root / "target" / "package" / "demo-0.1.0.crate").touch()
-    rust.dist_check(cfg)
+    rust_tasks.dist_check(cfg)
     assert f"demo-0.1.0.crate: license {next(iter(declared.values()))}\n" in capsys.readouterr().out

@@ -10,9 +10,6 @@ import pytest
 from rhiza_task.config import Config
 from rhiza_task.runner import Status, run
 from rhiza_task.spec import REGISTRY, Failed
-from rhiza_task.tasks import (
-    setup,
-)
 from rhiza_task.tasks import setup as setup_tasks
 
 from ..conftest import Recorder
@@ -241,4 +238,4 @@ class TestSetupHook:
 
 def test_the_hook_starts_directly_on_everything_but_windows() -> None:
     """The other tests set the value, so nothing else reads what this platform gave it."""
-    assert setup.POSIX is (sys.platform != "win32")
+    assert setup_tasks.POSIX is (sys.platform != "win32")

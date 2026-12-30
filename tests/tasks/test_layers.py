@@ -18,9 +18,7 @@ from rhiza_task.config import Config, detect_layers, rhiza_checks_for
 from rhiza_task.spec import REGISTRY, Skip, lookup
 from rhiza_task.tasks import (
     extras,
-    go,
     python,
-    rust,
 )
 from rhiza_task.tasks import go as go_tasks
 from rhiza_task.tasks import rust as rust_tasks
@@ -269,10 +267,10 @@ def test_the_three_layers_share_these_names() -> None:
     }
 
 
-GO_TASKS = (go.test, go.coverage)
+GO_TASKS = (go_tasks.test, go_tasks.coverage)
 
 
-RUST_TASKS = (rust.test, rust.coverage, rust.complexity)
+RUST_TASKS = (rust_tasks.test, rust_tasks.coverage, rust_tasks.complexity)
 
 
 PYTHON_TASKS = (
@@ -298,9 +296,9 @@ def test_a_task_runs_with_and_without_its_report_folder(
         recorder: The uv recorder.
         monkeypatch: pytest's patcher.
     """
-    monkeypatch.setattr(go, "_cobertura", lambda *_: None)
-    monkeypatch.setattr(go, "_total_coverage", lambda _: 100.0)
-    monkeypatch.setattr(rust, "_has_doctests", lambda _: False)
+    monkeypatch.setattr(go_tasks, "_cobertura", lambda *_: None)
+    monkeypatch.setattr(go_tasks, "_total_coverage", lambda _: 100.0)
+    monkeypatch.setattr(rust_tasks, "_has_doctests", lambda _: False)
     calls = []
     for _ in range(2):
         try:

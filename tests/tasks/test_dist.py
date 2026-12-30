@@ -23,7 +23,6 @@ from rhiza_task.config import Config
 from rhiza_task.spec import Failed, Skip
 from rhiza_task.tasks import (
     archives,
-    dist,
 )
 from rhiza_task.tasks import dist as dist_module
 
@@ -534,7 +533,7 @@ def test_only_the_file_form_of_license_names_a_file(tmp_path: Path, declaration:
         problems: How many problems are expected.
     """
     (tmp_path / "pyproject.toml").write_text(f"[project]\nlicense = {declaration}\n")
-    assert len(dist.declared_license_files(tmp_path)[1]) == problems
+    assert len(dist_module.declared_license_files(tmp_path)[1]) == problems
 
 
 def test_dist_check_names_the_licence_files_or_none(
@@ -548,12 +547,12 @@ def test_dist_check_names_the_licence_files_or_none(
         capsys: pytest's output capture.
     """
     (cfg.root / "pyproject.toml").write_text("[build-system]\nrequires = []\n")
-    with_licence = dist.Artifact("a.tar.gz", "0.1.0", ("LICENSE",), {})
-    without = dist.Artifact("a.whl", "0.1.0", (), {})
-    monkeypatch.setattr(dist, "read_sdist", lambda *_: with_licence)
-    monkeypatch.setattr(dist, "read_wheel", lambda *_a, **_k: without)
-    monkeypatch.setattr(dist, "_rebuild", lambda *_: Path("a.whl"))
-    monkeypatch.setattr(dist, "check", lambda *_: [])
+    with_licence = dist_module.Artifact("a.tar.gz", "0.1.0", ("LICENSE",), {})
+    without = dist_module.Artifact("a.whl", "0.1.0", (), {})
+    monkeypatch.setattr(dist_module, "read_sdist", lambda *_: with_licence)
+    monkeypatch.setattr(dist_module, "read_wheel", lambda *_a, **_k: without)
+    monkeypatch.setattr(dist_module, "_rebuild", lambda *_: Path("a.whl"))
+    monkeypatch.setattr(dist_module, "check", lambda *_: [])
 
     def build(*_args: str, **_kwargs: object) -> int:
         """Leave one archive of each kind.
@@ -570,8 +569,8 @@ def test_dist_check_names_the_licence_files_or_none(
             (cfg.root / "dist" / name).touch()
         return 0
 
-    monkeypatch.setattr(dist, "uv", build)
-    dist.dist_check(cfg)
+    monkeypatch.setattr(dist_module, "uv", build)
+    dist_module.dist_check(cfg)
     out = capsys.readouterr().out
     assert "a.tar.gz: 0.1.0, License-File: LICENSE\n" in out
     assert "a.whl: 0.1.0, License-File: none\n" in out
