@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import json
+import re
 import shutil
 from collections.abc import Iterator
 from dataclasses import replace
@@ -106,7 +107,7 @@ class TestTest:
         call = recorder.find("pytest")
         assert "--cov=src" in call.flags
         assert f"--cov-fail-under={cfg.coverage_fail_under}" in call.flags
-        assert set(python.PYTEST_WITHS) <= set(call.kwargs["withs"])
+        assert call.kwargs["withs"] == python.PYTEST_PINS
 
     def test_passes_the_timeout_where_the_plugin_is_provisioned(self, repo: Path, recorder: Recorder) -> None:
         """``--timeout`` comes from the task, which also injects pytest-timeout (rhiza#1832).
@@ -344,6 +345,30 @@ class TestTestLowest:
         python.test_lowest(cfg)
         assert not [f for f in recorder.find("pytest").flags if f.startswith("--cov")]
 
+    def test_the_pins_and_the_floors_name_the_same_packages(self) -> None:
+        """``test`` runs exact versions and ``test-lowest`` the oldest of the same six (#467)."""
+        pins = dict(pin.split("==") for pin in python.PYTEST_PINS)
+        assert all(re.fullmatch(r"\d+\.\d+\.\d+", version) for version in pins.values())
+        assert list(pins) == [floor.split(">=")[0] for floor in python.PYTEST_WITHS]
+        assert (f"pytest=={pins['pytest']}",) == python.MINIMAL_WITHS
+
+    def test_test_lowest_injects_the_floors(self, cfg: Config, recorder: Recorder) -> None:
+        """An exact pin would leave ``lowest-direct`` nothing to lower.
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+        """
+        python.test_lowest(cfg)
+        assert recorder.find("pytest").kwargs["withs"] == python.PYTEST_WITHS
+
+    def test_dependabot_watches_the_pins(self) -> None:
+        """The requirements file exists for dependabot, so a moved file must move there too."""
+        root = Path(__file__).parents[1]
+        config = (root / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+        folder = python.TEST_TOOLS_FILE.parent.relative_to(root).as_posix()
+        assert f"package-ecosystem: pip\n    directory: /{folder}\n" in config
+
     def test_every_injected_package_carries_a_floor(self) -> None:
         """A bare name in :data:`PYTEST_WITHS` resolves to the oldest release on PyPI.
 
@@ -446,7 +471,7 @@ class TestTestMinimal:
         call = recorder.find("pytest")
         assert call.flags[0] == f"tests/{python.IMPORT_TEST}"
         assert not [f for f in call.flags if f.startswith(("--cov", "-n"))]
-        assert list(call.kwargs["withs"]) == ["pytest>=9.1.0"]
+        assert call.kwargs["withs"] == python.MINIMAL_WITHS
 
     def test_skips_without_the_import_test(self, cfg: Config, recorder: Recorder) -> None:
         """A repository that excluded the file has nothing for this gate to run.

@@ -56,6 +56,9 @@ badge step reads and what CI uploads. The same builder passes the per-test timeo
 because these are the runs that provision pytest-timeout; a `timeout` key in `pytest.ini`
 would mean nothing to a bare `uv run pytest`.
 
+Both run pytest and its five plugins at exact versions that this package pins, whatever version
+the project locks, so a new pytest release cannot change a gate on an unchanged repository.
+
 !!! info "`test` retries once, on exit 3 only"
     Exit 3 is the xdist teardown race. A retry on 1, 2 or 4 would be re-running a real
     failure and hoping, so it never happens.
