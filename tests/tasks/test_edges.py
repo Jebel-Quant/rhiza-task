@@ -38,7 +38,7 @@ from rhiza_task.tasks import (
     template,
 )
 
-from .conftest import Recorder
+from ..conftest import Recorder
 
 GO_TASKS = (go.test, go.coverage)
 RUST_TASKS = (rust.test, rust.coverage, rust.complexity)

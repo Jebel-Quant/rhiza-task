@@ -155,7 +155,7 @@ has many deferred imports and nothing explains them:
   every occurrence is that pattern. The rule exists because a deferred import in `src/` hides
   a cycle for years — a test function has no cycle to hide.
 - **Rule 4 (no private name crosses a module boundary) *does* carry over**, because its
-  reason is about callers rather than layers. `tests/test_uv.py` importing `_task_modules`
+  reason is about callers rather than layers. `tests/core/test_uv.py` importing `_task_modules`
   from `conftest.py` was the one violation, introduced by #118 and caught by running a grep
   for private relative imports over `tests/` rather than by any gate. It is now `task_modules`, public with a
   docstring saying why — the promotion the rule asks for. **The grep stopped being enough for
@@ -177,7 +177,7 @@ have been executed.
 Five, and it was four until #116. `capture` was left out of the fixture while the other four
 were patched, so each test that needed it patched it by hand; all of them did, so nothing
 ever leaked, but the guarantee this paragraph makes was four fifths true and failed *open* —
-a forgotten patch ran `gh` for real rather than erroring. `tests/test_uv.py` now asserts that
+a forgotten patch ran `gh` for real rather than erroring. `tests/core/test_uv.py` now asserts that
 no task module holds a real entry point once the fixture has run, so the sentence above is
 checked by a test rather than by this file being kept up to date.
 
@@ -275,7 +275,7 @@ ships the fix for "Python outside the package is checked by ruff alone" should b
 first consumer.
 
 The exception is the doctests: `Config.load`, `Config.field_for`, `Run.exit_code`,
-`lookup` and `Guard.check` carry executable examples that do run. `tests/test_doctests.py`
+`lookup` and `Guard.check` carry executable examples that do run. `tests/core/test_doctests.py`
 is what runs them — `doctest.testmod` over every module `pkgutil` finds under
 `src/rhiza_task`, one parametrised case each, plus five cases asserting those particular
 docstrings still carry examples at all.
@@ -284,7 +284,7 @@ docstrings still carry examples at all.
 every module under `RHIZA_DOCTEST_FOLDERS`, which the `rhiza-test` task sets to
 `source_folder` (see `tasks/quality.py`). An earlier version of this file said that check
 only asked whether a docstring exists; that was wrong, and `interrogate` is the
-presence-only gate. `tests/test_doctests.py` is still worth keeping alongside it. It
+presence-only gate. `tests/core/test_doctests.py` is still worth keeping alongside it. It
 reports one parametrised case per module rather than one aggregate test, it asserts that
 the five load-bearing docstrings still *carry* examples (a module with none passes
 `testmod` vacuously), and it runs under plain `pytest`, so the examples are gated in the
@@ -404,7 +404,7 @@ The rest came from asking what could get worse without a build failing (#445):
   from a report does not end `ok` when that report is nonsense. A new task gets all of it without
   being added. It is the one test file that runs the real `uv.py`, over a stand-in for
   `subprocess`, and it also fails for a tool that is provisioned without a version.
-- `tests/test_broken_settings.py`: a wrong value for any setting, or a broken settings file, ends
+- `tests/core/test_broken_settings.py`: a wrong value for any setting, or a broken settings file, ends
   in one line naming it. It reads the settings off `Config`, so a new one is covered too.
 - `integration/test_cases.py` fails when a task leaves a file that git does not ignore and the
   case does not list under `leaves`, and runs the cases marked `repeat` twice.
@@ -432,10 +432,11 @@ required `reason` argues that per-module coverage is guaranteed by the floor ins
 
 **So lowering the floor invalidates the opt-out.** The two move together, or neither moves.
 
-The folders say what a test is about: `tests/` itself the modules directly below
+The folders say what a test is about: `tests/core/` the modules directly below
 `src/rhiza_task`, `tests/tasks/` its `tasks/`, `tests/scripts/` the scripts in
 `.github/scripts`, and `tests/repo/` this repository, such as its workflows, pages and limits.
-`tests/test_rhiza_imports.py` cannot move, because `test-minimal` looks for it at that path.
+Only `conftest.py` and `test_rhiza_imports.py` are at the top; the latter cannot move, because
+`test-minimal` looks for it at that path.
 
 Every `# pragma: no cover` is structural and carries its reason on the line: a
 `TYPE_CHECKING` guard, or an `if __name__ == "__main__"` delegation. Neither is reachable

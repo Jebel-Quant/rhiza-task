@@ -67,7 +67,7 @@ to remember:
 | A test fails when an operator on a changed line of `src/` is wrong | `.github/scripts/mutation_check.py`, in CI |
 | Functions and modules stay short, the public names are the recorded ones, and names in comments and pages exist | `tests/repo/test_quality_review.py`, under `rhiza-task test` |
 | No module holds 6 blocks of complexity 6 or more | `.github/scripts/accumulation_ceiling.py`, in CI |
-| A wrong setting ends in one line that names it | `tests/test_broken_settings.py`, under `rhiza-task test` |
+| A wrong setting ends in one line that names it | `tests/core/test_broken_settings.py`, under `rhiza-task test` |
 | Every CI job is on the list of required checks | `tests/repo/test_workflows.py`, and `weekly.yml` for the setting on GitHub |
 | Every task ends in a message, not a traceback, when its tool is missing, cannot be started, fails or writes nonsense | `tests/tasks/test_every_task.py`, under `rhiza-task test` |
 | Workflows pin actions to a commit, give every job a time limit, tolerate no failure and paste no outside text into a script | `tests/repo/test_workflows.py`, under `rhiza-task test` |
@@ -76,7 +76,7 @@ The coverage floor is load-bearing rather than decorative: it is what justifies 
 test-layout opt-out in `pyproject.toml`, so **lowering it invalidates that opt-out**. The
 two move together or neither moves.
 
-A new test goes in the folder for what it is about: `tests/` for the modules directly below
+A new test goes in the folder for what it is about: `tests/core/` for the modules directly below
 `src/rhiza_task`, `tests/tasks/` for the task modules, `tests/scripts/` for the CI scripts, and
 `tests/repo/` for this repository's own workflows, pages and limits.
 
