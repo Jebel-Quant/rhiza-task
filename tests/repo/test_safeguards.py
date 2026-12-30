@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from rhiza_task.config import Config
+from rhiza_task.config import Config, rhiza_checks_for
 from rhiza_task.tasks.doctor import TOOLS
 from rhiza_task.tasks.python import CYCLONEDX_PY
 
@@ -287,6 +287,12 @@ def test_ci_runs_the_documented_checks() -> None:
 def test_the_suite_also_runs_through_a_symlink() -> None:
     """Two tests failed there, on a Mac only, where no job looked (#482)."""
     assert 'PYTHONPATH="$RUNNER_TEMP/linked/src" uv run --group test pytest -q' in job(CI, "gates")
+
+
+def test_this_repository_runs_every_check_a_python_project_gets_and_the_opt_in_ones() -> None:
+    """Naming the checks switches the derived list off, so a check added to it would be missed here."""
+    opted_in = ("pytest_rhiza.checks.test_workflows", "pytest_rhiza.checks.test_docs")
+    assert settings().rhiza_checks == (*rhiza_checks_for(("python",)), *opted_in)
 
 
 def test_ci_declares_the_release_flow() -> None:

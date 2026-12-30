@@ -388,10 +388,11 @@ the next drift is a failing test rather than a finding:
   every settings example loads, every registered module is on `docs/api.md`, and every link to
   a heading finds it. Wherever a dependency's minimum or the number of outcomes is quoted, in
   `src/`, the workflows and this file too, it is the real one. **Raising a pinned tool version therefore means editing its row too.**
-- `tests/repo/test_workflows.py`: no `continue-on-error`, a time limit on every job, every
-  third-party action pinned to a commit, a read-only default token, and no tag name, branch
-  name or event text inside a `run:` script, where it would be executed. Pass such text
-  through `env:`. **A new CI job goes in `.github/required-checks.txt`**, which this compares
+- `tests/repo/test_workflows.py`: a read-only default token, no `continue-on-error` and no
+  `rhiza-allow` comment. The general rules are pytest-rhiza's `test_workflows`, which
+  `rhiza-test` runs: a time limit on every job, every third-party action pinned to a commit, and
+  no tag name, branch name or event text inside a `run:` script, where it would be executed. Pass
+  such text through `env:`. **A new CI job goes in `.github/required-checks.txt`**, which this compares
   with `ci.yml`, and in the `main` ruleset, which `weekly.yml` compares with that file.
 
 The rest came from asking what could get worse without a build failing (#445):
@@ -411,7 +412,8 @@ The rest came from asking what could get worse without a build failing (#445):
 
 And `tests/repo/test_quality_review.py` holds what `/rhiza:quality` otherwise finds by reading: the
 length of functions and modules, a program start that does not handle a refusal, a file or name
-in prose that is gone, a page missing from the menu, a test switched off, and the public API.
+in prose that is gone, a test switched off, and the public API. A page missing from the menu is
+pytest-rhiza's `test_docs`, under `rhiza-test`.
 **`tests/repo/public_api.txt` records that API.** A line that has to go is a breaking change, and a new
 line is a promise.
 
