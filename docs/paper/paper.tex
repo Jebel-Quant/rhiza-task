@@ -94,7 +94,7 @@ replaced it and why the replacement is a package rather than a better \texttt{Ma
 \begin{enumerate}\itemsep2pt
   \item An account of why \texttt{include} is the root cause, and why the fix therefore
         cannot live in \texttt{make} (Section~\ref{sec:problem}).
-  \item A task model --- registry, guards, and three outcomes rather than two --- that
+  \item A task model --- registry, guards, and skipping as an outcome of its own --- that
         recovers what \texttt{make}'s double-colon rules and exit statuses provided
         (Section~\ref{sec:design}).
   \item A testing approach in which each gate's contract is its argument vector, making

@@ -66,7 +66,7 @@ to remember:
 | The limits above, the tool pins and the CI steps are not loosened by accident | `tests/test_safeguards.py`, under `rhiza-task test` |
 | A test fails when an operator on a changed line of `src/` is wrong | `.github/scripts/mutation_check.py`, in CI |
 | Every task ends in a message, not a traceback, when its tool is missing or fails | `tests/test_every_task.py`, under `rhiza-task test` |
-| Workflows pin actions to a commit, tolerate no failure and paste no outside text into a script | `tests/test_workflows.py`, under `rhiza-task test` |
+| Workflows pin actions to a commit, give every job a time limit, tolerate no failure and paste no outside text into a script | `tests/test_workflows.py`, under `rhiza-task test` |
 
 The coverage floor is load-bearing rather than decorative: it is what justifies the
 test-layout opt-out in `pyproject.toml`, so **lowering it invalidates that opt-out**. The
