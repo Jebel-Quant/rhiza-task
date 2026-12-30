@@ -193,7 +193,7 @@ so a release attaches one path whatever the language. Both tasks report a count,
 | task | needs | does |
 |---|---|---|
 | `install` | — | install the toolchain and download dependencies |
-| `go-tools` | — | install the Go tools the gates need into `bin/`, at pinned versions; the gates use these, not the ones on `PATH` |
+| `go-tools` | — | install the Go tools the gates need into `bin/`, at pinned versions; another version there is replaced, and the gates use these, not the ones on `PATH` |
 | `test` | `install` | run the test suite |
 | `coverage` | `install go-tools` | measure coverage and write `_tests/coverage.xml` |
 | `typecheck` | `install go-tools` | vet and lint (the compiler already type-checks) |
