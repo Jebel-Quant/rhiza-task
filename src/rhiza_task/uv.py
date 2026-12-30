@@ -21,14 +21,10 @@ pretends otherwise. :func:`tool` is that form. It shares this module's environme
 and echoing rather than being a bare ``subprocess.call`` in each language module, so
 ``$ cargo clippy`` is printed the same way ``$ uvx bandit`` is.
 
-go.mk contributes one more, and it is the one that gets missed when these are counted:
-:func:`capture`, which returns *stdout* rather than an exit status, for the recipe that
-needs a value back rather than a verdict -- the licence gate, which has to interpolate
-``go list -m`` into its own arguments. It is easy to overlook precisely because it is the
-only form whose caller reads the result instead of just its status, and #131 is what that
-cost: every prose total for this module disagreed with the code, and with the others. So no
-sentence here gives one -- the public functions below are the authority, and a total in
-prose goes stale the moment a form is added.
+go.mk contributes :func:`capture`, which returns *stdout* rather than an exit status, for a
+task that needs a value back rather than a verdict: its licence gate interpolates
+``go list -m`` into its own arguments. The public functions below are the list of forms. No
+sentence here counts them, because every total in prose went stale when one was added (#131).
 
 Two things disappear:
 
@@ -67,6 +63,34 @@ RESET = "\033[0m"
 TOOL_NOT_FOUND = 127
 """The status a shell gives for a command it cannot find."""
 
+TOOL_NOT_STARTED = 126
+"""The status a shell gives for a command it finds and cannot run."""
+
+
+def not_started(program: str, error: OSError) -> Failed:
+    """Turn the system's refusal to start a program into a failed task.
+
+    A traceback instead loses the run summary (#383, #400, #491).
+
+    Args:
+        program: The name or path it was started by.
+        error: What the system said: there is no such file, it is not executable, or it was
+            built for another machine.
+
+    Returns:
+        The failure to raise, in one line.
+
+    Examples:
+        >>> print(not_started("/opt/uv", FileNotFoundError(2, "No such file or directory", "/opt/uv")))
+        uv not found
+        >>> print(not_started("/opt/uv", PermissionError(13, "Permission denied", "/opt/uv")))
+        uv cannot be started: [Errno 13] Permission denied: '/opt/uv'
+    """
+    name = Path(program).name
+    if isinstance(error, FileNotFoundError):
+        return Failed(TOOL_NOT_FOUND, f"{name} not found")
+    return Failed(TOOL_NOT_STARTED, f"{name} cannot be started: {error}")
+
 
 def _bin(name: str, env_var: str) -> str:
     """Resolve a uv executable, honouring an override.
@@ -103,7 +127,7 @@ def _run(
         The process exit status.
 
     Raises:
-        Failed: When there is no such program.
+        Failed: When there is no such program, or it cannot be started.
     """
     # Built as an explicitly typed dict rather than a `{**a, **b}` literal: subprocess's
     # `env` parameter is narrowly typed, and the inferred type of the literal is not
@@ -143,14 +167,13 @@ def _run(
             errors="replace",
             check=False,
         )
-    except FileNotFoundError as exc:
-        # Also raised for a missing working directory, or a script whose interpreter is
-        # missing, and there the program itself is found: the caller gets those as they are.
-        if shutil.which(argv[0]):
+    except OSError as exc:
+        # "No such file" is also what a missing working directory gives, or a script whose
+        # interpreter is missing, and there the program itself is found: the caller gets those
+        # as they are.
+        if isinstance(exc, FileNotFoundError) and shutil.which(argv[0]):
             raise
-        # A traceback here lost the run summary, and with it the message of the `install` that
-        # had just failed for the same reason and said what to do about it (#383, #400).
-        raise Failed(TOOL_NOT_FOUND, f"{Path(argv[0]).name} not found") from exc
+        raise not_started(argv[0], exc) from exc
     # One print of one string, so that two threads finishing together cannot mix their blocks.
     print(f"{echo}{done.stdout}", end="", file=sys.stderr, flush=True)
     return done.returncode
@@ -251,7 +274,7 @@ def uv_run(
         cwd: Working directory.
         withs: Packages to inject, e.g. ``("pytest", "pytest-cov")``.
         no_project: Pass ``--no-project``, for a tool that must not see the project
-            environment. marimo.mk's ``marimo`` target is the one case.
+            environment, such as marimo.mk's ``marimo`` target.
         python: Interpreter to run under, as ``uvx``'s parameter of the same name already
             does. Usually omitted -- a tool run against the project environment takes that
             environment's interpreter, which is the point of this form. ``update`` is the
@@ -318,7 +341,7 @@ def tool(
 
     Raises:
         Failed: When ``check`` and the tool exited non-zero, or, whatever ``check`` says, when
-            there is no such tool.
+            the tool is missing or cannot be started.
     """
     code = _run([shutil.which(name) or name, *args], cwd, env)
     if check and code:
@@ -327,9 +350,9 @@ def tool(
 
 
 def capture(name: str, *args: str, cwd: Path, check: bool = False) -> str:
-    """Run a tool and return its stdout, for the one recipe that needs a value back.
+    """Run a tool and return its stdout, for a task that needs a value back.
 
-    go.mk's licence gate is that recipe: ``go-licenses check ./... --ignore "$(go list -m)"``
+    go.mk's licence gate brought it in: ``go-licenses check ./... --ignore "$(go list -m)"``
     -- without the module's own path, go-licenses walks the project's own packages and fails
     a freshly synced project for having no LICENSE of its own. Found by rhiza's e2e suite
     rather than by a dry run, which is why it is carried over rather than rediscovered.
@@ -346,10 +369,10 @@ def capture(name: str, *args: str, cwd: Path, check: bool = False) -> str:
             ``gh`` with an invalid login read as "no releases" (#417).
 
     Returns:
-        Stripped stdout, or an empty string when the tool failed or is absent.
+        Stripped stdout, or an empty string when the tool failed or did not start.
 
     Raises:
-        Failed: When ``check`` and the tool failed or is absent, with the first line of the
+        Failed: When ``check`` and the tool failed or did not start, with the first line of the
             tool's own message.
     """
     try:
@@ -363,7 +386,7 @@ def capture(name: str, *args: str, cwd: Path, check: bool = False) -> str:
         )
     except OSError as exc:
         if check:
-            raise Failed(TOOL_NOT_FOUND, f"{name} not found") from exc
+            raise not_started(name, exc) from exc
         return ""
     if check and result.returncode:
         reason = next(iter(result.stderr.strip().splitlines()), "no message")

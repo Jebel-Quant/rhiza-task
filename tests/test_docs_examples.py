@@ -232,6 +232,31 @@ class TestDocsExamples:
         # Line 2, the offending code, not line 1 where the fence opens.
         assert violations[0].startswith("d.md:2: python fence does not parse:")
 
+    def test_a_bash_that_cannot_be_started_is_a_failure(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        """Not a traceback, and not a fence that parses (#491).
+
+        Args:
+            monkeypatch: pytest's patcher.
+            tmp_path: Scratch directory for the throwaway script.
+        """
+
+        def refuse(*_args: object, **_kwargs: object) -> None:
+            """Stand in for the system refusing to run a file.
+
+            Args:
+                *_args: Ignored.
+                **_kwargs: Ignored.
+
+            Raises:
+                PermissionError: Always.
+            """
+            raise PermissionError(13, "Permission denied")
+
+        monkeypatch.setattr(fence_checker.subprocess, "run", refuse)
+        fences = fence_checker._fences("d.md", "```bash\nls\n```\n")
+        with pytest.raises(Failed, match=r"^bash cannot be started: "):
+            fence_checker._shell_violations(fences, "/bin/bash", tmp_path)
+
     def test_reports_a_shell_fence_that_does_not_parse(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         """A non-zero ``bash -n`` is a violation, and the throwaway path is not in the message.
 

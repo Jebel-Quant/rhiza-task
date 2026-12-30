@@ -104,7 +104,7 @@ from pathlib import Path
 
 from ..config import Config
 from ..spec import Failed, Skip
-from ..uv import uv_run
+from ..uv import not_started, uv_run
 
 
 @dataclass(frozen=True)
@@ -650,12 +650,30 @@ def _shell_violations(fences: list[Fence], bash: str, scratch: Path) -> list[str
     Returns:
         Violation messages, one per broken fence.
     """
-    broken: list[str] = []
     script = scratch / "fence.sh"
+    broken: list[str] = []
     for fence in fences:
-        if fence.language not in SHELL_FENCE_LANGUAGES:
-            continue
-        script.write_text(fence.code, encoding="utf-8")
+        if fence.language in SHELL_FENCE_LANGUAGES and (why := _shell_problem(fence.code, bash, script)):
+            broken.append(f"{fence.path}:{fence.line}: shell fence does not parse: {why}")
+    return broken
+
+
+def _shell_problem(code: str, bash: str, script: Path) -> str | None:
+    """Ask ``bash -n`` whether one fence parses.
+
+    Args:
+        code: The fence's content.
+        bash: Absolute path to bash.
+        script: The throwaway file to put it in.
+
+    Returns:
+        What bash says is wrong, or None when it parses.
+
+    Raises:
+        Failed: When bash cannot be started.
+    """
+    script.write_text(code, encoding="utf-8")
+    try:
         checked = subprocess.run(  # noqa: S603  # nosec B603
             [bash, "-n", str(script)],
             capture_output=True,
@@ -664,14 +682,15 @@ def _shell_violations(fences: list[Fence], bash: str, scratch: Path) -> list[str
             errors="replace",
             check=False,
         )
-        if checked.returncode:
-            # bash reports against the throwaway path and its own line numbers, neither of
-            # which the reader can act on. The fence's own location is already the prefix, so
-            # the script path is stripped to leave the diagnosis.
-            detail = checked.stderr.strip().splitlines()
-            message = detail[-1].replace(str(script), "fence") if detail else f"exit {checked.returncode}"
-            broken.append(f"{fence.path}:{fence.line}: shell fence does not parse: {message}")
-    return broken
+    except OSError as exc:
+        raise not_started(bash, exc) from exc
+    if not checked.returncode:
+        return None
+    # bash reports against the throwaway path and its own line numbers, neither of which the
+    # reader can act on. The fence's own location is what the caller puts in front, so the
+    # script path is stripped to leave the diagnosis.
+    detail = checked.stderr.strip().splitlines()
+    return detail[-1].replace(str(script), "fence") if detail else f"exit {checked.returncode}"
 
 
 def _toml_violations(fences: list[Fence]) -> list[str]:

@@ -1008,6 +1008,35 @@ class TestGoGates:
             go_tasks._cobertura(Config.load(root=module), profile, reports / "coverage.xml")
         assert excinfo.value.code == 2
 
+    def test_a_converter_that_cannot_be_started_is_a_failure(
+        self, module: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """One built for another machine, say, and left in ``bin/`` (#491).
+
+        Args:
+            module: A Go module root.
+            monkeypatch: pytest's patcher.
+        """
+
+        def refuse(*_args: object, **_kwargs: object) -> None:
+            """Stand in for the system refusing to run a file.
+
+            Args:
+                *_args: Ignored.
+                **_kwargs: Ignored.
+
+            Raises:
+                PermissionError: Always.
+            """
+            raise PermissionError(13, "Permission denied")
+
+        profile = module / "coverage.out"
+        profile.write_text("mode: atomic\n")
+        monkeypatch.setattr(go_tasks.subprocess, "call", refuse)
+        with pytest.raises(Failed, match=r"^gocover-cobertura cannot be started: ") as excinfo:
+            go_tasks._cobertura(Config.load(root=module), profile, module / "coverage.xml")
+        assert excinfo.value.code == 126
+
 
 class TestLayerComplexity:
     """``go:complexity`` and ``rust:complexity``: ``complexity_max`` outside Python (#245)."""

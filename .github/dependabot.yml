@@ -27,8 +27,8 @@ updates:
       day: monday
       time: "08:00"
     # One PR for the lot rather than one per action. These bumps are read as a batch --
-    # "are any of these a security fix?" -- and eleven separate PRs against seven workflow
-    # files is eleven CI runs to answer one question. A bump that then fails CI can still
+    # "are any of these a security fix?" -- and one PR per action is one CI run per
+    # action to answer one question. A bump that then fails CI can still
     # be split out by hand; the default cannot be un-split.
     groups:
       actions:

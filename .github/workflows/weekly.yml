@@ -155,8 +155,8 @@ jobs:
             | .parameters.required_status_checks[].context' | sort > "$RUNNER_TEMP/live.txt"
           grep -v '^#' .github/required-checks.txt | sort | diff - "$RUNNER_TEMP/live.txt"
 
-  # The README carries six badges and a dozen links -- to PyPI, to sibling repos, to the
-  # uv and Ruff endpoints -- and docs/ adds eleven files of prose linking outward again.
+  # The README's badges and links go to PyPI, to sibling repos and to the uv and Ruff
+  # endpoints, and docs/ links outward too.
   # Nothing else notices when one of them rots.
   #
   # This is the *network* half, and it stays weekly on purpose: an external link that 404s

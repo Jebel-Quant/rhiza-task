@@ -135,7 +135,7 @@ def doctor(cfg: Config) -> None:
         cfg: The resolved config.
 
     Raises:
-        Failed: When a required tool is missing or below its minimum version.
+        Failed: When a required tool is missing, does not start, or is below its minimum version.
     """
     failed: list[str] = []
     for tool in TOOLS:
@@ -145,13 +145,18 @@ def doctor(cfg: Config) -> None:
             failed.append(tool.name)
             continue
 
-        output = subprocess.run(  # noqa: S603  # nosec B603
-            [path, "--version"],
-            capture_output=True,
-            encoding="utf-8",
-            errors="replace",
-            check=False,
-        ).stdout
+        try:
+            output = subprocess.run(  # noqa: S603  # nosec B603
+                [path, "--version"],
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
+                check=False,
+            ).stdout
+        except OSError as exc:
+            _report(tool, "broken", ok=False, note=str(exc))
+            failed.append(tool.name)
+            continue
         version = parse_version(output)
         if not version:
             # Not assumed fine. A tool that prints no parseable version is a tool this
@@ -166,7 +171,7 @@ def doctor(cfg: Config) -> None:
 
     print(f"\n[INFO] python {cfg.python_version} (from .python-version or config)")
     if failed:
-        raise Failed(1, f"missing or outdated: {', '.join(failed)}")
+        raise Failed(1, f"missing, broken or outdated: {', '.join(failed)}")
 
 
 def _report(tool: Tool, version: str, ok: bool, note: str) -> None:
