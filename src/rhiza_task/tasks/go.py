@@ -136,7 +136,7 @@ def go_tools(cfg: Config) -> None:
     target = _bin_dir(cfg)
     target.mkdir(parents=True, exist_ok=True)
     for spec in GO_TOOLS:
-        name = spec.rsplit("@", 1)[0].rsplit("/", 1)[-1]
+        name = _program(spec)
         if (target / name).exists():
             continue
         print(f"[INFO] installing {name}")
@@ -494,6 +494,22 @@ def _total_coverage(profile: Path) -> float | None:
         return None
     total = sum(statements for statements, _ in blocks.values())
     return 100 * sum(statements for statements, covered in blocks.values() if covered) / max(total, 1)
+
+
+def _program(spec: str) -> str:
+    """Return the file name ``go install`` gives a tool.
+
+    The last part of the package path, or the one before it when the last is a major version:
+    ``example.com/tool/v2`` installs ``tool``. Looking for ``v2`` found nothing in ``bin/``, so
+    the tool would be installed again on every run (#462).
+
+    Args:
+        spec: One ``package@version`` argument.
+
+    Returns:
+        The program's name.
+    """
+    return re.sub(r"/v\d+$", "", spec.split("@")[0]).rsplit("/", 1)[-1]
 
 
 def _bin_dir(cfg: Config) -> Path:
