@@ -947,7 +947,7 @@ jobs:
   # execution: all three ran nowhere at all.
   #
   # They are the sharpest case for this kind of job rather than the mildest, because
-  # `benchmark` is the only vector in the package that pins the tools it provisions -- see its
+  # `benchmark` pins two tools that no other vector provisions -- see its
   # `withs=` tuple in src/rhiza_task/tasks/extras.py, which is deliberately not transcribed
   # here: this comment sits beside the step and not beside the pin, so a copy would go stale
   # on the next bump with nothing reading it back.
