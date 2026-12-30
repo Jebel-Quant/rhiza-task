@@ -96,6 +96,19 @@ updates:
     commit-message:
       prefix: "build"
 
+  # pytest and the five plugins that `test` and `coverage` run with, pinned in a requirements
+  # file that exists only so this ecosystem can read it (#467). Not grouped, and a limit that
+  # lets all six through, for the reasons the Go tools give above.
+  - package-ecosystem: pip
+    directory: /src/rhiza_task/tasks/testtools
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+    open-pull-requests-limit: 6
+    commit-message:
+      prefix: "build"
+
 # Pins dependabot cannot reach, all reviewed by hand. Recorded here rather
 # than only at the call sites, because this is the file a reader consults to learn what is
 # and is not automated -- and silence here would read as "everything is covered".

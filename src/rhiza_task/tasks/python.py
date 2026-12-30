@@ -22,6 +22,20 @@ from ..uv import uv, uv_run, uvx
 from .quality import PYTHON_SOURCE, TEST_FILES, install_hooks
 from .reports import cobertura_files, cyclonedx_documents, junit_tests
 
+TEST_TOOLS_FILE = Path(__file__).parent / "testtools" / "requirements.txt"
+"""Where the versions ``test`` and ``coverage`` run at are written.
+
+A requirements file and not a tuple here, because dependabot can raise it (#467).
+"""
+
+PYTEST_PINS = tuple(TEST_TOOLS_FILE.read_text(encoding="utf-8").split())
+"""What ``test`` and ``coverage`` inject: pytest and its plugins, each at an exact version.
+
+Exact for the reason ``ty_version`` in :mod:`rhiza_task.config` gives: a release of any of
+them must not change a gate's verdict on an unchanged repository. They win over the version a
+project locks, because uv puts ``--with`` packages in front of the project's environment.
+"""
+
 PYTEST_WITHS = (
     "pytest>=9.1.0",
     "pytest-cov>=5.0.0",
@@ -30,14 +44,13 @@ PYTEST_WITHS = (
     "pytest-timeout>=2.2.0",
     "pytest-mock>=3.12.0",
 )
-"""What ``test`` injects.
+"""What ``test-lowest`` injects: the packages of :data:`PYTEST_PINS`, at minimum versions.
 
 A named tuple of packages rather than a literal in the call, so CI and this package's own
 tests can assert on it. The make recipe's six ``--with`` flags are invisible to anything
 but a human reading the recipe.
 
-**The floors change nothing under the default resolution** -- uv takes the newest of each
-either way -- and they are not there for it. ``test-lowest`` runs these same six through
+**The floors are there for the resolution.** ``test-lowest`` runs these six through
 ``--resolution lowest-direct``, which applies to every *direct* requirement including the
 injected ones, and a bare ``pytest`` there resolves to the oldest release uv can see --
 ``pytest 2.0.0``, whose sdist does not build -- so the gate fails on its own instrumentation
@@ -176,7 +189,7 @@ def test(cfg: Config) -> Measured | None:
         (reports / "html-coverage").mkdir(parents=True, exist_ok=True)
         (reports / "html-report").mkdir(parents=True, exist_ok=True)
 
-        code = uv_run("pytest", *args, cwd=cfg.root, withs=PYTEST_WITHS, check=False)
+        code = uv_run("pytest", *args, cwd=cfg.root, withs=PYTEST_PINS, check=False)
         if code != PYTEST_INTERNAL_ERROR:
             break
         if attempt == MAX_ATTEMPTS:
@@ -224,7 +237,7 @@ def coverage(cfg: Config) -> Measured | None:
     report = cfg.root / "_tests" / "coverage.xml"
     for stale in (*_coverage_data(cfg.root), report):
         stale.unlink(missing_ok=True)
-    uv_run("pytest", *_pytest_args(cfg), *coverage_args(cfg), cwd=cfg.root, withs=PYTEST_WITHS)
+    uv_run("pytest", *_pytest_args(cfg), *coverage_args(cfg), cwd=cfg.root, withs=PYTEST_PINS)
     return cobertura_files(report)
 
 
@@ -299,12 +312,12 @@ It imports every module under the source folder, finding them on disk rather tha
 ``__init__``, so a module-level import of an optional package fails there by name.
 """
 
-MINIMAL_WITHS = ("pytest>=9.1.0",)
+MINIMAL_WITHS = tuple(pin for pin in PYTEST_PINS if pin.startswith("pytest=="))
 """The one package ``test-minimal`` adds to the core dependencies.
 
-The same floor as :data:`PYTEST_WITHS`, for the template ``pytest.ini`` that floor reads.
-Nothing else: no xdist, no timeout, no coverage, because each extra package is one more
-thing that could satisfy a missing import by accident.
+The same version ``test`` runs, from :data:`PYTEST_PINS`. Nothing else: no xdist, no timeout, no
+coverage, because each extra package is one more thing that could satisfy a missing import by
+accident.
 """
 
 
