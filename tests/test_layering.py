@@ -27,7 +27,7 @@ SCANNED = ("src", "tests")
 """Both trees rule 4 covers. ``src/`` imports relatively, ``tests/`` mostly absolutely."""
 
 
-LAYERS = {"config": 0, "spec": 0, "uv": 1, "tasks": 2, "runner": 3, "cli": 4, "__main__": 5}
+LAYERS = {"settings": 0, "config": 1, "spec": 1, "uv": 2, "tasks": 3, "runner": 4, "cli": 5, "__main__": 6}
 """Each part of the package by layer. An import may only go to a lower number."""
 
 PACKAGE = Path("src/rhiza_task")
@@ -160,6 +160,8 @@ def test_no_function_imports_anything() -> None:
     [
         ("uv", "from .runner import Run", {"runner"}),
         ("config", "from .spec import Task", {"spec"}),
+        ("settings", "from .config import Config", {"config"}),
+        ("config", "from . import settings", set()),
         ("tasks.go", "from .. import cli", {"cli"}),
         ("tasks.go", "import rhiza_task.runner", {"runner"}),
         ("tasks.go", "from rhiza_task.runner import Run", {"runner"}),

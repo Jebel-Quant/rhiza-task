@@ -44,7 +44,8 @@ naming them so the exception stays bounded:
 | module | what |
 |---|---|
 | `spec.py` | `Task`, `Guard`, `Skip`/`Failed`, the `@task` registry, layer resolution |
-| `config.py` | six-layer resolution, replacing `?=` and `+=` |
+| `config.py` | the settings, their checks and six-layer resolution, replacing `?=` and `+=` |
+| `settings.py` | the readers behind it: settings files and the environment |
 | `uv.py` | the ways rhiza reaches a tool |
 | `runner.py` | prerequisite dedup, guards, outcome bookkeeping |
 | `cli.py` | Typer app, generated from the registry |
