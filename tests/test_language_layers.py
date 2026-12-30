@@ -837,9 +837,41 @@ class TestGoGates:
         """
         assert re.fullmatch(r"[^@]+@v\d+\.\d+\.\d+", spec)
 
+    @pytest.mark.parametrize(
+        ("spec", "program"),
+        [
+            ("a.b/tool@v1.2.3", "tool"),
+            ("a.b/tool/v2@v2.0.1", "tool"),
+            ("a.b/c/v2/cmd/tool@v2.3.4", "tool"),
+            ("a.b/vet@v1.0.0", "vet"),
+        ],
+    )
+    def test_a_major_version_is_not_the_program_name(self, spec: str, program: str) -> None:
+        """``go install a.b/tool/v2`` writes ``tool``, which is what ``bin/`` is searched for (#462).
+
+        Args:
+            spec: One ``go install`` argument.
+            program: The file it installs.
+        """
+        assert go_tasks._program(spec) == program
+
+    def test_go_tools_skips_every_tool_already_installed(self, module: Path, recorder: Recorder) -> None:
+        """A second run installs nothing, whatever the package path ends in.
+
+        Args:
+            module: A Go module root.
+            recorder: The command recorder.
+        """
+        (module / "bin").mkdir()
+        names = "cyclonedx-gomod go-licenses gocover-cobertura gocyclo golangci-lint govulncheck revive"
+        for name in names.split():
+            (module / "bin" / name).touch()
+        go_tasks.go_tools(Config.load(root=module))
+        assert recorder.calls == []
+
     def test_the_go_tools_are_the_ones_the_gates_run(self) -> None:
         """The list is read from a file now, so an entry lost there has to fail here."""
-        assert {spec.split("@")[0].rsplit("/", 1)[-1] for spec in go_tasks.GO_TOOLS} == {
+        assert {go_tasks._program(spec) for spec in go_tasks.GO_TOOLS} == {
             "cyclonedx-gomod",
             "go-licenses",
             "gocover-cobertura",
