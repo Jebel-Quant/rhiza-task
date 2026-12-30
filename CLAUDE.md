@@ -382,9 +382,10 @@ the next drift is a failing test rather than a finding:
   is on `docs/tasks.md`, every setting is on `docs/configuration.md` with its real default,
   every settings example loads, every registered module is on `docs/api.md`, and every link to
   a heading finds it. **Raising a pinned tool version therefore means editing its row too.**
-- `tests/test_workflows.py`: no `continue-on-error`, every third-party action pinned to a
-  commit, a read-only default token, and no tag name, branch name or event text inside a
-  `run:` script, where it would be executed. Pass such text through `env:`.
+- `tests/test_workflows.py`: no `continue-on-error`, a time limit on every job, every
+  third-party action pinned to a commit, a read-only default token, and no tag name, branch
+  name or event text inside a `run:` script, where it would be executed. Pass such text
+  through `env:`.
 
 Three more came from asking what could get worse without a build failing (#445):
 
