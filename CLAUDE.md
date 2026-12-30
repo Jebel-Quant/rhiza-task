@@ -97,7 +97,7 @@ action pin in the repository.
 
 ## The layering invariant
 
-The import graph is strictly layered. `tests/test_layering.py` enforces the
+The import graph is strictly layered. `tests/repo/test_layering.py` enforces the
 rules below in every `test` run:
 
 ```
@@ -155,14 +155,14 @@ has many deferred imports and nothing explains them:
   every occurrence is that pattern. The rule exists because a deferred import in `src/` hides
   a cycle for years — a test function has no cycle to hide.
 - **Rule 4 (no private name crosses a module boundary) *does* carry over**, because its
-  reason is about callers rather than layers. `tests/test_uv.py` importing `_task_modules`
+  reason is about callers rather than layers. `tests/core/test_uv.py` importing `_task_modules`
   from `conftest.py` was the one violation, introduced by #118 and caught by running a grep
   for private relative imports over `tests/` rather than by any gate. It is now `task_modules`, public with a
   docstring saying why — the promotion the rule asks for. **The grep stopped being enough for
   `tests/`, and #224 is why.** It needs a leading dot, so it only matches *relative* imports,
   and a test reaches `src/` through an absolute one. `from rhiza_task.config import _coerce`
   sat in two test modules from the initial import onwards, and the grep could not see either.
-  Rule 4 is now asserted by `tests/test_layering.py`, which reads the AST of `src/` and
+  Rule 4 is now asserted by `tests/repo/test_layering.py`, which reads the AST of `src/` and
   `tests/` and accepts both spellings, so the check runs in every `test` run instead of
   waiting for someone to remember the grep. The two tests that imported `_coerce` now check
   it through `Config.load`, the public path that calls it.
@@ -177,7 +177,7 @@ have been executed.
 Five, and it was four until #116. `capture` was left out of the fixture while the other four
 were patched, so each test that needed it patched it by hand; all of them did, so nothing
 ever leaked, but the guarantee this paragraph makes was four fifths true and failed *open* —
-a forgotten patch ran `gh` for real rather than erroring. `tests/test_uv.py` now asserts that
+a forgotten patch ran `gh` for real rather than erroring. `tests/core/test_uv.py` now asserts that
 no task module holds a real entry point once the fixture has run, so the sentence above is
 checked by a test rather than by this file being kept up to date.
 
@@ -260,7 +260,7 @@ complexity gate was the least-checked Python in the repository.
 Two things close it, and the split is worth copying rather than the specifics.
 `pyproject.toml` lists `.github/scripts` in `extra-source-folders`, which closes the
 **class** — a second script inherits every Python gate instead of the hole — and
-`tests/test_ci_scripts.py` closes the **logic**, loading the script by path (that directory
+`tests/scripts/test_ci_scripts.py` closes the **logic**, loading the script by path (that directory
 is not a package and must not become one) and asserting the off-by-one at the ceiling
 boundary that a manual run against a comfortably-passing repository could never have
 distinguished. Loading it is also what holds the script at the coverage floor, now that the
@@ -275,7 +275,7 @@ ships the fix for "Python outside the package is checked by ruff alone" should b
 first consumer.
 
 The exception is the doctests: `Config.load`, `Config.field_for`, `Run.exit_code`,
-`lookup` and `Guard.check` carry executable examples that do run. `tests/test_doctests.py`
+`lookup` and `Guard.check` carry executable examples that do run. `tests/core/test_doctests.py`
 is what runs them — `doctest.testmod` over every module `pkgutil` finds under
 `src/rhiza_task`, one parametrised case each, plus five cases asserting those particular
 docstrings still carry examples at all.
@@ -284,7 +284,7 @@ docstrings still carry examples at all.
 every module under `RHIZA_DOCTEST_FOLDERS`, which the `rhiza-test` task sets to
 `source_folder` (see `tasks/quality.py`). An earlier version of this file said that check
 only asked whether a docstring exists; that was wrong, and `interrogate` is the
-presence-only gate. `tests/test_doctests.py` is still worth keeping alongside it. It
+presence-only gate. `tests/core/test_doctests.py` is still worth keeping alongside it. It
 reports one parametrised case per module rather than one aggregate test, it asserts that
 the five load-bearing docstrings still *carry* examples (a module with none passes
 `testmod` vacuously), and it runs under plain `pytest`, so the examples are gated in the
@@ -383,12 +383,12 @@ question over the real files.
 Two test modules hold what repeated quality reviews kept finding by reading (#443), so that
 the next drift is a failing test rather than a finding:
 
-- `tests/test_docs_match_code.py`: every task a page tells someone to run exists, every task
+- `tests/repo/test_docs_match_code.py`: every task a page tells someone to run exists, every task
   is on `docs/tasks.md`, every setting is on `docs/configuration.md` with its real default,
   every settings example loads, every registered module is on `docs/api.md`, and every link to
   a heading finds it. Wherever a dependency's minimum or the number of outcomes is quoted, in
   `src/`, the workflows and this file too, it is the real one. **Raising a pinned tool version therefore means editing its row too.**
-- `tests/test_workflows.py`: no `continue-on-error`, a time limit on every job, every
+- `tests/repo/test_workflows.py`: no `continue-on-error`, a time limit on every job, every
   third-party action pinned to a commit, a read-only default token, and no tag name, branch
   name or event text inside a `run:` script, where it would be executed. Pass such text
   through `env:`. **A new CI job goes in `.github/required-checks.txt`**, which this compares
@@ -396,28 +396,28 @@ the next drift is a failing test rather than a finding:
 
 The rest came from asking what could get worse without a build failing (#445):
 
-- `tests/test_safeguards.py`: the limits, ruff families, tool pins, CI steps and release order
+- `tests/repo/test_safeguards.py`: the limits, ruff families, tool pins, CI steps and release order
   are as strict as they were. A gate stays green when its own setting is loosened, so
   **loosening one means changing the expected value here in the same commit, and saying why.**
-- `tests/test_every_task.py`: every registered task ends in a message, never a traceback, when
+- `tests/tasks/test_every_task.py`: every registered task ends in a message, never a traceback, when
   its tool is missing, cannot be started, fails, or succeeds and writes nothing or nonsense, and a gate that counts
   from a report does not end `ok` when that report is nonsense. A new task gets all of it without
   being added. It is the one test file that runs the real `uv.py`, over a stand-in for
   `subprocess`, and it also fails for a tool that is provisioned without a version.
-- `tests/test_broken_settings.py`: a wrong value for any setting, or a broken settings file, ends
+- `tests/core/test_broken_settings.py`: a wrong value for any setting, or a broken settings file, ends
   in one line naming it. It reads the settings off `Config`, so a new one is covered too.
 - `integration/test_cases.py` fails when a task leaves a file that git does not ignore and the
   case does not list under `leaves`, and runs the cases marked `repeat` twice.
 
-And `tests/test_quality_review.py` holds what `/rhiza:quality` otherwise finds by reading: the
+And `tests/repo/test_quality_review.py` holds what `/rhiza:quality` otherwise finds by reading: the
 length of functions and modules, a program start that does not handle a refusal, a file or name
 in prose that is gone, a page missing from the menu, a test switched off, and the public API.
-**`tests/public_api.txt` records that API.** A line that has to go is a breaking change, and a new
+**`tests/repo/public_api.txt` records that API.** A line that has to go is a breaking change, and a new
 line is a promise.
 
 They check names and values, not sentences. A paragraph that explains something wrongly still
 needs a reader. In `docs/paper/paper.tex` only the table of limits is compared, by
-`tests/test_safeguards.py`, which is why the paper quotes settings and no measured counts.
+`tests/repo/test_safeguards.py`, which is why the paper quotes settings and no measured counts.
 
 ## The coverage floor is 100, and it is load-bearing
 
@@ -431,6 +431,12 @@ task modules as groups. `[tool.check_test_layout] enforce = false` declares that
 required `reason` argues that per-module coverage is guaranteed by the floor instead.
 
 **So lowering the floor invalidates the opt-out.** The two move together, or neither moves.
+
+The folders say what a test is about: `tests/core/` the modules directly below
+`src/rhiza_task`, `tests/tasks/` its `tasks/`, `tests/scripts/` the scripts in
+`.github/scripts`, and `tests/repo/` this repository, such as its workflows, pages and limits.
+Only `conftest.py` and `test_rhiza_imports.py` are at the top; the latter cannot move, because
+`test-minimal` looks for it at that path.
 
 Every `# pragma: no cover` is structural and carries its reason on the line: a
 `TYPE_CHECKING` guard, or an `if __name__ == "__main__"` delegation. Neither is reachable
@@ -494,7 +500,7 @@ an integer in this sentence would be one more measured figure with nothing readi
   unexercised.
 - **`minimum-uv`** — `python-layer`'s cases again, on Linux, with the oldest uv `doctor` accepts
   (#487). Every other job runs a current uv, so nothing noticed that `doctor` approved versions
-  on which `install` could not run. `tests/test_safeguards.py` holds the job, `doctor` and the
+  on which `install` could not run. `tests/repo/test_safeguards.py` holds the job, `doctor` and the
   docs to one version.
 - **`bundle-layer`** — the same argument carried past the language layers, which is where it
   always led: `docker`, `presentation`, `marimo`, `lfs` and the GitHub helpers had no real
@@ -593,7 +599,7 @@ repository as a Go or Rust project. `uv run --group test pytest integration -m g
 layer locally. A case whose toolchain is missing skips there and fails under
 `--require-tools`, which every CI step passes.
 
-**Which tasks get a real run is asserted, not listed.** `tests/test_integration_cases.py`
+**Which tasks get a real run is asserted, not listed.** `tests/repo/test_integration_cases.py`
 reads the same table, runs nothing, and fails for any registered task that no case runs and
 no `[[elsewhere]]` or `[[exempt]]` entry accounts for. A strict `ok` case covers its task's
 prerequisites too, because under `--strict` a skipping prerequisite is a failure. An
@@ -731,7 +737,7 @@ repository.** Most stale comments that reviews found were not about their own co
 vector that pins", "nothing here proves", "the four C-ranked blocks elsewhere". Each was true
 until somebody changed the other place, with no reason to look here. So leave out *only*,
 *nothing else*, *nowhere* and counts of things defined elsewhere, or have a test make the
-claim. A sentence cannot be compared with code, so `tests/test_quality_review.py` holds the
+claim. A sentence cannot be compared with code, so `tests/repo/test_quality_review.py` holds the
 number of such claims instead: it may fall and not rise.
 
 When changing such code, update the comment with it. A stale comment is worse than none:

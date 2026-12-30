@@ -37,14 +37,14 @@ from pathlib import Path
 
 import pytest
 
-# `tests/` sits at the project root, so this file's grandparent is the root.
+# This file is in `tests/repo/`, two folders below the project root.
 #
 # `.absolute()`, not `.resolve()`. Nothing here is a symlink today, so the two agree -- but
 # upstream's copy *is* symlinked into `bundles/python-core/tests/`, where `.resolve()`
 # follows the link and computes a root with no pyproject.toml in it. The suite then skips
 # for a plausible-looking wrong reason instead of running, which is the worst outcome
 # available to a test whose failure mode is already a skip.
-_ROOT = Path(__file__).absolute().parent.parent
+_ROOT = Path(__file__).absolute().parents[2]
 
 
 def _project_table() -> dict:

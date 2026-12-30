@@ -25,7 +25,7 @@ from types import ModuleType
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parent.parent / ".github" / "scripts" / "accumulation_ceiling.py"
+SCRIPT = Path(__file__).resolve().parents[2] / ".github" / "scripts" / "accumulation_ceiling.py"
 
 
 def load(path: Path) -> ModuleType:

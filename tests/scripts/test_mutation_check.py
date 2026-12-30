@@ -15,7 +15,7 @@ import pytest
 
 from .test_ci_scripts import load
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 SAMPLE = '''\
 """A module."""
@@ -333,4 +333,4 @@ def test_the_suite_runs_without_this_file(check: ModuleType, tmp_path: Path, mon
 
     monkeypatch.setattr(subprocess, "run", run)
     assert check.suite_passes(tmp_path) is True
-    assert f"--ignore=tests/{Path(__file__).name}" in asked
+    assert f"--ignore={Path(__file__).relative_to(ROOT).as_posix()}" in asked

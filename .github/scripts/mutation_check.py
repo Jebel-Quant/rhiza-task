@@ -41,7 +41,7 @@ from mutation_operators import Mutant, mutants
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = "src/rhiza_task"
 ACCEPTED = Path(__file__).with_name("mutation_accepted.toml")
-OWN_TESTS = "tests/test_mutation_check.py"
+OWN_TESTS = "tests/scripts/test_mutation_check.py"
 TIMEOUT = 180
 """Seconds for one run of the suite. A change that makes it hang has been noticed."""
 

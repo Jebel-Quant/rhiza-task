@@ -1,6 +1,6 @@
 # Integration cases: real tasks, real toolchains, checked-in fixtures (#253).
 #
-# `test_cases.py` runs every `[[case]]` below through the CLI; `tests/test_integration_cases.py`
+# `test_cases.py` runs every `[[case]]` below through the CLI; `tests/repo/test_integration_cases.py`
 # reads this same file without running anything, and fails for any registered task that no
 # case runs and no `[[exempt]]` or `[[elsewhere]]` entry accounts for. So a new task cannot
 # ship without either a real run or a written reason it has none.
@@ -428,7 +428,7 @@ tools = ["cargo"]
 
 # ======================================================================================
 # Tasks with a real run that is not a case yet. Each still runs in the named workflow, and
-# `tests/test_integration_cases.py` checks that the workflow really invokes
+# `tests/repo/test_integration_cases.py` checks that the workflow really invokes
 # `rhiza-task <runs>` outside a comment -- `runs` defaults to the task's own name, and when
 # it names an aggregate the test checks the task is among that aggregate's prerequisites.
 # These are the jobs #253 left in YAML: moving each one here deletes its entry.

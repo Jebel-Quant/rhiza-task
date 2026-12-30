@@ -87,7 +87,7 @@ Issues = "https://github.com/jebel-quant/rhiza-task/issues"
 
 [dependency-groups]
 # hypothesis is declared here rather than left to `rhiza-task hypothesis-test`'s own
-# `--with`, so that the property tests in tests/test_properties.py are collected by every
+# `--with`, so that the property tests in tests/core/test_properties.py are collected by every
 # runner and not only by that gate. `all` does not depend on hypothesis-test, so without
 # this line CI would never execute them: ci.yml's matrix job syncs `--group test` and the
 # `gates` job's `uv sync --all-extras --all-groups` picks it up too.
@@ -118,7 +118,7 @@ packages = ["src/rhiza_task"]
 #
 # One thing this cannot do for itself: a clone with no tags derives 0.1.dev1+g<sha>, so any
 # job that builds a distribution needs the full history. `fetch-depth: 0` in
-# rhiza_release.yml, asserted by tests/test_version_source.py.
+# rhiza_release.yml, asserted by tests/repo/test_version_source.py.
 [tool.hatch.version]
 source = "vcs"
 raw-options = { version_scheme = "no-guess-dev" }

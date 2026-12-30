@@ -16,7 +16,7 @@ from rhiza_task.config import Config
 from rhiza_task.spec import Skip
 from rhiza_task.tasks import python, quality
 
-from .conftest import Recorder
+from ..conftest import Recorder
 
 
 @pytest.fixture

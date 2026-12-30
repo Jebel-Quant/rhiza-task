@@ -25,7 +25,7 @@ from rhiza_task.tasks import python as python_tasks
 from rhiza_task.tasks import rust as rust_tasks
 from rhiza_task.tasks.reports import cyclonedx_documents
 
-from .conftest import Recorder
+from ..conftest import Recorder
 
 _SBOM = json.dumps({"bomFormat": "CycloneDX", "specVersion": "1.6", "components": []})
 

@@ -450,7 +450,7 @@ jobs:
   #
   # What each job runs is no longer written here: since #253 it is the case table in
   # integration/cases.toml, run by `pytest integration -m <layer>`, and the same command runs
-  # it locally. tests/test_integration_cases.py fails for a registered task that no case runs
+  # it locally. tests/repo/test_integration_cases.py fails for a registered task that no case runs
   # and no entry there explains, so a new task cannot ship with no real run by accident.
   # The Python counterpart of the two layer jobs below, and it exists for exactly the
   # argument their comment makes: this layer's coverage is argument-vector assertions, so a
@@ -594,7 +594,7 @@ jobs:
   # .github/ against the registry showed where else it applied: docker, presentation, marimo,
   # lfs and the GitHub helpers -- around eighteen shipped vectors -- had no real execution
   # anywhere, in the families a consumer reaches for after the core gates. This job is that
-  # gap closed. `bundle` is the suite's own word for them, from tests/test_bundle_tasks.py.
+  # gap closed. `bundle` is the suite's own word for them, from tests/tasks/test_bundle_tasks.py.
   #
   # One job rather than five, unlike the language layers: those are separate because each
   # needs a different toolchain installed, whereas docker, node, git-lfs and gh are all

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-GITHUB = Path(__file__).resolve().parents[1] / ".github"
+GITHUB = Path(__file__).resolve().parents[2] / ".github"
 WORKFLOWS = sorted((GITHUB / "workflows").glob("*.yml"))
 FILES = [*WORKFLOWS, *sorted((GITHUB / "actions").rglob("action.y*ml"))]
 

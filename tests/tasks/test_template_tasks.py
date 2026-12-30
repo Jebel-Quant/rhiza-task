@@ -19,7 +19,7 @@ from rhiza_task.config import Config
 from rhiza_task.spec import Failed
 from rhiza_task.tasks import template
 
-from .conftest import Recorder
+from ..conftest import Recorder
 
 MODIFIED = f" M {template.TEMPLATE_YML}"
 """What ``git status --porcelain`` prints for a bumped pointer that is not committed yet."""

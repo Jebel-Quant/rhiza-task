@@ -17,7 +17,7 @@ from rhiza_task import uv as uv_module
 from rhiza_task.spec import Failed
 from rhiza_task.tasks import github as github_tasks
 
-from .conftest import SUBPROCESS_ENTRY_POINTS, UV_ENTRY_POINTS, Recorder, starts_a_process, task_modules
+from ..conftest import SUBPROCESS_ENTRY_POINTS, UV_ENTRY_POINTS, Recorder, starts_a_process, task_modules
 
 
 @pytest.fixture

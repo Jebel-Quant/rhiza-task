@@ -24,7 +24,7 @@ import pytest
 
 from rhiza_task.spec import REGISTRY, lookup
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 INTEGRATION = ROOT / "integration"
 WORKFLOWS = ROOT / ".github" / "workflows"
 STATUSES = {"ok", "failed", "skipped"}

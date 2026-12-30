@@ -18,7 +18,7 @@ import pytest
 
 from rhiza_task.spec import REGISTRY
 
-README = Path(__file__).resolve().parents[1] / "README.md"
+README = Path(__file__).resolve().parents[2] / "README.md"
 
 
 def documented_tasks() -> dict[str, set[str]]:

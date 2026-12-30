@@ -26,7 +26,7 @@ from rhiza_task.spec import REGISTRY, Failed, Measured, lookup
 from rhiza_task.tasks import go as go_tasks
 from rhiza_task.tasks import rust as rust_tasks
 
-from .conftest import Recorder
+from ..conftest import Recorder
 
 
 @pytest.fixture
@@ -902,7 +902,7 @@ class TestGoGates:
 
     def test_dependabot_watches_the_go_tools(self) -> None:
         """The ``go.mod`` exists for dependabot, so a moved file must move there too."""
-        root = Path(__file__).resolve().parents[1]
+        root = Path(__file__).resolve().parents[2]
         config = (root / ".github" / "dependabot.yml").read_text(encoding="utf-8")
         folder = go_tasks.GO_TOOLS_MODULE.resolve().parent.relative_to(root).as_posix()
         assert f"package-ecosystem: gomod\n    directory: /{folder}\n" in config
