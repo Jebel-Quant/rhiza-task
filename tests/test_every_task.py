@@ -69,8 +69,11 @@ UNPINNED = {
 NONSENSE = {"garbled": b"nonsense {<\n", "undecodable": b"\xff\xfe\x00nonsense\n"}
 """What a tool writes in the two modes that produce a report nobody can read."""
 
-REPORT = re.compile(r"[\w./-]+\.(xml|json|out|txt)$")
-"""The end of an argument that names a file to write, as in ``--cov-report=xml:_tests/a.xml``."""
+REPORT = re.compile(r"((?<!\w)[A-Za-z]:)?[\w./\\~-]+\.(xml|json|out|txt)$")
+"""The end of an argument that names a file to write, as in ``--cov-report=xml:_tests/a.xml``.
+
+A single letter before the colon is a Windows drive, and part of the path.
+"""
 
 FLOORS = {*PYTEST_WITHS, *MINIMAL_WITHS}
 """The ranges that are meant: ``test-lowest`` and ``test-minimal`` need a minimum, not a pin."""
@@ -234,6 +237,28 @@ def test_a_task_never_ends_in_a_traceback(key: str, mode: str, project: Path, br
     for _ in range(2):
         message = outcome(key, project)
         assert message is None or message.strip()
+
+
+@pytest.mark.parametrize(
+    ("argument", "path"),
+    [
+        ("--cov-report=xml:_tests/a.xml", "_tests/a.xml"),
+        ("-coverprofile=_tests/coverage.out", "_tests/coverage.out"),
+        ("/home/x-1/_tests/a.json", "/home/x-1/_tests/a.json"),
+        (r"C:\Users\RUNNER~1\_tests\a.json", r"C:\Users\RUNNER~1\_tests\a.json"),
+        (r"--junitxml=D:\a\_tests\a.xml", r"D:\a\_tests\a.xml"),
+    ],
+)
+def test_the_path_of_a_report_is_read_on_every_system(argument: str, path: str) -> None:
+    """The nonsense went to the wrong place on Windows, where a path has a drive.
+
+    Args:
+        argument: What a tool is given.
+        path: The file it names.
+    """
+    found = REPORT.search(argument)
+    assert found
+    assert found[0] == path
 
 
 @pytest.mark.parametrize("mode", NONSENSE)
