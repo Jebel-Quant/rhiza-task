@@ -371,15 +371,15 @@ jobs:
       # verdict was not a complexity verdict, and replacing it loses nothing -- this counts
       # blocks at CC >= 6 per module, which no amount of prose can move.
       #
-      # The ceiling is the configured 6 in the script, and the current worst is deliberately
+      # The ceiling is the configured 6 in the script, a module that reaches it fails, and the current worst is deliberately
       # not quoted here: a measured figure in a comment is read back by nothing, and this one
       # went stale the commit after it was written (#196). A module reaching the ceiling is
       # the point to decompose rather than to raise the number, which is the rule CLAUDE.md
       # already states for a block's own ceiling.
-      - name: no module above the complexity-accumulation ceiling
+      - name: no module at the complexity-accumulation ceiling
         if: ${{ !cancelled() }}
         run: |
-          uvx radon@6.0.1 cc src --json --output-file "$RUNNER_TEMP/cc.json"
+          uvx radon@6.0.1 cc src .github/scripts --json --output-file "$RUNNER_TEMP/cc.json"
           uv run python "$GITHUB_WORKSPACE/.github/scripts/accumulation_ceiling.py" "$RUNNER_TEMP/cc.json"
 
       # No step for the script above any more: `.github/scripts` is in `[tool.rhiza-task]`'s
@@ -387,6 +387,15 @@ jobs:
       # interrogate and the coverage floor -- measures it alongside `src`. It used to have a
       # `uvx mypy` step of its own here (#161), which checked only the first of those.
       #
+      # The suite again, with the package reached through a symlink. A path taken from the
+      # package and one taken from a test then differ until both are resolved, which is what a
+      # temporary folder on macOS does to a checkout, and nothing here noticed (#482).
+      - name: the unit suite through a symlinked path
+        if: ${{ !cancelled() }}
+        run: |
+          ln -s "$GITHUB_WORKSPACE" "$RUNNER_TEMP/linked"
+          PYTHONPATH="$RUNNER_TEMP/linked/src" uv run --group test pytest -q
+
       # The integration harness (#253) is the Python outside `src` that cannot take that
       # route, and so keeps a step. The unit suite never runs it, so under the setting it would
       # sit at zero beneath the coverage floor; and the setting has no exclusion, so the

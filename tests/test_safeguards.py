@@ -91,6 +91,9 @@ def test_the_limits_are_as_strict_as_they_were() -> None:
     assert (ceiling["CEILING"], ceiling["HARD"]) == (6, 6)
     assert cfg.typechecker == "both"
     assert ".github/scripts" in cfg.source_folders
+    counted = re.search(r"radon@\S+ cc (.+?) --json", CI)
+    assert counted
+    assert counted[1].split() == [*cfg.source_folders]
 
 
 def test_the_layout_opt_out_leans_on_a_full_coverage_floor() -> None:
@@ -279,6 +282,11 @@ def test_ci_runs_the_documented_checks() -> None:
         text = (ROOT / page).read_text(encoding="utf-8")
         block = next(b for b in re.findall(r"```bash\n(.*?)```", text, re.DOTALL) if "rhiza-task test-pyproject" in b)
         assert set(re.findall(r"uv run rhiza-task (.+)", block)) == ran, page
+
+
+def test_the_suite_also_runs_through_a_symlink() -> None:
+    """Two tests failed there, on a Mac only, where no job looked (#482)."""
+    assert 'PYTHONPATH="$RUNNER_TEMP/linked/src" uv run --group test pytest -q' in job(CI, "gates")
 
 
 def test_ci_declares_the_release_flow() -> None:

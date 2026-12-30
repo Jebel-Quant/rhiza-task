@@ -10,6 +10,7 @@ Read as text, because the test environment has no YAML parser and does not need 
 
 from __future__ import annotations
 
+import itertools
 import re
 from pathlib import Path
 
@@ -79,6 +80,50 @@ def jobs_without_a_timeout(text: str) -> list[str]:
         if re.search(r"^    steps:", body, re.MULTILINE)
         and not re.search(r"^    timeout-minutes: *\d+", body, re.MULTILINE)
     ]
+
+
+def check_names(text: str) -> set[str]:
+    """List the checks a workflow's jobs report, one for each cell of a matrix.
+
+    Args:
+        text: The workflow.
+
+    Returns:
+        The names as GitHub shows them.
+    """
+    _, _, jobs = "\n".join(code_lines(text)).partition("\njobs:\n")
+    names = set()
+    for body in re.split(r"^  [\w-]+:[^\n]*$", jobs, flags=re.MULTILINE)[1:]:
+        name = re.search(r"^    name: (.+)$", body, re.MULTILINE)
+        assert name, body
+        matrix = {
+            key: re.findall(r"[\w./-]+", row) for key, row in re.findall(r"^        ([\w-]+): \[(.+)\]", body, re.M)
+        }
+        for cell in itertools.product(*matrix.values()):
+            shown = name[1]
+            for key, value in zip(matrix, cell, strict=True):
+                shown = shown.replace(f"${{{{ matrix.{key} }}}}", value)
+            names.add(shown)
+    return names
+
+
+def test_every_ci_job_is_a_required_check() -> None:
+    """A job that is not required can fail and the pull request still merges (#445, #455).
+
+    ``weekly.yml`` compares the same list with the setting on GitHub.
+    """
+    listed = (GITHUB / "required-checks.txt").read_text(encoding="utf-8").splitlines()
+    names = [line for line in listed if not line.startswith("#")]
+    assert len(names) == len(set(names))
+    assert set(names) == check_names((GITHUB / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    assert "grep -v '^#' .github/required-checks.txt" in (GITHUB / "workflows" / "weekly.yml").read_text("utf-8")
+
+
+def test_the_job_names_are_read_with_their_matrix() -> None:
+    """One name for each cell, and a job without a matrix as it is."""
+    text = "\njobs:\n  a:\n    name: a (${{ matrix.os }}, ${{ matrix.v }})\n    strategy:\n      matrix:\n"
+    text += '        os: [x, y]\n        v: ["1.0"]\n  b:\n    name: b\n'
+    assert check_names(text) == {"a (x, 1.0)", "a (y, 1.0)", "b"}
 
 
 def test_there_are_workflows_to_check() -> None:

@@ -49,6 +49,16 @@ def check() -> ModuleType:
 
 
 @pytest.fixture
+def operators() -> ModuleType:
+    """Load the module that makes the changes.
+
+    Returns:
+        The loaded module.
+    """
+    return load(ROOT / ".github" / "scripts" / "mutation_operators.py")
+
+
+@pytest.fixture
 def small(tmp_path: Path, check: ModuleType, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Point the script at a small repository.
 
@@ -269,16 +279,16 @@ def test_every_accepted_change_exists_and_has_a_reason(check: ModuleType) -> Non
 
 
 @pytest.mark.parametrize("column", [0, 5])
-def test_an_expression_python_misplaces_is_left_alone(check: ModuleType, column: int) -> None:
+def test_an_expression_python_misplaces_is_left_alone(operators: ModuleType, column: int) -> None:
     """Python 3.11 gives an expression inside an f-string the wrong position.
 
     Args:
-        check: The script.
+        operators: The module that makes the changes.
         column: Where the node claims to start: once on other code, once on no code at all.
     """
     node = ast.parse("a == b", mode="eval").body
     node.col_offset, node.end_col_offset = column, column + 4
-    assert check.spliced(["abcd == (e)\n"], node, "a != b") is None
+    assert operators.spliced(["abcd == (e)\n"], node, "a != b") is None
 
 
 def test_a_boolean_is_named_by_what_it_is_given_to(check: ModuleType) -> None:

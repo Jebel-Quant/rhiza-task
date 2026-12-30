@@ -376,7 +376,10 @@ def clean(cfg: Config) -> None:
     # is free text, and a ref name cannot hold a tab.
     listing = _git(git, ["for-each-ref", f"--format={BRANCH_FIELDS}", "refs/heads"], cfg.root, capture=True)
     for line in listing.splitlines():
-        branch, track, worktree = line.split("\t", 2)
+        parts = line.split("\t", 2)
+        if len(parts) != 3:
+            raise Failed(1, f"git listed a branch in an unknown form: {line!r}")
+        branch, track, worktree = parts
         # A worktree path marks the current or a worktree-checked-out branch; neither can be
         # deleted, and attempting it is how the make recipe's xargs used to fail.
         if track == "[gone]" and not worktree:
