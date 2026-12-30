@@ -1,0 +1,317 @@
+cli.RESERVED
+cli.STATUS_COLOUR
+cli.app
+cli.ci_os_matrix()
+cli.console
+cli.err
+cli.list_tasks()
+cli.list_tasks(every_layer)
+cli.load_tasks()
+cli.main()
+cli.print_setting()
+cli.print_setting(name)
+cli.run_tasks()
+cli.run_tasks(names)
+cli.run_tasks(root)
+cli.run_tasks(strict)
+cli.version()
+command ci-os-matrix
+command list
+command list --all
+command print
+command run
+command run --root
+command run --strict
+command version
+config.Config
+config.Config.bandit_version
+config.Config.book_output
+config.Config.cargo_flags
+config.Config.ci_os_matrix
+config.Config.complexity_max
+config.Config.coverage_fail_under
+config.Config.deploy_pages
+config.Config.deptry_ignore
+config.Config.deptry_version
+config.Config.docker_folder
+config.Config.docker_image
+config.Config.docs_coverage_fail_under
+config.Config.docs_folder
+config.Config.extra_source_folders
+config.Config.field_for
+config.Config.folders
+config.Config.go_flags
+config.Config.go_test_flags
+config.Config.interrogate_version
+config.Config.layers
+config.Config.license_fail_on
+config.Config.license_ignore_packages
+config.Config.load
+config.Config.marimo_folder
+config.Config.marp_package
+config.Config.mkdocs_extra_packages
+config.Config.mypy_version
+config.Config.paper_folder
+config.Config.path
+config.Config.pip_licenses_version
+config.Config.presentation_file
+config.Config.pytest_rhiza
+config.Config.python_version
+config.Config.radon_version
+config.Config.rhiza_checks
+config.Config.root
+config.Config.semgrep_version
+config.Config.source_folder
+config.Config.source_folders
+config.Config.strict
+config.Config.template_ref
+config.Config.test_timeout
+config.Config.tests_folder
+config.Config.ty_version
+config.Config.typechecker
+config.Config.uv_sync_args
+config.Config.zensical_version
+config.DEFAULT_CI_OS_MATRIX
+config.DEFAULT_RHIZA_CHECKS
+config.LAYERS
+config.LAYER_MANIFESTS
+config.LAYER_RHIZA_CHECKS
+config.NEUTRAL_RHIZA_CHECKS
+config.TYPECHECKERS
+config.detect_layers()
+config.detect_layers(root)
+config.rhiza_checks_for()
+config.rhiza_checks_for(layers)
+runner.Result
+runner.Result.code
+runner.Result.detail
+runner.Result.measured
+runner.Result.name
+runner.Result.status
+runner.Result.summary
+runner.Run
+runner.Run.exit_code
+runner.Run.failed
+runner.Run.results
+runner.Run.seen
+runner.Run.status_of
+runner.Run.statuses
+runner.Status
+runner.Status.BLOCKED
+runner.Status.FAILED
+runner.Status.OK
+runner.Status.SKIPPED
+runner.UnknownTaskError
+runner.run()
+runner.run(cfg)
+runner.run(names)
+setting bandit_version
+setting book_output
+setting cargo_flags
+setting ci_os_matrix
+setting complexity_max
+setting coverage_fail_under
+setting deploy_pages
+setting deptry_ignore
+setting deptry_version
+setting docker_folder
+setting docker_image
+setting docs_coverage_fail_under
+setting docs_folder
+setting extra_source_folders
+setting go_flags
+setting go_test_flags
+setting interrogate_version
+setting layers
+setting license_fail_on
+setting license_ignore_packages
+setting marimo_folder
+setting marp_package
+setting mkdocs_extra_packages
+setting mypy_version
+setting paper_folder
+setting pip_licenses_version
+setting presentation_file
+setting pytest_rhiza
+setting python_version
+setting radon_version
+setting rhiza_checks
+setting root
+setting semgrep_version
+setting source_folder
+setting strict
+setting template_ref
+setting test_timeout
+setting tests_folder
+setting ty_version
+setting typechecker
+setting uv_sync_args
+setting zensical_version
+spec.Body
+spec.Failed
+spec.Guard
+spec.Guard.check
+spec.Guard.file
+spec.Guard.folder
+spec.Guard.glob
+spec.Guard.reason
+spec.Guard.tool
+spec.Measured
+spec.Measured.count
+spec.Measured.noun
+spec.REGISTRY
+spec.Skip
+spec.Task
+spec.Task.applies
+spec.Task.guards
+spec.Task.help
+spec.Task.hidden
+spec.Task.key
+spec.Task.layer
+spec.Task.name
+spec.Task.needs
+spec.Task.run
+spec.Task.section
+spec.have()
+spec.have(tool)
+spec.key()
+spec.key(layer)
+spec.key(name)
+spec.lookup()
+spec.lookup(layers)
+spec.lookup(name)
+spec.task()
+spec.task(applies)
+spec.task(guards)
+spec.task(help)
+spec.task(hidden)
+spec.task(layer)
+spec.task(name)
+spec.task(needs)
+spec.task(section)
+task book
+task book-nav
+task clean
+task docker-build
+task docker-clean
+task docker-run
+task docs-examples
+task doctor
+task failed-workflows
+task fmt
+task go:all
+task go:complexity
+task go:coverage
+task go:deps
+task go:dist-check
+task go:docs-coverage
+task go:go-tools
+task go:install
+task go:license
+task go:sbom
+task go:security
+task go:test
+task go:typecheck
+task joss
+task latest-release
+task lfs-install
+task lfs-pull
+task lfs-status
+task lfs-track
+task links
+task marimo
+task marimo-validate
+task paper
+task paper-clean
+task presentation
+task presentation-pdf
+task presentation-serve
+task python:all
+task python:audit
+task python:benchmark
+task python:complexity
+task python:coverage
+task python:deps
+task python:dist-check
+task python:docs-coverage
+task python:hypothesis-test
+task python:install
+task python:license
+task python:sbom
+task python:security
+task python:stress
+task python:test
+task python:test-lowest
+task python:test-minimal
+task python:test-pyproject
+task python:typecheck
+task require-distributions
+task rhiza-test
+task rust:all
+task rust:cargo-tools
+task rust:complexity
+task rust:coverage
+task rust:deps
+task rust:dist-check
+task rust:docs-coverage
+task rust:install
+task rust:license
+task rust:sbom
+task rust:security
+task rust:test
+task rust:typecheck
+task semgrep
+task serve
+task setup
+task todos
+task update
+task validate-artifact-url
+task validate-publisher
+task view-issues
+task view-prs
+task whoami
+task workflow-status
+uv.BLUE
+uv.RESET
+uv.TOOL_NOT_FOUND
+uv.TOOL_NOT_STARTED
+uv.capture()
+uv.capture(args)
+uv.capture(check)
+uv.capture(cwd)
+uv.capture(name)
+uv.not_started()
+uv.not_started(error)
+uv.not_started(program)
+uv.tool()
+uv.tool(args)
+uv.tool(check)
+uv.tool(cwd)
+uv.tool(env)
+uv.tool(name)
+uv.uv()
+uv.uv(args)
+uv.uv(check)
+uv.uv(cwd)
+uv.uv(env)
+uv.uv(unset)
+uv.uv_run()
+uv.uv_run(args)
+uv.uv_run(check)
+uv.uv_run(cwd)
+uv.uv_run(env)
+uv.uv_run(grouped)
+uv.uv_run(no_project)
+uv.uv_run(python)
+uv.uv_run(tool)
+uv.uv_run(uv_args)
+uv.uv_run(withs)
+uv.uvx()
+uv.uvx(args)
+uv.uvx(check)
+uv.uvx(cwd)
+uv.uvx(env)
+uv.uvx(from_)
+uv.uvx(python)
+uv.uvx(tool)
+uv.uvx(withs)
