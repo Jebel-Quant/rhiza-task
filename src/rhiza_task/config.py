@@ -728,7 +728,7 @@ class Config:
     def field_for(name: str) -> str:
         """Normalise a make-style variable name to a field name.
 
-        Public because the spelling rule is not private to the layer readers below: the
+        Public because the spelling rule is not private to the readers in settings.py: the
         ``print`` command has to answer for ``SOURCE_FOLDER`` exactly as ``.rhiza/.env``
         does, and a second normaliser written against the same rule is a second thing to
         keep in step. A caller outside this module asking "which field is this?" is asking

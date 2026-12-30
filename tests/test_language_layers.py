@@ -902,9 +902,9 @@ class TestGoGates:
 
     def test_dependabot_watches_the_go_tools(self) -> None:
         """The ``go.mod`` exists for dependabot, so a moved file must move there too."""
-        root = Path(__file__).parents[1]
+        root = Path(__file__).resolve().parents[1]
         config = (root / ".github" / "dependabot.yml").read_text(encoding="utf-8")
-        folder = go_tasks.GO_TOOLS_MODULE.parent.relative_to(root).as_posix()
+        folder = go_tasks.GO_TOOLS_MODULE.resolve().parent.relative_to(root).as_posix()
         assert f"package-ecosystem: gomod\n    directory: /{folder}\n" in config
 
     def test_the_pinned_tool_runs_whatever_is_on_path(

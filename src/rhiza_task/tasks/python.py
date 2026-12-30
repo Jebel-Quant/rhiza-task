@@ -397,7 +397,7 @@ def _pytest_args(cfg: Config) -> list[str]:
         "-n",
         "auto",
         # Here rather than in pytest.ini, because these are the runs that provision
-        # pytest-timeout (PYTEST_WITHS) -- see ``test_timeout`` in config.py.
+        # pytest-timeout (PYTEST_PINS, PYTEST_WITHS) -- see ``test_timeout`` in config.py.
         f"--timeout={cfg.test_timeout}",
         f"--ignore={cfg.tests_folder}/benchmarks",
         f"--ignore={cfg.tests_folder}/stress",

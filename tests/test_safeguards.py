@@ -208,16 +208,40 @@ def workflow_tools() -> set[str]:
     return tools
 
 
+def release_packages() -> set[str]:
+    """List what the release workflow adds to a ``uv run`` with ``--with``.
+
+    Returns:
+        Each package as written, with its version if it has one.
+    """
+    release = (ROOT / ".github" / "workflows" / "rhiza_release.yml").read_text(encoding="utf-8")
+    commands = "\n".join(line for line in release.splitlines() if not line.lstrip().startswith("#"))
+    return {package.strip("'\"") for package in re.findall(r" --with[ =](\S+)", commands)}
+
+
 def test_every_tool_a_workflow_runs_has_a_version() -> None:
-    """``uvx tool`` takes the newest, so the same commit can pass today and fail tomorrow."""
-    assert {tool for tool in workflow_tools() if not re.search(r"[@=<>]", tool)} == UNPINNED_IN_CI
+    """``uvx tool`` takes the newest, so the same commit can pass today and fail tomorrow.
+
+    A range does too, only less often (#480).
+    """
+    tools = workflow_tools() | release_packages()
+    assert any(tool.startswith("packaging") for tool in tools), "the scan no longer sees the commands"
+    assert {tool for tool in tools if not re.fullmatch(r"[\w.-]+(@|==)\d[\w.]*", tool)} == UNPINNED_IN_CI
+
+
+def test_the_release_is_built_with_exact_versions() -> None:
+    """``[build-system]`` names its tools without one, and they build what is published (#480)."""
+    build = {re.split(r"[^\w-]", requirement)[0] for requirement in MANIFEST["build-system"]["requires"]}
+    pins = dict(pin.split("==") for pin in MANIFEST["tool"]["uv"]["build-constraint-dependencies"])
+    assert build == set(pins)
 
 
 def test_every_manual_pin_is_on_the_list() -> None:
     """Dependabot reads no ``run:`` line, so its file says which versions a person raises (#448)."""
     listed = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
     notes = listed[listed.index("#   * ") :]
-    pinned = {re.split(r"[@=<>]", tool)[0] for tool in workflow_tools() - UNPINNED_IN_CI}
+    tools = workflow_tools() | release_packages() | set(MANIFEST["tool"]["uv"]["build-constraint-dependencies"])
+    pinned = {re.split(r"[@=<>]", tool)[0] for tool in tools - UNPINNED_IN_CI}
     assert pinned >= {"ruff", "radon", "git-cliff"}, "the scan no longer sees the commands"
     assert {name for name in pinned if not re.search(rf"\b{name}\b", notes)} == set()
 
