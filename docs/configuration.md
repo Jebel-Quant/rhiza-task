@@ -327,6 +327,37 @@ layers = ["rust"]
 RHIZA_LAYERS=rust uvx rhiza-task@1.21.0 test
 ```
 
+### Opt-in checks
+
+pytest-rhiza 0.10.0 added two checks that work for a project in any language and that no layer
+turns on:
+
+| check | what it finds |
+|---|---|
+| `test_workflows` | in GitHub workflows and actions: an action not pinned to a commit, a job without a time limit, `continue-on-error: true`, and outside text pasted into a script |
+| `test_docs` | a page missing from the menu in `mkdocs.yml`, and a link to a heading that does not exist |
+
+To turn them on, list them in `rhiza_checks`. The list replaces the derived one, so it has to
+name the checks you already have too. For a Python project:
+
+```toml
+[tool.rhiza-task]
+rhiza-checks = [
+    "pytest_rhiza.checks.test_readme",
+    "pytest_rhiza.checks.test_release_tags",
+    "pytest_rhiza.checks.test_readme_validation",
+    "pytest_rhiza.checks.test_pyproject",
+    "pytest_rhiza.checks.test_docstrings",
+    "pytest_rhiza.checks.test_workflows",
+    "pytest_rhiza.checks.test_docs",
+]
+```
+
+A Rust project names `test_cargo_toml` instead of `test_pyproject` and `test_docstrings`, and a Go
+project `test_go_module`. Files that the rhiza template owns are left out, and
+[pytest-rhiza's README](https://github.com/jebel-quant/pytest-rhiza#workflow-mistakes-that-leave-a-run-green)
+says how to allow an exception.
+
 ## No `+=` successor, and none needed
 
 The three accumulators — `DEPTRY_FOLDERS`, `LICENSE_IGNORE_PACKAGES`, `RHIZA_CHECKS` —

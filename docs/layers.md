@@ -133,7 +133,8 @@ Not configured — derived. The neutral checks, plus:
 | rust | `test_cargo_toml` |
 | go | `test_go_module` |
 
-Setting `rhiza_checks` explicitly switches that derivation off, exactly as with `layers`.
+Setting `rhiza_checks` explicitly switches that derivation off, exactly as with `layers`. That is
+also how a project turns on [the two opt-in checks](configuration.md#opt-in-checks).
 
 ### `install-uv` is not a task, and cannot be one
 

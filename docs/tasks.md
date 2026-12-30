@@ -270,9 +270,10 @@ codebase that already argues its complex blocks in comments.
 
 `rhiza-test` runs the checks that used to live in a synced `.rhiza/tests/` folder, now
 provisioned as [`pytest-rhiza`](https://github.com/jebel-quant/pytest-rhiza). Which checks
-run is derived from the language layer, not configured: the neutral ones, plus
+run is derived from the language layer: the neutral ones, plus
 `test_pyproject` and `test_docstrings` for Python, `test_cargo_toml` for Rust,
-`test_go_module` for Go.
+`test_go_module` for Go. Two more, for workflows and documentation, are
+[opt-in](configuration.md#opt-in-checks).
 
 *Which* pytest-rhiza runs them is configured, by
 [`pytest_rhiza`](configuration.md#environment-and-ci) — a pinned release by default, and the

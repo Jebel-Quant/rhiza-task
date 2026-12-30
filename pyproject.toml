@@ -273,6 +273,19 @@ typechecker = "both"
 # `mypy` step in `gates`.
 extra-source-folders = [".github/scripts"]
 
+# The checks a Python project gets anyway, then the two that a project has to opt into. Naming
+# any switches the derived list off, so the first five are repeated here, and
+# `tests/repo/test_safeguards.py` compares them with it.
+rhiza-checks = [
+    "pytest_rhiza.checks.test_readme",
+    "pytest_rhiza.checks.test_release_tags",
+    "pytest_rhiza.checks.test_readme_validation",
+    "pytest_rhiza.checks.test_pyproject",
+    "pytest_rhiza.checks.test_docstrings",
+    "pytest_rhiza.checks.test_workflows",
+    "pytest_rhiza.checks.test_docs",
+]
+
 # The folders under `tests/` follow `src/`, and most files one module of it, but the suite is
 # not a 1:1 mirror: `test_layers.py`, `test_bundles.py` and `test_every_task.py` cover what
 # several task modules share, because a file for each would be one test copied per module, and

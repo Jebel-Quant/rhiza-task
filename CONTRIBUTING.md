@@ -70,7 +70,8 @@ to remember:
 | A wrong setting ends in one line that names it | `tests/core/test_broken_settings.py`, under `rhiza-task test` |
 | Every CI job is on the list of required checks | `tests/repo/test_workflows.py`, and `weekly.yml` for the setting on GitHub |
 | Every task ends in a message, not a traceback, when its tool is missing, cannot be started, fails or writes nonsense | `tests/tasks/test_every_task.py`, under `rhiza-task test` |
-| Workflows pin actions to a commit, give every job a time limit, tolerate no failure and paste no outside text into a script | `tests/repo/test_workflows.py`, under `rhiza-task test` |
+| Workflows pin actions to a commit, give every job a time limit, tolerate no failure and paste no outside text into a script | `rhiza-task rhiza-test`, and `tests/repo/test_workflows.py` for no exceptions |
+| Every page is in the site's menu, and every link to a heading finds it | `rhiza-task rhiza-test` |
 
 The coverage floor is load-bearing rather than decorative: it is what justifies the
 test-layout opt-out in `pyproject.toml`, so **lowering it invalidates that opt-out**. The

@@ -252,12 +252,6 @@ def test_the_supported_pythons_are_named_alike() -> None:
 # --- documentation --------------------------------------------------------------------------
 
 
-def test_the_site_menu_and_the_pages_match() -> None:
-    """A page that is not in the menu is built, and nobody finds it."""
-    menu = (ROOT / "mkdocs.yml").read_text(encoding="utf-8").partition("\nnav:")[2].partition("\nextra:")[0]
-    assert set(re.findall(r": ([\w/]+\.md)$", menu, re.M)) == {page.name for page in (ROOT / "docs").glob("*.md")}
-
-
 def test_the_ci_jobs_are_described() -> None:
     """CLAUDE.md lists the jobs and says that its list is the enumeration."""
     jobs = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8").partition("\njobs:")[2]
