@@ -822,13 +822,11 @@ class TestGoGates:
             recorder: The command recorder.
             monkeypatch: pytest's patcher.
         """
-        (module / "bin").mkdir()
-        (module / "bin" / "revive").touch()
         go_tasks.go_tools(Config.load(root=module))
-        installed = [c.flags[1] for c in recorder.calls if c.tool == "go"]
-        assert all("revive" not in spec for spec in installed)
-        assert len(installed) == len(go_tasks.GO_TOOLS) - 1
-        assert recorder.calls[0].kwargs["env"] == {"GOBIN": str(module / "bin")}
+        asked, *installs = recorder.calls
+        assert asked.flags == ["version", "-m", str(module / "bin")]
+        assert [c.flags for c in installs] == [["install", spec] for spec in go_tasks.GO_TOOLS]
+        assert all(c.kwargs["env"] == {"GOBIN": str(module / "bin")} for c in installs)
 
     @pytest.mark.parametrize("spec", go_tasks.GO_TOOLS)
     def test_go_tools_are_pinned(self, spec: str) -> None:
@@ -839,48 +837,45 @@ class TestGoGates:
         """
         assert re.fullmatch(r"[^@]+@v\d+\.\d+\.\d+", spec)
 
-    @pytest.mark.parametrize(
-        ("spec", "program"),
-        [
-            ("a.b/tool@v1.2.3", "tool"),
-            ("a.b/tool/v2@v2.0.1", "tool"),
-            ("a.b/c/v2/cmd/tool@v2.3.4", "tool"),
-            ("a.b/vet@v1.0.0", "vet"),
-        ],
-    )
-    def test_a_major_version_is_not_the_program_name(self, spec: str, program: str) -> None:
-        """``go install a.b/tool/v2`` writes ``tool``, which is what ``bin/`` is searched for (#462).
-
-        Args:
-            spec: One ``go install`` argument.
-            program: The file it installs.
-        """
-        assert go_tasks._program(spec) == program
-
-    def test_go_tools_skips_every_tool_already_installed(self, module: Path, recorder: Recorder) -> None:
-        """A second run installs nothing, whatever the package path ends in.
+    def test_go_tools_replaces_another_version_and_skips_a_match(self, module: Path, recorder: Recorder) -> None:
+        """A checkout kept the old version of a tool after its pin changed (#474).
 
         Args:
             module: A Go module root.
             recorder: The command recorder.
         """
-        (module / "bin").mkdir()
-        names = "cyclonedx-gomod go-licenses gocover-cobertura gocyclo golangci-lint govulncheck revive"
-        for name in names.split():
-            (module / "bin" / name).touch()
+        outdated, *current = go_tasks.GO_TOOLS
+        built = [f"{outdated.split('@')[0]}@v0.0.1", *current]
+        recorder.outputs = ["\n".join(self.version_report(spec) for spec in built)]
         go_tasks.go_tools(Config.load(root=module))
-        assert recorder.calls == []
+        assert [c.flags for c in recorder.calls[1:]] == [["install", outdated]]
+
+    @staticmethod
+    def version_report(spec: str) -> str:
+        """Return what ``go version -m`` prints for one binary, cut to its first lines.
+
+        Args:
+            spec: The ``package@version`` it was built from.
+
+        Returns:
+            The lines, with a dependency whose version is not the tool's.
+        """
+        package, version = spec.split("@")
+        return (
+            f"bin/tool: go1.26.5\n\tpath\t{package}\n\tmod\tthe.module\t{version}\th1:x=\n"
+            "\tdep\ta.b/other\tv9.9.9\th1:y=\n\tbuild\t-compiler=gc"
+        )
 
     def test_the_go_tools_are_the_ones_the_gates_run(self) -> None:
         """The list is read from a file now, so an entry lost there has to fail here."""
-        assert {go_tasks._program(spec) for spec in go_tasks.GO_TOOLS} == {
-            "cyclonedx-gomod",
-            "go-licenses",
-            "gocover-cobertura",
-            "gocyclo",
-            "golangci-lint",
-            "govulncheck",
-            "revive",
+        assert {spec.split("@")[0] for spec in go_tasks.GO_TOOLS} == {
+            "github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod",
+            "github.com/boumenot/gocover-cobertura",
+            "github.com/fzipp/gocyclo/cmd/gocyclo",
+            "github.com/golangci/golangci-lint/v2/cmd/golangci-lint",
+            "github.com/google/go-licenses/v2",
+            "github.com/mgechev/revive",
+            "golang.org/x/vuln/cmd/govulncheck",
         }
 
     def test_a_tool_takes_the_version_of_the_module_that_holds_it(self) -> None:
