@@ -665,7 +665,7 @@ class TestGoGates:
     def test_coverage_returns_the_files_the_cobertura_report_lists(
         self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The converted report is counted, even when no total could be read for the floor.
+        """The converted report is counted once the floor is met.
 
         Args:
             module: A Go module root.
@@ -684,6 +684,7 @@ class TestGoGates:
             target.write_text('<class name="m" filename="m.go"/><class name="n" filename="n.go"/>')
 
         monkeypatch.setattr(go_tasks, "_cobertura", convert)
+        _profile(module, "demo/m.go:3.1,5.2 1 1")
         assert go_tasks.coverage(Config.load(root=module)) == Measured(2, "file")
 
     def test_coverage_below_the_floor_fails(
@@ -735,38 +736,34 @@ class TestGoGates:
         with pytest.raises(Failed, match=r"coverage 99\.9% is below the 100% floor"):
             go_tasks.coverage(Config.load(root=module, coverage_fail_under=100))
 
-    def test_an_unreadable_total_warns_rather_than_passing_silently(
-        self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        """No total means the floor was not enforced, and says so.
+    def test_an_unreadable_total_fails(self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch) -> None:
+        """No total means the floor cannot be checked, which is not a pass (#465).
 
         Args:
             module: A Go module root.
             recorder: The command recorder.
             monkeypatch: pytest's patcher.
-            capsys: pytest's output capture.
         """
         monkeypatch.setattr(go_tasks, "_cobertura", lambda *a: None)
-        go_tasks.coverage(Config.load(root=module))
-        assert "floor not enforced" in capsys.readouterr().out
+        with pytest.raises(Failed, match=r"could not read a total from _tests/coverage\.out"):
+            go_tasks.coverage(Config.load(root=module))
 
     def test_a_malformed_total_reads_as_no_total(
-        self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+        self, module: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A profile whose numbers will not parse is the same miss as no profile.
 
-        Guessing a number would be worse than reporting that the floor went unenforced.
+        Guessing a number would be worse than failing.
 
         Args:
             module: A Go module root.
             recorder: The command recorder.
             monkeypatch: pytest's patcher.
-            capsys: pytest's output capture.
         """
         monkeypatch.setattr(go_tasks, "_cobertura", lambda *a: None)
         _profile(module, "demo/a.go:3.1,5.2 - 1")
-        go_tasks.coverage(Config.load(root=module))
-        assert "floor not enforced" in capsys.readouterr().out
+        with pytest.raises(Failed, match="so the floor cannot be checked"):
+            go_tasks.coverage(Config.load(root=module))
 
     def test_the_cobertura_conversion_is_a_pipe(self, module: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         """gocover-cobertura reads stdin and writes stdout, and still runs without a shell.
