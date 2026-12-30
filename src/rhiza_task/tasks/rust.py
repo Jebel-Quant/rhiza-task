@@ -28,8 +28,21 @@ from .dist import DIST_FOLDER
 from .quality import install_hooks
 from .reports import cobertura_files, cyclonedx_documents
 
-CARGO_TOOLS = ("cargo-nextest", "cargo-llvm-cov", "cargo-deny", "cargo-machete", "cargo-cyclonedx")
-"""The cargo subcommands the gates need, in rust.mk's order.
+CARGO_BINSTALL = "cargo-binstall@1.31.0"
+"""What installs :data:`CARGO_TOOLS`, pinned like them."""
+
+CARGO_TOOLS = (
+    "cargo-nextest@0.9.155",
+    "cargo-llvm-cov@0.9.4",
+    "cargo-deny@0.22.3",
+    "cargo-machete@0.10.1",
+    "cargo-cyclonedx@0.5.10",
+)
+"""The cargo subcommands the gates need, in rust.mk's order, each at an exact version.
+
+Exact because a tool release can change a gate's verdict on an unchanged crate (#463). No
+ecosystem dependabot has reads a version out of a Python tuple, so a bump is made by hand;
+``.github/dependabot.yml`` lists it with the other manual pins.
 
 A named tuple rather than a literal in the recipe, for the reason
 :data:`~rhiza_task.tasks.python.PYTEST_WITHS` is one: what a gate provisions is part of
@@ -93,7 +106,7 @@ def install(cfg: Config) -> None:
 
 @task("cargo-tools", "install the cargo subcommands the gates need", section="Rust", layer="rust")
 def cargo_tools(cfg: Config) -> None:
-    """Install the missing cargo subcommands, via cargo-binstall where it helps.
+    """Install the cargo subcommands at their pinned versions, via cargo-binstall.
 
     binstall fetches a prebuilt binary where the project publishes one and falls back to a
     source build, which is the difference between seconds and minutes on CI.
@@ -103,22 +116,21 @@ def cargo_tools(cfg: Config) -> None:
     ``brew install rustup`` leaves the shims in Homebrew's bin and never links
     ``~/.cargo/bin``. cargo resolves ``cargo <sub>`` by searching that directory as well as
     PATH, so the gates work either way; what does not work is a bare ``command -v
-    cargo-nextest``. So presence is probed in both places, and binstall is invoked as a
-    cargo subcommand.
+    cargo-binstall``. So its presence is probed in both places, and it is invoked as a cargo
+    subcommand.
+
+    The tools themselves are not probed. binstall compares each pin with cargo's own record of
+    what it installed: it skips a match without using the network, and replaces any other
+    version (#463). A copy that something else installed, such as Homebrew, is not in that
+    record, so the pinned one is installed beside it.
 
     Args:
         cfg: The resolved config.
     """
     if not have("cargo-binstall") and not (_cargo_bin() / "cargo-binstall").exists():
         print("[INFO] installing cargo-binstall")
-        tool("cargo", "install", "cargo-binstall", "--locked", cwd=cfg.root)
-
-    missing = [t for t in CARGO_TOOLS if not have(t) and not (_cargo_bin() / t).exists()]
-    if not missing:
-        print("[INFO] all cargo tools already installed")
-        return
-    print(f"[INFO] installing: {' '.join(missing)}")
-    tool("cargo", "binstall", "--no-confirm", "--locked", *missing, cwd=cfg.root)
+        tool("cargo", "install", CARGO_BINSTALL, "--locked", cwd=cfg.root)
+    tool("cargo", "binstall", "--no-confirm", "--locked", CARGO_BINSTALL, *CARGO_TOOLS, cwd=cfg.root)
 
 
 @task(

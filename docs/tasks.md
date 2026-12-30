@@ -172,7 +172,7 @@ so a release attaches one path whatever the language. Both tasks report a count,
 | task | needs | does |
 |---|---|---|
 | `install` | — | install the toolchain and fetch dependencies |
-| `cargo-tools` | — | install the cargo subcommands the gates need |
+| `cargo-tools` | — | install the cargo subcommands the gates need, at pinned versions; another version in cargo's bin directory is replaced |
 | `test` | `install cargo-tools` | run the test suite with nextest, then the doctests |
 | `coverage` | `install cargo-tools` | measure coverage and write `_tests/coverage.xml` |
 | `typecheck` | `install` | lint with clippy, warnings as errors |

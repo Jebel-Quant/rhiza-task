@@ -206,7 +206,7 @@ class TestResolution:
         # One `test`, not two: `install` and `cargo-tools` ran once each, and the two
         # spellings of the gate itself resolved to the same registry key.
         cargo = [c.flags[0] for c in recorder.calls if c.tool == "cargo" and c.kind == "tool"]
-        assert cargo == ["fetch", "nextest", "test"]
+        assert cargo == ["fetch", "binstall", "nextest", "test"]
 
     def test_an_unknown_task_names_itself(self, module: Path) -> None:
         """A Python-only gate requested in a Go module is an unknown task, not a silent pass.
@@ -435,10 +435,12 @@ class TestRustGates:
         assert call.flags == ["doc", "--no-deps"]
         assert "-D missing_docs" in call.kwargs["env"]["RUSTDOCFLAGS"]
 
-    def test_cargo_tools_installs_only_what_is_missing(
+    def test_cargo_tools_asks_for_every_pin(
         self, crate: Path, recorder: Recorder, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        """Presence is probed on PATH *and* in cargo's bin directory, which is often not on it.
+        """A tool that is there may be another version, so binstall is always asked (#463).
+
+        binstall is found in cargo's bin directory, which is often not on PATH.
 
         Args:
             crate: A Rust project root.
@@ -454,14 +456,8 @@ class TestRustGates:
         monkeypatch.setattr(rust_tasks, "have", lambda _: False)
 
         rust_tasks.cargo_tools(Config.load(root=crate))
-        assert recorder.find("cargo").flags == [
-            "binstall",
-            "--no-confirm",
-            "--locked",
-            "cargo-llvm-cov",
-            "cargo-deny",
-            "cargo-machete",
-            "cargo-cyclonedx",
+        assert [c.flags for c in recorder.calls] == [
+            ["binstall", "--no-confirm", "--locked", rust_tasks.CARGO_BINSTALL, *rust_tasks.CARGO_TOOLS]
         ]
 
     def test_cargo_tools_bootstraps_binstall_from_source(
@@ -482,8 +478,17 @@ class TestRustGates:
 
         rust_tasks.cargo_tools(Config.load(root=crate))
         cargo = [c.flags for c in recorder.calls if c.tool == "cargo"]
-        assert cargo[0] == ["install", "cargo-binstall", "--locked"]
+        assert cargo[0] == ["install", rust_tasks.CARGO_BINSTALL, "--locked"]
         assert cargo[1][0] == "binstall"
+
+    @pytest.mark.parametrize("spec", [rust_tasks.CARGO_BINSTALL, *rust_tasks.CARGO_TOOLS])
+    def test_cargo_tools_are_pinned(self, spec: str) -> None:
+        """A bare name takes the newest release, which can change a gate without a commit (#463).
+
+        Args:
+            spec: One tool, as binstall is given it.
+        """
+        assert re.fullmatch(r"cargo-[a-z-]+@\d+\.\d+\.\d+", spec)
 
     def test_security_checks_the_advisory_database(self, crate: Path, recorder: Recorder) -> None:
         """The Rust analogue of govulncheck: dependencies, not the crate's own source.
