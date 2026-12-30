@@ -503,9 +503,9 @@ an integer in this sentence would be one more measured figure with nothing readi
 - **`extras-layer`** — the same argument again, and the family it had stopped short of. The
   Testing extras bundle was the last set with no real execution: `benchmark`, `stress` and
   `hypothesis-test` ran **nowhere**. It is the sharpest case rather than the mildest, because
-  `benchmark` is the only vector in the package that *pins* what it provisions — exactly,
-  because benchmark numbers only compare within a tool version — and those pins exist in one
-  place, the vector itself, with nothing else installing them.
+  `benchmark` pins `pytest-benchmark` and `pygal` exactly, because benchmark numbers only
+  compare within a tool version, and those pins exist in one place, the vector itself, with
+  nothing else installing them.
   `grep -n withs= src/rhiza_task/tasks/extras.py` is where to read them; they are not copied
   here, for the reason the rule below gives. A separate job rather than three cases on
   `python-layer`'s fixture, which is minimal because anything more would be testing the
