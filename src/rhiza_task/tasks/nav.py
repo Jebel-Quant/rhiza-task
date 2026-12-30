@@ -46,7 +46,7 @@ def _nav_targets(text: str) -> list[str]:
     because the tree is not what a missing file is about.
 
     Two things are skipped rather than reported. A section header (``- Guides:``, no value)
-    names no file. An external target (anything carrying ``://``) is not this gate's to
+    names no file. A link (:data:`_NAV_LINK`: any scheme, or an absolute path) is not this gate's to
     check -- reaching the network would make a docs build fail on someone else's outage,
     which is what ``weekly.yml``'s link checker is for.
 

@@ -55,7 +55,7 @@ uvx rhiza-task@1.20.0 test --strict # fail rather than skip when a gate measures
 ```
 
 Python tooling is provisioned per call — `uv run --with pytest …`, `uvx bandit …` — so a
-fresh Python clone needs uv and nothing else; the Rust and Go layers call the `cargo` or
+fresh Python clone needs uv 0.9.0 or newer and nothing else; the Rust and Go layers call the `cargo` or
 `go` already on PATH. A repository that prefers `make test` can keep a
 `Makefile` of its own that forwards each target to `uvx rhiza-task <task>`.
 

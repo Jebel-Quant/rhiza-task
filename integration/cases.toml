@@ -107,6 +107,17 @@ fixture = "python/clean"
 status = "ok"
 tools = ["uv"]
 
+# No `leaves`, which is the point: the fixture commits its lock, and on uv 0.8.0
+# and older `--isolated` did not keep `test-lowest` from rewriting it, while it said `ok` (#487).
+# It has no dependencies, so that the lock names no package that could go out of date.
+[[case]]
+id = "python-test-lowest-locked"
+task = "python:test-lowest"
+fixture = "python/clean"
+overlay = "python/locked"
+status = "ok"
+tools = ["uv"]
+
 # The file check is the point: `coverage` exiting 0 having written nothing is exactly the
 # failure an exit status cannot see.
 [[case]]

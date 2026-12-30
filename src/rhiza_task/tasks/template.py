@@ -37,11 +37,9 @@ is right for a managed file and is still a diff worth reading before it is histo
 **This is the one task in the package that this repository cannot dogfood.** ``ci.yml``'s
 ``gates`` job runs ``rhiza-task all`` against this tree, and there is no ``.rhiza/`` here to
 sync -- CLAUDE.md's first section says why, at length. So the guard below skips, and the
-vectors are asserted the way every other module's are, plus a scratch-repo job in CI. That
-is a real gap and worth naming rather than leaving for someone to discover: nothing here
-proves ``sync.py`` still takes the arguments this module passes it. What would prove it is a
-job in *rhiza-claude* running its scripts against this front door, which is that
-repository's call to make.
+vectors are asserted the way every other module's are. Those tests cannot tell whether
+``sync.py`` still takes the arguments this module passes it. ``ci.yml``'s ``template-layer``
+job can: it runs this task against the real scripts, on a throwaway managed repository.
 """
 
 from __future__ import annotations

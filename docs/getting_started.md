@@ -21,7 +21,8 @@ uvx rhiza-task@1.20.0 test --strict # fail rather than skip when a gate measures
     request without a commit touching your repository. Bumping it is then a deliberate
     commit that carries whatever the new version wants.
 
-The only prerequisite is [uv](https://github.com/astral-sh/uv). A CI runner that ships no
+The only prerequisite is [uv](https://github.com/astral-sh/uv), version 0.9.0 or newer;
+`rhiza-task doctor` checks yours. A CI runner that ships no
 uv adds an `astral-sh/setup-uv` step; there is deliberately no `install-uv` task, because
 it would have to provision the runtime that every task already runs under.
 
