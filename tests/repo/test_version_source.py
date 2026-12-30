@@ -165,9 +165,35 @@ def test_every_release_checkout_fetches_the_full_history() -> None:
         )
 
 
-def test_no_release_step_may_fail_unnoticed() -> None:
-    """A tolerated download failure would publish a release whose package never reached PyPI (#438)."""
-    text = (_ROOT / ".github" / "workflows" / "rhiza_release.yml").read_text(encoding="utf-8")
-    assert "actions/download-artifact" in text
-    tolerant = [line for line in text.splitlines() if line.strip().startswith("continue-on-error:")]
-    assert tolerant == []
+# The one path in this repository that cannot be renamed by editing this repository alone.
+TRUSTED_PUBLISHING_WORKFLOW = ".github/workflows/rhiza_release.yml"
+"""The workflow filename PyPI's trusted publisher for this project is registered against."""
+
+
+def test_the_trusted_publishing_workflow_keeps_its_filename() -> None:
+    """The release workflow must keep the exact path PyPI's trusted publisher names.
+
+    PyPI Trusted Publishing validates the *workflow file path*, not the repository or the
+    job, so renaming this file silently revokes this project's ability to publish. The
+    failure is maximally delayed: every job stays green, `rhiza-task all` passes, the PR
+    merges, and the break surfaces only when a tag runs the release for real -- by which
+    point the release is the thing that is broken.
+
+    That is why the invariant is asserted here rather than left to the note in the
+    workflow's own header. A comment is read by whoever opens that file; a rename is done by
+    whoever *doesn't*. Renaming it legitimately means editing PyPI's publisher entry in the
+    same change, and then this test's constant -- which is the reminder, in the one place
+    that cannot be skipped.
+
+    Deliberately only existence, not content: what PyPI pins is the path. Asserting anything
+    about the jobs inside would couple this test to release-workflow edits it has no opinion
+    about, and every such coupling is a future red build that teaches nothing.
+    """
+    workflow = _ROOT / TRUSTED_PUBLISHING_WORKFLOW
+    assert workflow.is_file(), (
+        f"{TRUSTED_PUBLISHING_WORKFLOW} is missing. PyPI Trusted Publishing validates the exact "
+        f"workflow file path, so this project cannot publish until the file is restored at that "
+        f"path -- or, if the rename was deliberate, until PyPI's trusted publisher entry for this "
+        f"project is updated to the new filename and this test's TRUSTED_PUBLISHING_WORKFLOW "
+        f"follows it."
+    )

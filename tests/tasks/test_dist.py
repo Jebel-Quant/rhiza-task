@@ -21,7 +21,9 @@ import pytest
 
 from rhiza_task.config import Config
 from rhiza_task.spec import Failed, Skip
-from rhiza_task.tasks import archives
+from rhiza_task.tasks import (
+    archives,
+)
 from rhiza_task.tasks import dist as dist_module
 
 MIT = b"MIT License\n"
@@ -516,3 +518,59 @@ def test_an_sdist_with_two_top_level_folders_fails(project: Path, monkeypatch: p
     """
     with pytest.raises(Failed, match="unpacks to 2 top-level folders, not one"):
         run(project, Build(stray=True), monkeypatch)
+
+
+@pytest.mark.parametrize(
+    ("declaration", "problems"),
+    [('{file = "COPYING"}', 1), ('{text = "see the file"}', 0), ('"LicenseRef-file"', 0)],
+)
+def test_only_the_file_form_of_license_names_a_file(tmp_path: Path, declaration: str, problems: int) -> None:
+    """A licence given as text or as an expression declares no file to look for.
+
+    Args:
+        tmp_path: The project root, without any licence file.
+        declaration: The value of ``license``.
+        problems: How many problems are expected.
+    """
+    (tmp_path / "pyproject.toml").write_text(f"[project]\nlicense = {declaration}\n")
+    assert len(dist_module.declared_license_files(tmp_path)[1]) == problems
+
+
+def test_dist_check_names_the_licence_files_or_none(
+    cfg: Config, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The line is what a reader compares with the project, so it has to hold the real answer.
+
+    Args:
+        cfg: The resolved config.
+        monkeypatch: pytest's patcher.
+        capsys: pytest's output capture.
+    """
+    (cfg.root / "pyproject.toml").write_text("[build-system]\nrequires = []\n")
+    with_licence = dist_module.Artifact("a.tar.gz", "0.1.0", ("LICENSE",), {})
+    without = dist_module.Artifact("a.whl", "0.1.0", (), {})
+    monkeypatch.setattr(dist_module, "read_sdist", lambda *_: with_licence)
+    monkeypatch.setattr(dist_module, "read_wheel", lambda *_a, **_k: without)
+    monkeypatch.setattr(dist_module, "_rebuild", lambda *_: Path("a.whl"))
+    monkeypatch.setattr(dist_module, "check", lambda *_: [])
+
+    def build(*_args: str, **_kwargs: object) -> int:
+        """Leave one archive of each kind.
+
+        Args:
+            *_args: Ignored.
+            **_kwargs: Ignored.
+
+        Returns:
+            Success.
+        """
+        (cfg.root / "dist").mkdir()
+        for name in ("a.tar.gz", "a.whl"):
+            (cfg.root / "dist" / name).touch()
+        return 0
+
+    monkeypatch.setattr(dist_module, "uv", build)
+    dist_module.dist_check(cfg)
+    out = capsys.readouterr().out
+    assert "a.tar.gz: 0.1.0, License-File: LICENSE\n" in out
+    assert "a.whl: 0.1.0, License-File: none\n" in out

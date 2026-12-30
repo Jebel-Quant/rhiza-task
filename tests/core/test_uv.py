@@ -685,3 +685,65 @@ class TestTheSuiteStubsEveryEntryPoint:
         # nothing, so that is the honest default rather than replaying the last answer.
         assert github_tasks.capture("gh", "release", "view", cwd=Path()) == ""
         assert [call.kind for call in recorder.calls] == ["capture", "capture"]
+
+
+def test_capture_asks_for_the_bare_name_when_the_tool_is_not_found(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The process then fails to start, which is what ``capture`` handles.
+
+    Args:
+        tmp_path: Working directory.
+        monkeypatch: pytest's patcher.
+    """
+    seen: list[list[str]] = []
+
+    def absent(argv: list[str], **_kwargs: object) -> None:
+        """Record the vector and report that there is no such program.
+
+        Args:
+            argv: The argument vector.
+            **_kwargs: Ignored.
+
+        Raises:
+            FileNotFoundError: Always.
+        """
+        seen.append(argv)
+        raise FileNotFoundError
+
+    monkeypatch.setattr(uv_module.shutil, "which", lambda _: None)
+    monkeypatch.setattr(uv_module.subprocess, "run", absent)
+    assert uv_module.capture("nope", "x", cwd=tmp_path) == ""
+    assert seen == [["nope", "x"]]
+
+
+def test_a_command_is_echoed_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Before the output when it streams, and with the output when it is grouped.
+
+    Args:
+        tmp_path: Working directory.
+        monkeypatch: pytest's patcher.
+        capsys: pytest's output capture.
+    """
+    monkeypatch.setattr(uv_module.subprocess, "call", lambda *_a, **_k: 0)
+    monkeypatch.setattr(
+        uv_module.subprocess, "run", lambda argv, **_: subprocess.CompletedProcess(argv, 0, stdout="done\n")
+    )
+    for grouped in (False, True):
+        uv_module.uv_run("pytest", cwd=tmp_path, grouped=grouped)
+        assert capsys.readouterr().err.count("run pytest") == 1
+
+
+def test_every_subprocess_call_leaves_status_and_output_to_its_caller() -> None:
+    """``check=True`` would raise what nothing here catches, and uncaptured output reads as None."""
+    calls = [
+        {keyword.arg: ast.unparse(keyword.value) for keyword in node.keywords}
+        for path in Path(uv_module.__file__).parent.rglob("*.py")
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Call) and ast.unparse(node.func) == "subprocess.run"
+    ]
+    assert calls
+    assert {call.get("check") for call in calls} == {"False"}
+    assert all("stdout" in call or call.get("capture_output") in ("True", "capture") for call in calls)

@@ -345,4 +345,4 @@ coverage_fail_under = 100
 
 The floor is raised from the shipped default of 90 because 90 is the *tool's* answer for a
 repository it knows nothing about. At 100 no module can go untested, which is what allows the
-test files here to be grouped by behaviour instead of one per module.
+test files here to differ from one per module.

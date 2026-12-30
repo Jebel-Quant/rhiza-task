@@ -54,7 +54,7 @@ LOAD_BEARING = (
 Named explicitly, because the test above is otherwise satisfied by a repository with no
 examples at all: a module with nothing to run reports ``0 of 0`` and passes. That is the
 same "green gate that measured nothing" failure the ``RHIZA_DOCTEST_FOLDERS`` tests in
-``test_tasks.py`` exist to prevent.
+``test_quality.py`` exist to prevent.
 """
 
 

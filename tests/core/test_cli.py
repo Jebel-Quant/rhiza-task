@@ -12,6 +12,8 @@ import pytest
 from typer.testing import CliRunner
 
 from rhiza_task import cli
+from rhiza_task.config import Config
+from rhiza_task.spec import Skip
 
 runner = CliRunner()
 
@@ -239,7 +241,6 @@ def test_run_reports_each_outcome_and_exits_zero(repo: Path, monkeypatch: pytest
         repo: The throwaway repository.
         monkeypatch: pytest's patcher.
     """
-    from rhiza_task.config import Config
     from rhiza_task.spec import task
 
     @task("t-cli-ok", "succeeds", section="Test")
@@ -264,7 +265,6 @@ def test_run_exits_one_on_failure(repo: Path, monkeypatch: pytest.MonkeyPatch) -
         repo: The throwaway repository.
         monkeypatch: pytest's patcher.
     """
-    from rhiza_task.config import Config
     from rhiza_task.spec import Failed, task
 
     @task("t-cli-bad", "fails", section="Test")
@@ -295,7 +295,6 @@ def test_run_propagates_the_failing_task_s_own_status(repo: Path, monkeypatch: p
         repo: The throwaway repository.
         monkeypatch: pytest's patcher.
     """
-    from rhiza_task.config import Config
     from rhiza_task.spec import Failed, task
 
     @task("t-cli-code", "fails the way pytest fails", section="Test")
@@ -403,7 +402,6 @@ def test_list_never_shows_a_hidden_task(repo: Path, monkeypatch: pytest.MonkeyPa
         repo: The throwaway repository.
         monkeypatch: pytest's patcher.
     """
-    from rhiza_task.config import Config
     from rhiza_task.spec import task
 
     @task("t-cli-hidden", "plumbing", section="Test", hidden=True)
@@ -426,7 +424,6 @@ def test_run_blocked_task_exits_one(repo: Path, monkeypatch: pytest.MonkeyPatch)
         repo: The throwaway repository.
         monkeypatch: pytest's patcher.
     """
-    from rhiza_task.config import Config
     from rhiza_task.spec import Failed, task
 
     @task("t-cli-broken-req", "always fails", section="Test")
@@ -462,7 +459,6 @@ def test_run_skipped_task_exits_zero(repo: Path, monkeypatch: pytest.MonkeyPatch
         repo: The throwaway repository.
         monkeypatch: pytest's patcher.
     """
-    from rhiza_task.config import Config
     from rhiza_task.spec import Guard, task
 
     @task("t-cli-skipped", "skips via guard", section="Test", guards=(Guard("marimo_folder"),))
@@ -486,7 +482,6 @@ def test_run_skipped_under_strict_exits_one(repo: Path, monkeypatch: pytest.Monk
         repo: The throwaway repository.
         monkeypatch: pytest's patcher.
     """
-    from rhiza_task.config import Config
     from rhiza_task.spec import Guard, task
 
     @task("t-cli-strict-skip", "skips via guard", section="Test", guards=(Guard("marimo_folder"),))
@@ -514,7 +509,6 @@ def test_run_propagates_the_failing_tasks_exit_code(repo: Path, monkeypatch: pyt
         repo: The throwaway repository.
         monkeypatch: pytest's patcher.
     """
-    from rhiza_task.config import Config
     from rhiza_task.spec import Failed, task
 
     @task("t-cli-exits-5", "fails with a distinctive code", section="Test")
@@ -590,7 +584,7 @@ def test_a_long_message_stays_on_its_summary_row(tmp_path: Path, monkeypatch: py
         tmp_path: The repository root.
         monkeypatch: pytest's patcher.
     """
-    from rhiza_task.spec import Skip, task
+    from rhiza_task.spec import task
 
     reason = " ".join(["because"] * 40)
 
@@ -706,7 +700,6 @@ def test_run_prints_what_a_gate_measured(repo: Path, monkeypatch: pytest.MonkeyP
         repo: The throwaway repository.
         monkeypatch: pytest's patcher.
     """
-    from rhiza_task.config import Config
     from rhiza_task.spec import Measured, task
 
     @task("t-cli-measures", "reports a count", section="Test")
@@ -755,8 +748,7 @@ def test_the_run_summary_keeps_bracketed_text(repo: Path, monkeypatch: pytest.Mo
         repo: The throwaway repository.
         monkeypatch: pytest's patcher.
     """
-    from rhiza_task.config import Config
-    from rhiza_task.spec import Skip, task
+    from rhiza_task.spec import task
 
     @task("bracketed", "skip naming a table", section="Test")
     def bracketed(cfg: Config) -> None:
@@ -809,3 +801,60 @@ def test_warnings_keep_bracketed_text(
     result = runner.invoke(cli.app, ["list"])
     assert result.exit_code == 0
     assert "[/x]" in result.stderr
+
+
+@pytest.mark.parametrize("args", [[], ["run"]])
+def test_no_arguments_shows_the_help(args: list[str]) -> None:
+    """Rather than an error about what is missing, and without completion options.
+
+    Args:
+        args: The command line.
+    """
+    out = CliRunner().invoke(cli.app, args).output
+    assert "Usage" in out
+    assert "Missing" not in out
+    # The bare word: in CI the help is coloured, and the codes split `--install-completion`.
+    assert "completion" not in out
+
+
+def test_an_invalid_setting_is_quoted_whole_on_one_line(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whatever it holds: rich would read ``[/x]`` as markup and break a long line.
+
+    Args:
+        repo: The repository root.
+        monkeypatch: pytest's patcher.
+    """
+    value = f"[/x]{'long ' * 40}end"
+    monkeypatch.chdir(repo)
+    monkeypatch.setenv("RHIZA_TYPECHECKER", value)
+    result = CliRunner().invoke(cli.app, ["run", "todos"])
+    assert result.exit_code == 2
+    assert result.output.count("\n") == 1
+    assert value in result.output
+
+
+def test_an_unreadable_settings_file_is_a_usage_error(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """One line and status 2, as for an invalid setting, and not a traceback.
+
+    Args:
+        repo: The repository root.
+        monkeypatch: pytest's patcher.
+    """
+
+    def refuse(*_args: object, **_kwargs: object) -> Config:
+        """Fail as reading a file without permission does.
+
+        Args:
+            *_args: Ignored.
+            **_kwargs: Ignored.
+
+        Raises:
+            PermissionError: Always.
+        """
+        raise PermissionError(13, "Permission denied", "pyproject.toml")
+
+    monkeypatch.chdir(repo)
+    monkeypatch.setattr(cli.Config, "load", refuse)
+    result = CliRunner().invoke(cli.app, ["run", "todos"])
+    assert result.exit_code == 2
+    assert "Permission denied: 'pyproject.toml'" in result.output

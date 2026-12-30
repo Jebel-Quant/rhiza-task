@@ -414,3 +414,20 @@ class TestUpdateGuards:
         from rhiza_task.spec import REGISTRY
 
         assert not any(guard.tool for guard in REGISTRY["update"].guards)
+
+
+def test_update_names_what_it_synced_to(
+    cfg: Config, recorder: Recorder, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """With no ref asked for, the commit message says so rather than ending in nothing.
+
+    Args:
+        cfg: The resolved config.
+        recorder: The uv recorder.
+        monkeypatch: pytest's patcher.
+        capsys: pytest's output capture.
+    """
+    monkeypatch.setattr(template, "_ensure_scripts", lambda _: cfg.root)
+    template.update(cfg)
+    assert "apply rhiza sync the pinned ref" in capsys.readouterr().out
+    assert [call.kwargs["check"] for call in recorder.calls] == [False, True]
