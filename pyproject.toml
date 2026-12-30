@@ -132,6 +132,11 @@ raw-options = { version_scheme = "no-guess-dev" }
 # every job builds a fresh environment.
 [tool.uv]
 cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
+# What `uv build` and `uv sync` build this package with (#480). `[build-system]` names the two
+# without a version, so a release was built by whatever was newest that day. The pin is here and
+# not there because uv applies it only in this repository: building from the sdist elsewhere
+# stays free to use another version.
+build-constraint-dependencies = ["hatchling==1.33.0", "hatch-vcs==0.5.0"]
 
 # bump-my-version no longer writes this project's version -- hatch-vcs derives it from the
 # tag. What is left is the three entries below, which rewrite the `rhiza-task@X.Y.Z` pins in

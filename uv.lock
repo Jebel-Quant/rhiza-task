@@ -2,6 +2,12 @@ version = 1
 revision = 5
 requires-python = ">=3.11.4"
 
+[manifest]
+build-constraints = [
+    { name = "hatch-vcs", specifier = "==0.5.0" },
+    { name = "hatchling", specifier = "==1.33.0" },
+]
+
 [[package]]
 name = "annotated-doc"
 version = "0.0.5"

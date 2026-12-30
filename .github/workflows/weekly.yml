@@ -30,6 +30,10 @@ jobs:
   # declares, this one resolves the ceiling nobody has seen yet. Between them, both ends
   # of each requirement's range are actually tested -- and a break here is upstream's
   # release, not a commit, which is why it runs on a schedule rather than on push.
+  #
+  # Except pytest and pytest-cov: `rhiza-task test` runs the versions this package pins,
+  # whatever is resolved here, so their newest releases are tried by Dependabot's pull
+  # requests against tasks/testtools/requirements.txt instead.
   dep-compat:
     name: latest compatible dependencies
     runs-on: ubuntu-latest

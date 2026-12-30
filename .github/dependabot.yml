@@ -143,6 +143,10 @@ updates:
 #   * The tools a workflow starts with `uvx`, besides ruff: radon and mypy in ci.yml,
 #     git-cliff and cyclonedx-bom in rhiza_release.yml. No ecosystem reads a version out of a `run:` line.
 #     radon and mypy must equal the defaults above, which tests/test_safeguards.py checks.
+#   * `packaging` in rhiza_release.yml, which `uv run --with` provisions twice, for the same
+#     reason. Bump both together.
+#   * `hatchling` and `hatch-vcs`, in `build-constraint-dependencies` in pyproject.toml. They
+#     build what is published, so look at the wheel when bumping them, and run `uv lock` (#480).
 #   * `JOSS_IMAGE` in src/rhiza_task/tasks/paper.py, the inara image `joss` runs. The
 #     `docker` ecosystem reads Dockerfiles and compose files, not a string in Python, and
 #     the reason it is pinned at all is the tectonic one: the image decides what the PDF

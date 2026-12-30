@@ -364,9 +364,9 @@ class TestTestLowest:
 
     def test_dependabot_watches_the_pins(self) -> None:
         """The requirements file exists for dependabot, so a moved file must move there too."""
-        root = Path(__file__).parents[1]
+        root = Path(__file__).resolve().parents[1]
         config = (root / ".github" / "dependabot.yml").read_text(encoding="utf-8")
-        folder = python.TEST_TOOLS_FILE.parent.relative_to(root).as_posix()
+        folder = python.TEST_TOOLS_FILE.resolve().parent.relative_to(root).as_posix()
         assert f"package-ecosystem: pip\n    directory: /{folder}\n" in config
 
     def test_every_injected_package_carries_a_floor(self) -> None:
