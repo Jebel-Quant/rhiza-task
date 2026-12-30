@@ -86,6 +86,9 @@ the file, and exits 2. That catches a misspelled threshold, which would otherwis
 default in force on a green run. The environment and `.rhiza/.env` are not checked, because
 both carry names that belong to other tools.
 
+So is a file that is not saved as UTF-8, `.rhiza/.env` included, and a `tool.rhiza-task` that is
+not a table, such as `rhiza-task = "strict"` under `[tool]`.
+
 A *value* of the wrong type is an error in every layer, and the message names the setting. In
 TOML that means quoting text and not quoting numbers: `python_version = "3.13"`, but
 `coverage_fail_under = 95`. In the environment and `.rhiza/.env` everything is text, so the
@@ -227,7 +230,7 @@ not a property of the repository:
 | setting | default | what |
 |---|---|---|
 | `mkdocs_extra_packages` | `("mkdocstrings[python]",)` | provisioned into the zensical build |
-| `zensical_version` | `>=0.0.36` | the book builder |
+| `zensical_version` | `==0.1.8` | the book builder |
 | `paper_folder` | `docs/paper` | the LaTeX root |
 | `presentation_file` | `PRESENTATION.md` | the Marp source, relative to the repository root; the slides are written beside it |
 | `marp_package` | `@marp-team/marp-cli` | unpinned, as `npm install -g` was; set `@marp-team/marp-cli@4.2.3` to pin |

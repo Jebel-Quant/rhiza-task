@@ -655,8 +655,11 @@ def deps(cfg: Config) -> None:
     uv_run("deptry", *folders, *ignores, cwd=cfg.root, withs=(f"deptry{cfg.deptry_version}",))
 
 
-CYCLONEDX_PY = "cyclonedx-bom>=7,<8"
-"""The package that provides ``cyclonedx-py``, bounded to the major the flags below are written for."""
+CYCLONEDX_PY = "cyclonedx-bom==7.6.0"
+"""The package that provides ``cyclonedx-py``, of the major the flags below are written for.
+
+Exact since #484, so that one ``rhiza-task`` version writes one kind of SBOM.
+"""
 
 SBOM_FILE = "sbom.cdx.json"
 """Where ``sbom`` writes, in every layer -- so a release attaches one path whatever the language."""

@@ -137,6 +137,10 @@ updates:
 #   * The `<tool>_version` defaults in src/rhiza_task/config.py: ty, mypy, bandit, deptry,
 #     interrogate, pip-licenses, radon and semgrep. No ecosystem reads a version out of a
 #     dataclass default, and each decides a gate's verdict, so a bump is a deliberate edit.
+#     zensical is there too, and decides what the book looks like (#484).
+#   * `genbadge` in src/rhiza_task/tasks/book.py and `cyclonedx-bom` (`CYCLONEDX_PY`) in
+#     src/rhiza_task/tasks/python.py, for the same reason. The second must equal the version
+#     in rhiza_release.yml, which tests/test_safeguards.py checks.
 #   * `CARGO_BINSTALL` and `CARGO_TOOLS` in src/rhiza_task/tasks/rust.py, the cargo subcommands
 #     the Rust gates run. No ecosystem reads a version out of a Python tuple. rust-layer
 #     installs exactly these, so a bump is exercised on its own pull request (#463).

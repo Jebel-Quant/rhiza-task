@@ -87,7 +87,7 @@ def book(cfg: Config) -> None:
     if coverage.is_file():
         # The book is worth having without its badge, so a failure warns and does not fail (#436).
         code = uvx(
-            "genbadge[coverage]",
+            "genbadge[coverage]==1.1.3",
             "coverage",
             "-i",
             str(coverage),

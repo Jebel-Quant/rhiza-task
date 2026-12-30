@@ -156,6 +156,44 @@ def test_unparseable_settings_file_names_itself(tmp_path: Path) -> None:
         Config.load(root=tmp_path)
 
 
+@pytest.mark.parametrize("name", ["rhiza.toml", "pyproject.toml", "Cargo.toml", ".rhiza/.env"])
+def test_a_settings_file_that_is_not_utf8_names_itself(tmp_path: Path, name: str) -> None:
+    """Python's own message names a byte and not the file (#485).
+
+    Args:
+        tmp_path: The repository root.
+        name: The settings file.
+    """
+    (tmp_path / ".rhiza").mkdir()
+    (tmp_path / name).write_bytes('source_folder = "Jürgen"\n'.encode("cp1252"))
+    with pytest.raises(ValueError, match=rf"^{re.escape(Path(name).name)} is not valid UTF-8"):
+        Config.load(root=tmp_path)
+
+
+@pytest.mark.parametrize("name", ["rhiza.toml", "pyproject.toml", "Cargo.toml"])
+@pytest.mark.parametrize(
+    ("text", "what"),
+    [
+        ("tool = 1\n", "tool"),
+        ('[tool]\nrhiza-task = "strict"\n', "tool.rhiza-task"),
+        ("[tool]\nrhiza-task = false\n", "tool.rhiza-task"),
+        ("[[tool.rhiza-task]]\nstrict = true\n", "tool.rhiza-task"),
+    ],
+)
+def test_a_settings_table_that_is_not_a_table_is_rejected(tmp_path: Path, name: str, text: str, what: str) -> None:
+    """The first was a traceback, and the others were ignored without a word (#485).
+
+    Args:
+        tmp_path: The repository root.
+        name: The settings file.
+        text: What it holds.
+        what: The key the message names.
+    """
+    (tmp_path / name).write_text(text)
+    with pytest.raises(ValueError, match=rf"^{re.escape(what)} in {re.escape(name)} must be a table$"):
+        Config.load(root=tmp_path)
+
+
 @pytest.mark.parametrize(
     ("name", "header"),
     [
@@ -866,22 +904,6 @@ def test_a_list_valued_override_is_tupled(tmp_path: Path) -> None:
     cfg = Config(root=tmp_path, license_fail_on=["GPL", "AGPL"], deptry_ignore=["DEP002"])
     assert cfg.license_fail_on == ("GPL", "AGPL")
     assert cfg.deptry_ignore == ("DEP002",)
-
-
-def test_a_settings_table_that_is_not_a_table_is_ignored(tmp_path: Path) -> None:
-    """``rhiza-task = "..."`` is a typo, not a settings table, and must not crash the load.
-
-    The readers select ``tool.rhiza-task`` out of the parsed document, and nothing
-    guarantees what they find is a table. Falling back to no settings keeps a misplaced
-    key from taking every gate down with it.
-
-    Args:
-        tmp_path: pytest's temporary directory.
-    """
-    (tmp_path / "pyproject.toml").write_text('[project]\nname = "demo"\n\n[tool]\nrhiza-task = "oops"\n')
-    cfg = Config.load(root=tmp_path)
-    assert cfg.coverage_fail_under == 90
-    assert cfg.source_folder == "src"
 
 
 def test_deploy_pages_defaults_on_and_is_settable_from_every_layer(

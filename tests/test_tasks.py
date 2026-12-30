@@ -1250,7 +1250,7 @@ class TestBook:
         (cfg.root / "_tests").mkdir()
         (cfg.root / "_tests" / "coverage.xml").write_text("<coverage/>")
         book_tasks.book(cfg)
-        assert "genbadge[coverage]" in recorder.tools()
+        assert "genbadge[coverage]==1.1.3" in recorder.tools()
 
 
 class TestBookNav:

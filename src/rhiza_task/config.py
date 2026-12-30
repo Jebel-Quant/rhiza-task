@@ -341,7 +341,9 @@ class Config:
     # Unpinned, because `npm install -g @marp-team/marp-cli` was too: presentation.mk
     # installed whatever latest resolved to. Set it to `@marp-team/marp-cli@4.2.3` to pin.
     marp_package: str = "@marp-team/marp-cli"
-    zensical_version: str = ">=0.0.36"
+    # Pinned like the gates' tools above: it decides what the published book looks like, and
+    # before 1.0 any release may change that or stop the build (#484).
+    zensical_version: str = "==0.1.8"
     uv_sync_args: tuple[str, ...] = ("--all-extras", "--all-groups")
     ci_os_matrix: tuple[str, ...] = DEFAULT_CI_OS_MATRIX
 

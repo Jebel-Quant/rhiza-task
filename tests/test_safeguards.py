@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from rhiza_task.config import Config
+from rhiza_task.tasks.python import CYCLONEDX_PY
 
 ROOT = Path(__file__).resolve().parents[1]
 CI = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
@@ -180,6 +181,8 @@ def test_a_tool_pinned_in_two_places_has_one_version() -> None:
     assert cfg.bandit_version == f"=={revisions['bandit']}"
     assert set(re.findall(r"uvx radon@([\d.]+)", CI)) == {cfg.radon_version.removeprefix("==")}
     assert set(re.findall(r" mypy@([\d.]+)", CI)) == {cfg.mypy_version.removeprefix("==")}
+    release = (ROOT / ".github" / "workflows" / "rhiza_release.yml").read_text(encoding="utf-8")
+    assert set(re.findall(r"--from (cyclonedx-bom\S+)", release)) == {CYCLONEDX_PY}
 
 
 def test_every_workflow_uses_one_uv() -> None:
