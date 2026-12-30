@@ -1,5 +1,62 @@
 # Changelog
 
+## [1.21.0] - 2026-12-30
+
+> ⚠️ **Upgrade note.** Several gates reject what used to pass -- the check working, not a
+> regression. Go `coverage` fails when it cannot read a total, where it warned and passed.
+> `test`, `coverage` and `test-minimal`, and Rust `coverage`, skip when their report cannot be
+> read, so they fail under `--strict`. `doctor` needs uv 0.9.0, because `test-lowest` or
+> `test-minimal` can change or leave a `uv.lock` on versions before it. And a settings file in
+> which `tool.rhiza-task` is not a table is an error, where it used to be ignored.
+>
+> More tools are pinned, so a gate can also give a different verdict once. `test` and `coverage`
+> run pytest and its plugins at exact versions, whatever the project locks. `cargo-tools`
+> replaces other versions in your own cargo folder, and `go-tools` those in `bin/`, where it
+> fails on a file that go did not build. go-licenses moves to v2, with a newer licence
+> classifier. zensical, genbadge and cyclonedx-bom are exact too; `zensical-version` still
+> chooses another. To defer all of it, pin `rhiza-task<1.21`.
+
+### 🚀 Features
+
+- Let dependabot raise the Go tool versions (#453)
+- Move go-licenses to v2.0.1, which drops go-git.v4 (#462) (#468)
+- Fail Go coverage when the floor cannot be checked (#465) (#471)
+- Pin the cargo tools the Rust gates install (#463) (#472)
+- Pin pytest and its plugins for the test gate (#467) (#473)
+- Replace Go tools in bin/ whose version differs from the pin (#474) (#477)
+- Pin zensical, genbadge and cyclonedx-bom, and reject broken settings files (#484, #485) (#486)
+- Require uv 0.9.0 in doctor and test it in CI, and fix three comments (#487, #488) (#489)
+- Fail on a report nobody can read, and add tests for what quality reviews kept finding (#490)
+
+### 🐛 Bug Fixes
+
+- Report a tool that cannot be started in one line, and correct six comments (#491, #492) (#493)
+
+### 📚 Documentation
+
+- Correct five statements that no longer match the code (#456) (#459)
+- Correct four lines on outcomes, C-ranked blocks and job time limits (#464) (#469)
+- Correct two notes that say only benchmark pins its tools (#475) (#478)
+
+### 🚜 Refactor
+
+- Split the nav check and the archive readers out of book and dist (#458) (#461)
+- Move the settings readers out of config into their own module (#476) (#479)
+
+### 🧪 Testing
+
+- Check what quality reviews find by reading, and record the public API (#494)
+
+### ⚙️ Miscellaneous Tasks
+
+- Set a timeout on every job (#457) (#460)
+- Pass UV_EXTRA_INDEX_URL through env in the release workflow (#466) (#470)
+
+### 💼 Other
+
+- Bump typer from 0.29.5 to 0.30.1 in the python group (#454)
+- Pin the release tools, and fix three comments and two tests (#480, #481, #482) (#483)
+
 ## [1.20.0] - 2026-12-29
 
 > ⚠️ **Upgrade note.** This release needs Python 3.11.4 and typer 0.16. Several gates also reject
