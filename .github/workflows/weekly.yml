@@ -137,7 +137,7 @@ jobs:
 
   # Which checks a pull request has to pass is a repository setting, so no pull request shows it
   # changing, and a new CI job is not required until somebody adds it (#445, #455).
-  # tests/test_workflows.py holds the list to ci.yml's jobs; this holds GitHub to the list.
+  # tests/repo/test_workflows.py holds the list to ci.yml's jobs; this holds GitHub to the list.
   required-checks:
     name: the required checks are the listed ones
     runs-on: ubuntu-latest

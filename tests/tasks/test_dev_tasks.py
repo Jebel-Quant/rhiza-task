@@ -16,7 +16,7 @@ from rhiza_task.tasks import doctor as doctor_module
 from rhiza_task.tasks import quality
 from rhiza_task.tasks import setup as setup_tasks
 
-from .conftest import Recorder
+from ..conftest import Recorder
 
 
 class TestDoctor:

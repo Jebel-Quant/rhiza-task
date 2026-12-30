@@ -22,7 +22,7 @@ from rhiza_task.config import Config
 from rhiza_task.tasks.doctor import TOOLS
 from rhiza_task.tasks.python import CYCLONEDX_PY
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 CI = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
 HOOKS = (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
 MANIFEST = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))

@@ -22,7 +22,7 @@ from rhiza_task.config import Config
 from rhiza_task.runner import Status
 from rhiza_task.spec import REGISTRY
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 DOCS = sorted((ROOT / "docs").glob("*.md"))
 PAGES = [*DOCS, ROOT / "README.md", ROOT / "CONTRIBUTING.md"]
 

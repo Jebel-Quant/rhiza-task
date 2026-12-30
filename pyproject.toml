@@ -118,7 +118,7 @@ packages = ["src/rhiza_task"]
 #
 # One thing this cannot do for itself: a clone with no tags derives 0.1.dev1+g<sha>, so any
 # job that builds a distribution needs the full history. `fetch-depth: 0` in
-# rhiza_release.yml, asserted by tests/test_version_source.py.
+# rhiza_release.yml, asserted by tests/repo/test_version_source.py.
 [tool.hatch.version]
 source = "vcs"
 raw-options = { version_scheme = "no-guess-dev" }

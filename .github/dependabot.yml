@@ -126,7 +126,7 @@ updates:
 #     release built on another is a resolver difference nothing would catch.
 #   * `uv==0.9.0` in ci.yml's `minimum-uv` job, the oldest uv `doctor` accepts. Not a pin to
 #     keep current: raise it only when a task needs a newer uv, together with `TOOLS` in
-#     src/rhiza_task/tasks/doctor.py, which tests/test_safeguards.py compares (#487).
+#     src/rhiza_task/tasks/doctor.py, which tests/repo/test_safeguards.py compares (#487).
 #   * `VERSION` and `SHA256` in .github/actions/setup-tectonic/action.yml, which pin the
 #     paper engine as a release tarball plus its digest. There is no ecosystem that reads a
 #     version out of a shell variable, and the pin is not only supply chain: a typesetting
@@ -143,13 +143,13 @@ updates:
 #     zensical is there too, and decides what the book looks like (#484).
 #   * `genbadge` in src/rhiza_task/tasks/book.py and `cyclonedx-bom` (`CYCLONEDX_PY`) in
 #     src/rhiza_task/tasks/python.py, for the same reason. The second must equal the version
-#     in rhiza_release.yml, which tests/test_safeguards.py checks.
+#     in rhiza_release.yml, which tests/repo/test_safeguards.py checks.
 #   * `CARGO_BINSTALL` and `CARGO_TOOLS` in src/rhiza_task/tasks/rust.py, the cargo subcommands
 #     the Rust gates run. No ecosystem reads a version out of a Python tuple. rust-layer
 #     installs exactly these, so a bump is exercised on its own pull request (#463).
 #   * The tools a workflow starts with `uvx`, besides ruff: radon and mypy in ci.yml,
 #     git-cliff and cyclonedx-bom in rhiza_release.yml. No ecosystem reads a version out of a `run:` line.
-#     radon and mypy must equal the defaults above, which tests/test_safeguards.py checks.
+#     radon and mypy must equal the defaults above, which tests/repo/test_safeguards.py checks.
 #   * `packaging` in rhiza_release.yml, which `uv run --with` provisions twice, for the same
 #     reason. Bump both together.
 #   * `hatchling` and `hatch-vcs`, in `build-constraint-dependencies` in pyproject.toml. They

@@ -1,6 +1,6 @@
 # The checks a pull request to `main` has to pass, one per line: every job of ci.yml.
 #
-# Adding a job, or a value to a matrix, means adding it here, which tests/test_workflows.py asks
+# Adding a job, or a value to a matrix, means adding it here, which tests/repo/test_workflows.py asks
 # for, and to the `main` ruleset in the repository settings, which weekly.yml compares with this.
 bundle tasks against a real toolchain
 cargo tasks against a real toolchain

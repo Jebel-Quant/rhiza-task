@@ -61,20 +61,24 @@ to remember:
 | `ruff` clean, formatted; markdown, shell and workflows linted | `rhiza-task fmt` |
 | `ty` **and** `mypy --strict` clean | `rhiza-task typecheck` |
 | Every fenced example under `docs/` parses, and `pycon` examples match their output | `rhiza-task docs-examples` |
-| Every task has a real run in `integration/cases.toml`, or an entry saying where else it runs or why it cannot | `tests/test_integration_cases.py`, under `rhiza-task test` |
-| The docs name real tasks, settings, defaults, modules and minimum versions | `tests/test_docs_match_code.py`, under `rhiza-task test` |
-| The limits above, the tool pins and the CI steps are not loosened by accident | `tests/test_safeguards.py`, under `rhiza-task test` |
+| Every task has a real run in `integration/cases.toml`, or an entry saying where else it runs or why it cannot | `tests/repo/test_integration_cases.py`, under `rhiza-task test` |
+| The docs name real tasks, settings, defaults, modules and minimum versions | `tests/repo/test_docs_match_code.py`, under `rhiza-task test` |
+| The limits above, the tool pins and the CI steps are not loosened by accident | `tests/repo/test_safeguards.py`, under `rhiza-task test` |
 | A test fails when an operator on a changed line of `src/` is wrong | `.github/scripts/mutation_check.py`, in CI |
-| Functions and modules stay short, the public names are the recorded ones, and names in comments and pages exist | `tests/test_quality_review.py`, under `rhiza-task test` |
+| Functions and modules stay short, the public names are the recorded ones, and names in comments and pages exist | `tests/repo/test_quality_review.py`, under `rhiza-task test` |
 | No module holds 6 blocks of complexity 6 or more | `.github/scripts/accumulation_ceiling.py`, in CI |
 | A wrong setting ends in one line that names it | `tests/test_broken_settings.py`, under `rhiza-task test` |
-| Every CI job is on the list of required checks | `tests/test_workflows.py`, and `weekly.yml` for the setting on GitHub |
-| Every task ends in a message, not a traceback, when its tool is missing, cannot be started, fails or writes nonsense | `tests/test_every_task.py`, under `rhiza-task test` |
-| Workflows pin actions to a commit, give every job a time limit, tolerate no failure and paste no outside text into a script | `tests/test_workflows.py`, under `rhiza-task test` |
+| Every CI job is on the list of required checks | `tests/repo/test_workflows.py`, and `weekly.yml` for the setting on GitHub |
+| Every task ends in a message, not a traceback, when its tool is missing, cannot be started, fails or writes nonsense | `tests/tasks/test_every_task.py`, under `rhiza-task test` |
+| Workflows pin actions to a commit, give every job a time limit, tolerate no failure and paste no outside text into a script | `tests/repo/test_workflows.py`, under `rhiza-task test` |
 
 The coverage floor is load-bearing rather than decorative: it is what justifies the
 test-layout opt-out in `pyproject.toml`, so **lowering it invalidates that opt-out**. The
 two move together or neither moves.
+
+A new test goes in the folder for what it is about: `tests/` for the modules directly below
+`src/rhiza_task`, `tests/tasks/` for the task modules, `tests/scripts/` for the CI scripts, and
+`tests/repo/` for this repository's own workflows, pages and limits.
 
 ## Invariants to know before you start
 
@@ -89,7 +93,7 @@ settings  →  config, spec  →  uv  →  tasks/*  →  runner  →  cli
 
 A lower layer never imports an upper one, there are no cycles, `src/` has no function-local
 (deferred) imports, and no underscore-prefixed name crosses a module boundary in `src/` or
-`tests/`. `tests/test_layering.py` checks all four in every `rhiza-task test` run, by reading
+`tests/`. `tests/repo/test_layering.py` checks all four in every `rhiza-task test` run, by reading
 the syntax tree rather than matching text.
 
 **No test runs `uv`, or any other tool.** Every test patches `rhiza_task.uv`'s entry points

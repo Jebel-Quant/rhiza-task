@@ -27,12 +27,12 @@ from rhiza_task import cli
 from rhiza_task.config import Config
 from rhiza_task.spec import REGISTRY
 
-from .conftest import task_modules
+from ..conftest import task_modules
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SOURCES = sorted((ROOT / "src").rglob("*.py"))
 SCRIPTS = sorted((ROOT / ".github" / "scripts").glob("*.py"))
-TESTS = sorted((ROOT / "tests").glob("*.py"))
+TESTS = sorted((ROOT / "tests").rglob("*.py"))
 WORKFLOWS = sorted((ROOT / ".github").rglob("*.yml"))
 PAGES = [*sorted((ROOT / "docs").glob("*.md")), *(ROOT / f"{name}.md" for name in ("README", "CLAUDE", "CONTRIBUTING"))]
 
@@ -53,7 +53,7 @@ PACKAGE_MODULES = [
     ".".join(path.relative_to(ROOT / "src").with_suffix("").parts) for path in SOURCES if path.stem[0] != "_"
 ]
 PUBLIC_MODULES = ("spec", "uv", "config", "runner", "cli")
-PUBLIC_API = ROOT / "tests" / "public_api.txt"
+PUBLIC_API = Path(__file__).with_name("public_api.txt")
 
 ELSEWHERE = {
     ".github/actions/release-publish/action.yml",  # the template's
@@ -235,7 +235,7 @@ def test_the_public_api_is_the_recorded_one() -> None:
     """Removing or renaming any of it breaks a consumer, and no gate would say so.
 
     ``gone`` is a breaking change: ``feat!:`` and a major version. ``new`` is a promise from now
-    on. Either way, edit ``tests/public_api.txt`` in the same commit.
+    on. Either way, edit ``tests/repo/public_api.txt`` in the same commit.
     """
     recorded, actual = set(PUBLIC_API.read_text(encoding="utf-8").splitlines()), public_api()
     assert {"gone": sorted(recorded - actual), "new": sorted(actual - recorded)} == {"gone": [], "new": []}

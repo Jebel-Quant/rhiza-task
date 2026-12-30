@@ -29,7 +29,7 @@ from rhiza_task.tasks import lfs as lfs_tasks
 from rhiza_task.tasks import paper as paper_tasks
 from rhiza_task.tasks import presentation as presentation_tasks
 
-from .conftest import Recorder
+from ..conftest import Recorder
 
 FRAGMENT_TARGETS = {
     "github.mk": ("view-prs", "view-issues", "failed-workflows", "workflow-status", "latest-release", "whoami"),

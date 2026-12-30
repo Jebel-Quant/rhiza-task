@@ -16,7 +16,7 @@ from rhiza_task.spec import Failed, Skip, lookup
 from rhiza_task.tasks import fences as fence_checker
 from rhiza_task.tasks import quality
 
-from .conftest import Recorder
+from ..conftest import Recorder
 
 
 class TestDocsExamples:
