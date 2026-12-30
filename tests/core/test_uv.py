@@ -13,7 +13,6 @@ from pathlib import Path
 
 import pytest
 
-import rhiza_task
 from rhiza_task import uv as uv_module
 from rhiza_task.spec import Failed
 from rhiza_task.tasks import github as github_tasks
