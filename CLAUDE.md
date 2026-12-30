@@ -424,10 +424,10 @@ needs a reader. In `docs/paper/paper.tex` only the table of limits is compared, 
 `[tool.rhiza-task] coverage_fail_under = 100` in `pyproject.toml`. `rhiza-task test` and
 `rhiza-task coverage` both fail below it.
 
-It is not a vanity number — **it is what justifies the test-layout opt-out.** The suite is
-organised by *behaviour*, not as a 1:1 mirror of `src/`: `test_tasks.py`,
-`test_bundle_tasks.py`, `test_dev_tasks.py` and `test_language_layers.py` cover the
-task modules as groups. `[tool.check_test_layout] enforce = false` declares that, and its
+It is not a vanity number — **it is what justifies the test-layout opt-out.** The
+folders follow `src/`, and most files one module of it, but not all: `test_layers.py`,
+`test_bundles.py` and `test_every_task.py` cover what several task modules share, and
+`tests/repo/` covers no module at all. `[tool.check_test_layout] enforce = false` declares that, and its
 required `reason` argues that per-module coverage is guaranteed by the floor instead.
 
 **So lowering the floor invalidates the opt-out.** The two move together, or neither moves.

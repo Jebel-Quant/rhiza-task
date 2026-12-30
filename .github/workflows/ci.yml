@@ -594,7 +594,7 @@ jobs:
   # .github/ against the registry showed where else it applied: docker, presentation, marimo,
   # lfs and the GitHub helpers -- around eighteen shipped vectors -- had no real execution
   # anywhere, in the families a consumer reaches for after the core gates. This job is that
-  # gap closed. `bundle` is the suite's own word for them, from tests/tasks/test_bundle_tasks.py.
+  # gap closed. `bundle` is the suite's own word for them, from tests/tasks/test_bundles.py.
   #
   # One job rather than five, unlike the language layers: those are separate because each
   # needs a different toolchain installed, whereas docker, node, git-lfs and gh are all

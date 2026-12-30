@@ -273,11 +273,10 @@ typechecker = "both"
 # `mypy` step in `gates`.
 extra-source-folders = [".github/scripts"]
 
-# The suite is organised by *behaviour*, not as a 1:1 mirror of `src/`: `test_tasks.py`,
-# `test_bundle_tasks.py`, `test_dev_tasks.py` and `test_language_layers.py` cover the
-# task modules as groups, because what is worth asserting about them is the shape they
-# share -- a guard, a provision, an argument vector -- and a per-module test file would be
-# one test copied per module. Undeclared, `check_test_layout.py` reads that as missing
+# The folders under `tests/` follow `src/`, and most files one module of it, but the suite is
+# not a 1:1 mirror: `test_layers.py`, `test_bundles.py` and `test_every_task.py` cover what
+# several task modules share, because a file for each would be one test copied per module, and
+# `tests/repo/` covers this repository rather than a module. Undeclared, `check_test_layout.py` reads that as missing
 # mirrors and orphans, and reports disorder where there is a decision.
 #
 # `enforce = false` requires a non-empty `reason` precisely so the opt-out cannot be a
@@ -295,4 +294,4 @@ extra-source-folders = [".github/scripts"]
 # value: whatever the floor becomes, write it bare in here.
 [tool.check_test_layout]
 enforce = false
-reason = "Tests are grouped by behaviour, not mirrored 1:1 -- the task modules share one shape and are covered as groups. Per-module coverage is guaranteed instead by the coverage_fail_under floor of 100 in [tool.rhiza-task]: at that floor no module a missing test file would have covered can go unexercised."
+reason = "Tests follow the package's folders but are not mirrored 1:1 -- what several task modules share is covered once, and tests/repo covers no module. Per-module coverage is guaranteed instead by the coverage_fail_under floor of 100 in [tool.rhiza-task]: at that floor no module a missing test file would have covered can go unexercised."

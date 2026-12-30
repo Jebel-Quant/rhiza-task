@@ -427,3 +427,17 @@ def test_an_unwritable_output_fails(cfg: Config, monkeypatch: pytest.MonkeyPatch
     monkeypatch.setenv("GITHUB_OUTPUT", str(cfg.root))
     with pytest.raises(Failed, match=release.MALFORMED):
         release.validate_artifact_url_task(cfg)
+
+
+@pytest.mark.parametrize(("length", "valid"), [(253, True), (254, False)])
+def test_a_host_name_may_have_253_characters(length: int, valid: bool) -> None:
+    """The limit DNS sets, on both sides of it.
+
+    Args:
+        length: The length of the name.
+        valid: Whether it is accepted.
+    """
+    host = ".".join(["a" * 49] * 6)[: length - 4] + ".com"
+    assert len(host) == length
+    assert release._valid_hostname(host) is valid
+    assert release.valid_endpoint(f"https://{host}/") is valid

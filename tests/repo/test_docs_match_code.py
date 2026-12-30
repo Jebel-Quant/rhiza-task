@@ -3,7 +3,7 @@
 ``docs-examples`` asks whether an example parses and ``links`` whether a file exists. Neither
 compares a page with the package, so a renamed task or a changed default left the page reading
 perfectly and wrong, and each one was found by a person reading it (#443). These tests make
-the comparison. ``test_readme_tasks.py`` does the same for the README's task table.
+the comparison.
 """
 
 from __future__ import annotations
@@ -232,3 +232,31 @@ def test_the_command_reader_sees_each_spelling(text: str, found: list[str]) -> N
         found: The task names in it.
     """
     assert commands(text) == found
+
+
+def documented_tasks() -> dict[str, set[str]]:
+    """Read the ``section | tasks`` table out of the README.
+
+    Returns:
+        The backticked task names in each row, by the section the row is for.
+    """
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    table = text.split("| section | tasks |", 1)[1].split("\n\n", 1)[0]
+    rows = re.findall(r"^\| ([^|`]+) \| (.+) \|$", table, flags=re.MULTILINE)
+    return {section: set(re.findall(r"`([^`]+)`", tasks)) for section, tasks in rows}
+
+
+@pytest.mark.usefixtures("registered")
+def test_every_task_is_in_its_sections_readme_row() -> None:
+    """A registered, non-hidden task missing from its section's row fails, and is named.
+
+    Row by row, because one name can belong to several sections: ``complexity`` was in the Quality
+    row and missing from Rust's and Go's, which a search of the page would have passed (#290).
+    """
+    documented = documented_tasks()
+    missing = sorted(
+        f"{spec.section}: {spec.name}"
+        for spec in REGISTRY.values()
+        if not spec.hidden and spec.name not in documented.get(spec.section, set())
+    )
+    assert not missing, f"README.md's task table is missing {missing}"
