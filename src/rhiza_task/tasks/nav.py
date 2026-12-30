@@ -76,12 +76,9 @@ def _nav_targets(text: str) -> list[str]:
     return targets
 
 
-# Split out from the loop above rather than inlined, which is the opposite of the choice the
-# four C-ranked blocks elsewhere in this package defend -- and for the opposite reason. Those
-# keep a flat shape because decomposing them would cost the reader something real: the order
-# the guards fire in, or the one-branch-per-setting correspondence. Here there is no ordering
-# to protect. One line's grammar and the block's extent are genuinely separate questions, and
-# inlining both put the function at C (12) for no gain.
+# Split out from the loop above rather than inlined. One line's grammar and the block's extent
+# are genuinely separate questions, there is no ordering between them to protect, and inlining
+# both put the function at C (12) for no gain.
 def _nav_target(item: str) -> str | None:
     """Return the file target a single nav list item names, if it names one.
 
