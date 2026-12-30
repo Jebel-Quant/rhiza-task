@@ -400,7 +400,7 @@ The rest came from asking what could get worse without a build failing (#445):
   are as strict as they were. A gate stays green when its own setting is loosened, so
   **loosening one means changing the expected value here in the same commit, and saying why.**
 - `tests/test_every_task.py`: every registered task ends in a message, never a traceback, when
-  its tool is missing, fails, or succeeds and writes nothing or nonsense, and a gate that counts
+  its tool is missing, cannot be started, fails, or succeeds and writes nothing or nonsense, and a gate that counts
   from a report does not end `ok` when that report is nonsense. A new task gets all of it without
   being added. It is the one test file that runs the real `uv.py`, over a stand-in for
   `subprocess`, and it also fails for a tool that is provisioned without a version.
@@ -408,6 +408,12 @@ The rest came from asking what could get worse without a build failing (#445):
   in one line naming it. It reads the settings off `Config`, so a new one is covered too.
 - `integration/test_cases.py` fails when a task leaves a file that git does not ignore and the
   case does not list under `leaves`, and runs the cases marked `repeat` twice.
+
+And `tests/test_quality_review.py` holds what `/rhiza:quality` otherwise finds by reading: the
+length of functions and modules, a program start that does not handle a refusal, a file or name
+in prose that is gone, a page missing from the menu, a test switched off, and the public API.
+**`tests/public_api.txt` records that API.** A line that has to go is a breaking change, and a new
+line is a promise.
 
 They check names and values, not sentences. A paragraph that explains something wrongly still
 needs a reader. In `docs/paper/paper.tex` only the table of limits is compared, by
@@ -725,7 +731,8 @@ repository.** Most stale comments that reviews found were not about their own co
 vector that pins", "nothing here proves", "the four C-ranked blocks elsewhere". Each was true
 until somebody changed the other place, with no reason to look here. So leave out *only*,
 *nothing else*, *nowhere* and counts of things defined elsewhere, or have a test make the
-claim. No gate checks this, because a sentence cannot be compared with code.
+claim. A sentence cannot be compared with code, so `tests/test_quality_review.py` holds the
+number of such claims instead: it may fall and not rise.
 
 When changing such code, update the comment with it. A stale comment is worse than none:
 `ci.yml` once asserted that `rhiza-task fmt` skipped for want of a pre-commit config, for

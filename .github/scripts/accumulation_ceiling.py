@@ -77,7 +77,7 @@ def main(argv: list[str]) -> int:
     if len(argv) != 2:
         print(f"usage: {Path(argv[0]).name} <radon-cc.json>", file=sys.stderr)
         return 2
-    over = over_ceiling(json.loads(Path(argv[1]).read_text()))
+    over = over_ceiling(json.loads(Path(argv[1]).read_text(encoding="utf-8")))
     for path, n in sorted(over.items()):
         print(f"::error::{path} holds {n} blocks at CC >= {HARD}; at {CEILING} it is time to split it")
     if not over:

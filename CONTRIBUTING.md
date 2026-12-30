@@ -65,10 +65,11 @@ to remember:
 | The docs name real tasks, settings, defaults, modules and minimum versions | `tests/test_docs_match_code.py`, under `rhiza-task test` |
 | The limits above, the tool pins and the CI steps are not loosened by accident | `tests/test_safeguards.py`, under `rhiza-task test` |
 | A test fails when an operator on a changed line of `src/` is wrong | `.github/scripts/mutation_check.py`, in CI |
+| Functions and modules stay short, the public names are the recorded ones, and names in comments and pages exist | `tests/test_quality_review.py`, under `rhiza-task test` |
 | No module holds 6 blocks of complexity 6 or more | `.github/scripts/accumulation_ceiling.py`, in CI |
 | A wrong setting ends in one line that names it | `tests/test_broken_settings.py`, under `rhiza-task test` |
 | Every CI job is on the list of required checks | `tests/test_workflows.py`, and `weekly.yml` for the setting on GitHub |
-| Every task ends in a message, not a traceback, when its tool is missing, fails or writes nonsense | `tests/test_every_task.py`, under `rhiza-task test` |
+| Every task ends in a message, not a traceback, when its tool is missing, cannot be started, fails or writes nonsense | `tests/test_every_task.py`, under `rhiza-task test` |
 | Workflows pin actions to a commit, give every job a time limit, tolerate no failure and paste no outside text into a script | `tests/test_workflows.py`, under `rhiza-task test` |
 
 The coverage floor is load-bearing rather than decorative: it is what justifies the

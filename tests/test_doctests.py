@@ -39,7 +39,7 @@ MODULES = tuple(sorted(info.name for info in pkgutil.walk_packages(rhiza_task.__
 
 A list would be a second place to remember, and the failure it permits is silent: a new
 module's examples simply never run. ``walk_packages`` recurses into ``tasks/``, so the
-twelve task modules are covered by the same parametrisation.
+task modules are covered by the same parametrisation.
 """
 
 LOAD_BEARING = (

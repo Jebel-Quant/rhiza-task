@@ -65,13 +65,13 @@ def unencoded(source: str, filename: str) -> list[str]:
 
 
 def test_every_text_file_names_its_encoding() -> None:
-    """No call in ``src/`` leaves the encoding to the machine it runs on.
+    """No call in ``src/`` or a CI script leaves the encoding to the machine it runs on.
 
     If this fails, pass ``encoding="utf-8"``, or open the file in binary mode.
     """
     offenders = [
         hit
-        for path in sorted(Path("src").rglob("*.py"))
+        for path in [*sorted(Path("src").rglob("*.py")), *sorted(Path(".github/scripts").glob("*.py"))]
         for hit in unencoded(path.read_text(encoding="utf-8"), str(path))
     ]
     assert offenders == []
