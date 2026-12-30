@@ -510,6 +510,34 @@ jobs:
       - name: integration cases (python)
         run: uv run --group test pytest integration -m python --require-tools
 
+  # The same cases on the oldest uv `doctor` accepts, since every other job runs a current one
+  # (#487). setup-uv still installs the version all jobs share, which runs the suite; the
+  # tasks under test get the old one through the override `rhiza_task.uv` reads. Linux only:
+  # the question is which flags that uv has, and those do not differ by platform.
+  minimum-uv:
+    name: python tasks on the oldest supported uv
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: true
+
+      - name: install the oldest supported uv
+        run: |
+          uv venv "$RUNNER_TEMP/minimum-uv"
+          uv pip install --python "$RUNNER_TEMP/minimum-uv" uv==0.9.0
+          echo "RHIZA_UV_BIN=$RUNNER_TEMP/minimum-uv/bin/uv" >> "$GITHUB_ENV"
+          echo "RHIZA_UVX_BIN=$RUNNER_TEMP/minimum-uv/bin/uvx" >> "$GITHUB_ENV"
+
+      - name: doctor accepts it
+        run: uv run rhiza-task doctor
+
+      - name: integration cases (python)
+        run: uv run --group test pytest integration -m python --require-tools
+
   # Linux-only, deliberately: a Windows cell would need its own Go toolchain install and
   # would be asking a question about the runner rather than about the vector. `python-layer`
   # above carries the cross-platform half of this argument, and #158 records why the split

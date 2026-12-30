@@ -319,12 +319,12 @@ class Config:
     #
     # So the bundle shipped a config that could not build with its own default. The default
     # belongs here rather than in the bundle because a bundle has nowhere to put it: core
-    # ships no ``.rhiza/.env`` (jebel-quant/rhiza#1545 deleted it), ``pyproject.toml`` is
-    # repo-owned, and ``_from_manifest`` reads only pyproject/Cargo -- so a ``book`` +
-    # ``go-core`` repo has no TOML surface at all. This is the one layer every consumer has.
+    # ships no ``.rhiza/.env`` (jebel-quant/rhiza#1545 deleted it), and the manifests
+    # and ``rhiza.toml`` are repo-owned. This is the one layer every consumer has.
     #
-    # A repo that wants no plugins sets ``mkdocs-extra-packages = []`` in its manifest.
-    # That is TOML-only, deliberately -- see :func:`~rhiza_task.settings._from_env_file`.
+    # A repo that wants no plugins sets ``mkdocs-extra-packages = []`` in its manifest or in
+    # ``rhiza.toml``. That is TOML-only, deliberately -- see
+    # :func:`~rhiza_task.settings._from_env_file`.
     mkdocs_extra_packages: tuple[str, ...] = ("mkdocstrings[python]",)
 
     # The five bundle-owned fragments' settings. docker.mk's DOCKER_FOLDER was a `:=`

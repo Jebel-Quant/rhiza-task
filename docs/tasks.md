@@ -395,7 +395,7 @@ prerequisites down. The `[INFO] no local-setup.sh` line is what keeps that outco
 `doctor` is the second procedural escape — it compares semantic versions, which used to be
 an `awk` function inside a make recipe.
 
-It names **uv and git, and nothing else**, and a miss is a failure rather than a warning.
+It names **uv (0.9.0 or newer) and git, and nothing else**, and a miss is a failure rather than a warning.
 Every other binary the package reaches for — docker, gh, git-lfs, tectonic, marp — is a
 `Guard` on the one task that wraps it, and reports itself on that task's `skipped` line with
 an install URL. `doctor.mk` also probed GNU make, which was honest while the task layer *was*

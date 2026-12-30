@@ -124,6 +124,9 @@ updates:
 #     the action. It must stay equal to the uv that rhiza_release.yml builds and publishes
 #     with, for the reason ci.yml's first job records: a gate that passes on one uv and a
 #     release built on another is a resolver difference nothing would catch.
+#   * `uv==0.9.0` in ci.yml's `minimum-uv` job, the oldest uv `doctor` accepts. Not a pin to
+#     keep current: raise it only when a task needs a newer uv, together with `TOOLS` in
+#     src/rhiza_task/tasks/doctor.py, which tests/test_safeguards.py compares (#487).
 #   * `VERSION` and `SHA256` in .github/actions/setup-tectonic/action.yml, which pin the
 #     paper engine as a release tarball plus its digest. There is no ecosystem that reads a
 #     version out of a shell variable, and the pin is not only supply chain: a typesetting

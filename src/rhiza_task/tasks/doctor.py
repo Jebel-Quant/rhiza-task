@@ -84,8 +84,13 @@ class Tool:
 # uv because a process launched by `uvx rhiza-task` runs *because* uv exists, and git because
 # `clean` and the release flow drive it directly. Nothing else belongs here: see the module
 # docstring on why the bundle CLIs are guards rather than entries.
+#
+# uv's minimum is the version ci.yml's `minimum-uv` job runs the Python layer on (#487). It was
+# 0.4.0, which has no `uv lock --check`, so `install` failed on a machine this task had called
+# fine. On 0.8.0 `test-lowest` still rewrote a committed `uv.lock`. Change this and the job
+# together, so that the version named here is always one the tasks have run on.
 TOOLS = (
-    Tool("uv", "0.4.0", "https://docs.astral.sh/uv/getting-started/installation/", override="RHIZA_UV_BIN"),
+    Tool("uv", "0.9.0", "https://docs.astral.sh/uv/getting-started/installation/", override="RHIZA_UV_BIN"),
     Tool("git", "2.0.0", "https://git-scm.com"),
 )
 

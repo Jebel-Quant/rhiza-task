@@ -481,6 +481,10 @@ an integer in this sentence would be one more measured figure with nothing readi
   `rhiza-task all`, but against *this* repository — the package's own tree, with a manifest
   tuned to it — so the shipped defaults a consumer actually gets were the part going
   unexercised.
+- **`minimum-uv`** — `python-layer`'s cases again, on Linux, with the oldest uv `doctor` accepts
+  (#487). Every other job runs a current uv, so nothing noticed that `doctor` approved versions
+  on which `install` could not run. `tests/test_safeguards.py` holds the job, `doctor` and the
+  docs to one version.
 - **`bundle-layer`** — the same argument carried past the language layers, which is where it
   always led: `docker`, `presentation`, `marimo`, `lfs` and the GitHub helpers had no real
   execution anywhere, so around eighteen shipped vectors rested on unit assertions alone.

@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from rhiza_task.config import Config
+from rhiza_task.tasks.doctor import TOOLS
 from rhiza_task.tasks.python import CYCLONEDX_PY
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -193,6 +194,18 @@ def test_every_workflow_uses_one_uv() -> None:
         for version in re.findall(r"astral-sh/setup-uv@.*\n\s+with:\n\s+version: \"(.+?)\"", path.read_text("utf-8"))
     }
     assert len(versions) == 1
+
+
+def test_the_oldest_uv_doctor_accepts_is_tested_and_documented() -> None:
+    """``doctor`` accepted 0.4.0 for as long as nothing ran a task on it (#487)."""
+    minimum = next(tool.minimum for tool in TOOLS if tool.name == "uv")
+    runs = job(CI, "minimum-uv")
+    assert re.findall(r" uv==(\S+)", runs) == [minimum]
+    assert {"RHIZA_UV_BIN=", "RHIZA_UVX_BIN="} <= set(re.findall(r"RHIZA_UVX?_BIN=", runs))
+    assert "pytest integration -m python --require-tools" in runs
+    for page in ("README.md", "docs/getting_started.md", "docs/tasks.md"):
+        named = re.findall(r"(\d+\.\d+\.\d+) or newer", (ROOT / page).read_text(encoding="utf-8"))
+        assert named == [minimum], page
 
 
 def workflow_tools() -> set[str]:
