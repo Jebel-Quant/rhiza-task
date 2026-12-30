@@ -1,4 +1,4 @@
-"""Every registered task, against a tool that is missing, fails, does nothing or writes nonsense.
+"""Every registered task, against a tool that is missing or broken, fails, or writes nothing or nonsense.
 
 A task that calls a tool and then reads what it should have written has three ways to meet a
 file that is not there, and each used to be found one task at a time (#374, #383, #417). The
@@ -80,10 +80,10 @@ FLOORS = {*PYTEST_WITHS, *MINIMAL_WITHS}
 
 
 class Tools:
-    """A stand-in for :mod:`subprocess` that behaves in one of six ways.
+    """A stand-in for :mod:`subprocess` that behaves in one of seven ways.
 
     Attributes:
-        mode: ``missing``, ``failing``, ``silent``, or ``building``, which is ``silent`` except
+        mode: ``missing``, ``unstartable``, ``failing``, ``silent``, or ``building``, which is ``silent`` except
             that the site builder writes a page, so that ``book`` goes on to its badge.
             In a mode of :data:`NONSENSE` it succeeds, and that is all it says and writes.
         argvs: Every command asked for.
@@ -94,7 +94,7 @@ class Tools:
         """Remember how to behave.
 
         Args:
-            mode: One of the six above.
+            mode: One of the seven above.
         """
         self.mode = mode
         self.argvs: list[list[str]] = []
@@ -112,10 +112,13 @@ class Tools:
 
         Raises:
             FileNotFoundError: When the tool is missing.
+            PermissionError: When it is there and cannot be started.
         """
         self.argvs.append([str(arg) for arg in argv])
         if self.mode == "missing":
             raise FileNotFoundError(argv[0])
+        if self.mode == "unstartable":
+            raise PermissionError(13, "Permission denied", str(argv[0]))
         if self.mode == "building" and any(str(arg).startswith("zensical") for arg in argv):
             site = Path(str(kwargs["cwd"])) / Config().book_output
             site.mkdir()
@@ -220,7 +223,7 @@ def outcome(key: str, root: Path) -> str | None:
     return f"measured {measured}" if measured is not None and measured.count == 0 else None
 
 
-@pytest.mark.parametrize("mode", ["missing", "failing", "silent", *NONSENSE])
+@pytest.mark.parametrize("mode", ["missing", "unstartable", "failing", "silent", *NONSENSE])
 @pytest.mark.parametrize("key", KEYS)
 def test_a_task_never_ends_in_a_traceback(key: str, mode: str, project: Path, broken: Callable[[str], Tools]) -> None:
     """Whatever its tool does, a task finishes, skips or fails, and says why.

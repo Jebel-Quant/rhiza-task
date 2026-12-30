@@ -506,7 +506,7 @@ an integer in this sentence would be one more measured figure with nothing readi
   no remote.
 
   **`clean` runs here too, and it is the one with a fixture rather than a flag.** It ran
-  nowhere until #152 — the only *deleting* vector in the package, `git clean -d -X -f` plus
+  nowhere until #152, although it *deletes* files and branches: `git clean -d -X -f` plus
   an rmtree plus `git branch -D`, covered by unit tests that patch `subprocess.run` and so
   cannot ask whether real git agrees a branch is gone. The fixture is a real repository with
   a real remote, and the branch is made gone the way it goes gone in life: pushed, then

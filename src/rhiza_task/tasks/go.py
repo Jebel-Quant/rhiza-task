@@ -27,7 +27,7 @@ from pathlib import Path
 
 from ..config import Config
 from ..spec import Failed, Guard, Measured, have, task
-from ..uv import capture, tool
+from ..uv import capture, not_started, tool
 from .quality import install_hooks
 from .reports import cobertura_files, cyclonedx_documents
 
@@ -457,7 +457,7 @@ def _cobertura(cfg: Config, profile: Path, target: Path) -> None:
         target: Where to write the Cobertura XML.
 
     Raises:
-        Failed: When there is no profile to convert, or the conversion exits non-zero.
+        Failed: When there is no profile to convert, or the converter does not start or fails.
     """
     # `go test` passing without a profile was a traceback from the `open` below (#445).
     if not profile.is_file():
@@ -465,12 +465,15 @@ def _cobertura(cfg: Config, profile: Path, target: Path) -> None:
     converter = _tool_path(cfg, "gocover-cobertura")
     print(f"[INFO] writing {target.name}")
     with profile.open("rb") as source, target.open("wb") as out:
-        code = subprocess.call(  # noqa: S603  # nosec B603
-            [shutil.which(converter) or converter],
-            cwd=cfg.root,
-            stdin=source,
-            stdout=out,
-        )
+        try:
+            code = subprocess.call(  # noqa: S603  # nosec B603
+                [shutil.which(converter) or converter],
+                cwd=cfg.root,
+                stdin=source,
+                stdout=out,
+            )
+        except OSError as exc:
+            raise not_started(converter, exc) from exc
     if code:
         raise Failed(code, "gocover-cobertura failed")
 

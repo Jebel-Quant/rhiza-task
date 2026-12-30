@@ -81,6 +81,43 @@ class TestDoctor:
         with pytest.raises(Failed, match="uv"):
             doctor_module.doctor(cfg)
 
+    def test_a_tool_that_cannot_be_started_is_reported_with_the_rest(
+        self, cfg: Config, tools: dict[str, str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """The diagnostic goes on to the next tool, and says why this one is no use (#491).
+
+        Args:
+            cfg: The resolved config.
+            tools: The faked tool versions.
+            monkeypatch: pytest's patcher.
+            capsys: pytest's output capture.
+        """
+        answer = doctor_module.subprocess.run
+
+        def refuse_uv(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            """Answer for every tool but uv.
+
+            Args:
+                argv: The argument vector, executable first.
+                **kwargs: Passed on.
+
+            Returns:
+                The faked output.
+
+            Raises:
+                PermissionError: For uv.
+            """
+            if argv[0].endswith("uv"):
+                raise PermissionError(13, "Permission denied", argv[0])
+            return answer(argv, **kwargs)
+
+        monkeypatch.setattr(doctor_module.subprocess, "run", refuse_uv)
+        with pytest.raises(Failed, match=r"^missing, broken or outdated: uv$"):
+            doctor_module.doctor(cfg)
+        out = capsys.readouterr().out
+        assert "Permission denied: '/fake/uv'" in out
+        assert out.count("[ OK ]") == len(tools) - 1
+
     def test_probes_nothing_a_guard_already_owns(self) -> None:
         """The diagnostic and the guards partition the question; they must not overlap.
 

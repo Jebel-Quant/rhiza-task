@@ -31,7 +31,7 @@ from pathlib import Path
 
 from ..config import Config
 from ..spec import Failed, Guard, Skip, task
-from ..uv import TOOL_NOT_FOUND, tool, uv_run, uvx
+from ..uv import TOOL_NOT_FOUND, not_started, tool, uv_run, uvx
 from . import fences
 
 TODO_PATTERN = re.compile(r"\b(TODO|FIXME|HACK)(\([^()]*\))?:")
@@ -516,17 +516,21 @@ def _git(git: str, args: list[str], cwd: Path, capture: bool = False, check: boo
         Captured stdout, or an empty string.
 
     Raises:
-        Failed: When ``check`` and git failed, with the first line of its own message.
+        Failed: When git cannot be started, or when ``check`` and it failed, with the first
+            line of its own message.
     """
-    result = subprocess.run(  # noqa: S603  # nosec B603
-        [git, *args],
-        cwd=cwd,
-        check=False,
-        # git writes UTF-8 whatever the locale, as :func:`~rhiza_task.uv.capture` says of the rest.
-        encoding="utf-8",
-        errors="replace",
-        capture_output=capture,
-    )
+    try:
+        result = subprocess.run(  # noqa: S603  # nosec B603
+            [git, *args],
+            cwd=cwd,
+            check=False,
+            # git writes UTF-8 whatever the locale, as :func:`~rhiza_task.uv.capture` says of the rest.
+            encoding="utf-8",
+            errors="replace",
+            capture_output=capture,
+        )
+    except OSError as exc:
+        raise not_started(git, exc) from exc
     if check and result.returncode:
         reason = next(iter((result.stderr or "").splitlines()), "no message")
         raise Failed(result.returncode, f"git {args[0]} failed: {reason}")

@@ -54,12 +54,12 @@ jobs:
       - name: Run tests
         run: uv run --group test --python ${{ matrix.python-version }} pytest -ra
 
-      # Because no test in the suite runs a tool -- conftest.py patches all four of uv.py's
-      # entry points and asserts on the vectors instead, which is why it finishes in under
-      # two seconds -- the Windows and macOS legs never resolved a binary, spawned a
-      # process, or compared a real path. The only end-to-end invocation anywhere was
-      # `rhiza-task all` in the `gates` job below, on ubuntu. So the platform this package's
-      # premise is aimed at was the one platform the CLI was never started on.
+      # Because no test in the suite runs a tool -- conftest.py patches uv.py's entry points
+      # and asserts on the vectors instead -- the Windows and macOS legs never resolved a
+      # binary, spawned a process, or compared a real path. The only end-to-end invocation
+      # anywhere was `rhiza-task all` in the `gates` job below, on ubuntu. So the platform
+      # this package's premise is aimed at was the one platform the CLI was never started
+      # on.
       #
       # This is deliberately a smoke step and not the gate suite: most gates provision a
       # toolchain and would triple the matrix for little signal, because the failure mode
@@ -909,8 +909,8 @@ jobs:
           uv run rhiza-task workflow-status
           uv run rhiza-task latest-release
 
-      # `clean` is the Dev task that ran nowhere (#152), and the one worth the fixture: it is
-      # the only vector in the package that *deletes* -- `git clean -d -X -f`, an rmtree over
+      # `clean` is the Dev task that ran nowhere (#152), and one worth the fixture,
+      # because it *deletes* files and branches: `git clean -d -X -f`, an rmtree over
       # CLEAN_ARTIFACTS, and `git branch -D` for every branch whose upstream is gone. Its unit
       # tests patch `subprocess.run` and assert the vectors, which is right and cannot answer
       # whether real git agrees that a branch is gone.
