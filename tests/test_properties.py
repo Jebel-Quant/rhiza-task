@@ -3,7 +3,7 @@
 Every other test in this suite is example-based, and for most of this package that is the
 right shape: a task's contract *is* an argument vector, and a vector is best asserted by
 writing it down. Config parsing is the exception. ``Config.field_for`` and
-:func:`~rhiza_task.config._coerce` take arbitrary strings from four layers -- a dotenv
+:func:`~rhiza_task.settings._coerce` take arbitrary strings from four layers -- a dotenv
 file, ``rhiza.toml``, a manifest, the environment -- and both have already shipped a bug
 that a fixture list did not catch and could not have:
 

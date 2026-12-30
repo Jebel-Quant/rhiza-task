@@ -101,14 +101,14 @@ The import graph is strictly layered. `tests/test_layering.py` enforces the
 rules below in every `test` run:
 
 ```
-config, spec  →  uv  →  tasks/*  →  runner  →  cli
+settings  →  config, spec  →  uv  →  tasks/*  →  runner  →  cli
 ```
 
 Four rules follow. All four currently hold, and each has been broken at least once:
 
-1. **A lower layer never imports an upper one.** `config.py` imports nothing internal at
-   all; `spec.py`'s single reference to `Config` is a forward one, `TYPE_CHECKING`-guarded
-   with a comment saying why.
+1. **A lower layer never imports an upper one.** `settings.py` imports nothing internal at
+   all, and `config.py` only `settings`; `spec.py`'s single reference to `Config` is a forward
+   one, `TYPE_CHECKING`-guarded with a comment saying why.
 2. **No import cycles.**
 3. **No function-local (deferred) imports.** A module-level cycle crashes and gets fixed; a
    deferred one survives for years. There are none — keep it that way rather than reaching
@@ -134,6 +134,11 @@ body outgrows its module. `nav.py` is that shape again: `book-nav`'s check, move
 `book.py` reached the accumulation ceiling (#458). `archives.py` reads the sdists and wheels
 `dist-check` builds, moved out of `dist.py` for the same reason, and its names were public
 already.
+
+`settings.py` is the same shape one layer down: the readers behind `Config.load`, moved out of
+`config.py` when that reached the ceiling (#476). Its one entry point, `read`, is given what it
+needs to know about `Config`, because importing it would be a cycle. It is internal, like the
+modules under `tasks/`: a consumer reads a setting through `Config`.
 
 All four are read off the syntax tree. Rules 1 to 3 were held by discipline until #443, with
 a grep to run by hand, which matched text: it reported a docstring line that begins with the
@@ -761,7 +766,8 @@ settled, and the split is not new — it is what the repository already document
 out loud:
 
 > **Public: the task names, their flags, and the five modules `docs/api.md` documents**
-> (`spec`, `uv`, `config`, `runner`, `cli`). **Internal: everything under `tasks/`.**
+> (`spec`, `uv`, `config`, `runner`, `cli`). **Internal: `settings`, and everything under
+> `tasks/`.**
 
 Both halves are checkable rather than asserted. `__init__.py`'s `__all__` exports
 `__version__` and nothing else; `docs/api.md`'s table lists exactly those five modules and no

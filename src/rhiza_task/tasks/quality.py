@@ -434,7 +434,7 @@ def _provider(cfg: Config) -> tuple[str, ...]:
     something first. It is a real choice rather than an absent one, so it is honoured rather
     than defaulted over.
 
-    Spelling it needs TOML, for the reason :func:`~rhiza_task.config._from_env_file` gives
+    Spelling it needs TOML, for the reason :func:`~rhiza_task.settings._from_env_file` gives
     about ``mkdocs-extra-packages``: only there does an empty value differ from an absent
     key. ``pytest-rhiza = ""`` in ``[tool.rhiza-task]`` says it; ``RHIZA_PYTEST_RHIZA=``
     cannot, and reads as unset.

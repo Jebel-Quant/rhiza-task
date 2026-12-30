@@ -80,7 +80,7 @@ checked.
 **The import graph is strictly layered**:
 
 ```text
-config, spec  →  uv  →  tasks/*  →  runner  →  cli
+settings  →  config, spec  →  uv  →  tasks/*  →  runner  →  cli
 ```
 
 A lower layer never imports an upper one, there are no cycles, `src/` has no function-local
