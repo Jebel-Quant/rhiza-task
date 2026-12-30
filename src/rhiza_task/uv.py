@@ -198,7 +198,7 @@ def uvx(
     """Run an isolated tool via ``uvx``.
 
     Args:
-        tool: The tool spec, e.g. ``bandit`` or ``'zensical>=0.0.36'``.
+        tool: The tool spec, e.g. ``bandit`` or ``'zensical==0.1.8'``.
         *args: Arguments for the tool.
         cwd: Working directory.
         withs: Extra packages injected into the tool's environment. book.mk's

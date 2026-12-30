@@ -71,11 +71,30 @@ def _from_env_file(path: Path, kinds: Mapping[str, str], field_for: Callable[[st
 
     Returns:
         Parsed settings; empty when the file is absent.
+
+    Raises:
+        ValueError: When the file is not UTF-8.
     """
     if not path.is_file():
         return {}
+    try:
+        values = dotenv_values(path)
+    except UnicodeDecodeError as exc:
+        raise _not_utf8(path) from exc
     # `KEY` with no `=` parses as None; an empty string is dropped like any other.
-    return _from_environ({k: v or "" for k, v in dotenv_values(path).items()}, kinds, field_for)
+    return _from_environ({k: v or "" for k, v in values.items()}, kinds, field_for)
+
+
+def _not_utf8(path: Path) -> ValueError:
+    """Say which file cannot be read, since Python's own message names only a byte (#485).
+
+    Args:
+        path: The settings file.
+
+    Returns:
+        The error to raise.
+    """
+    return ValueError(f"{path.name} is not valid UTF-8; save it in that encoding")
 
 
 def _from_manifest(path: Path, kinds: Mapping[str, str]) -> dict[str, Any]:
@@ -92,7 +111,7 @@ def _from_manifest(path: Path, kinds: Mapping[str, str]) -> dict[str, Any]:
     Returns:
         Parsed settings; empty when the file or the table is absent.
     """
-    return _table(path, kinds, lambda data: data.get("tool", {}).get("rhiza-task", {}))
+    return _settings(path, kinds, _own_table(path, _parse(path)))
 
 
 def _from_rhiza_toml(path: Path, kinds: Mapping[str, str]) -> dict[str, Any]:
@@ -113,15 +132,62 @@ def _from_rhiza_toml(path: Path, kinds: Mapping[str, str]) -> dict[str, Any]:
     Returns:
         Parsed settings; empty when the file is absent.
     """
-    return _table(
-        path,
-        kinds,
-        lambda data: data.get("tool", {}).get("rhiza-task") or {k: v for k, v in data.items() if k != "tool"},
-    )
+    data = _parse(path)
+    return _settings(path, kinds, _own_table(path, data) or {k: v for k, v in data.items() if k != "tool"})
 
 
-def _table(path: Path, kinds: Mapping[str, str], select: Callable[[dict[str, Any]], Any]) -> dict[str, Any]:
-    """Read a TOML file and normalise the selected table's keys and values.
+def _parse(path: Path) -> dict[str, Any]:
+    """Read a TOML file.
+
+    Args:
+        path: Path to the TOML file.
+
+    Returns:
+        The document; empty when the file is absent.
+
+    Raises:
+        ValueError: When the file is not UTF-8 or not valid TOML. A settings file that does
+            not parse is a mistake worth reporting, not a file to skip -- unlike an absent one.
+    """
+    if not path.is_file():
+        return {}
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except UnicodeDecodeError as exc:
+        raise _not_utf8(path) from exc
+    except tomllib.TOMLDecodeError as exc:
+        msg = f"{path.name} is not valid TOML: {exc}"
+        raise ValueError(msg) from exc
+
+
+def _own_table(path: Path, data: dict[str, Any]) -> dict[str, Any]:
+    """Return a document's ``[tool.rhiza-task]`` table.
+
+    Anything else under that name is an error: ``rhiza-task = "strict"`` used to be ignored,
+    so the defaults applied and nothing said so, and ``tool = 1`` was a traceback (#485).
+
+    Args:
+        path: The file the document came from.
+        data: The document.
+
+    Returns:
+        The table; empty when there is none.
+
+    Raises:
+        ValueError: When ``tool`` or ``tool.rhiza-task`` is not a table.
+    """
+    table = data
+    for key, name in (("tool", "tool"), ("rhiza-task", "tool.rhiza-task")):
+        table = table.get(key, {})
+        if not isinstance(table, dict):
+            msg = f"{name} in {path.name} must be a table"
+            # Not the TypeError ruff asks for: the CLI turns a ValueError into one line.
+            raise ValueError(msg)  # noqa: TRY004
+    return table
+
+
+def _settings(path: Path, kinds: Mapping[str, str], table: dict[str, Any]) -> dict[str, Any]:
+    """Normalise a settings table's keys and values.
 
     Values here are already typed by TOML, so they bypass :func:`_coerce` -- a TOML array
     arrives as a list and is tupled, nothing is parsed out of a string.
@@ -133,28 +199,16 @@ def _table(path: Path, kinds: Mapping[str, str], select: Callable[[dict[str, Any
     ``root`` counts as unknown, since a file cannot say which repository it is in.
 
     Args:
-        path: Path to the TOML file.
+        path: The file the table came from.
         kinds: Each setting's annotation, by field name.
-        select: Picks the settings table out of the parsed document.
+        table: The settings as written.
 
     Returns:
-        Parsed settings; empty when the file is absent or unreadable.
+        Parsed settings.
 
     Raises:
-        ValueError: When the file is not valid TOML, or names a setting that does not
-            exist. A settings file that does not parse is a mistake worth reporting, not a
-            file to skip -- unlike an absent one.
+        ValueError: When the table names a setting that does not exist.
     """
-    if not path.is_file():
-        return {}
-    try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
-    except tomllib.TOMLDecodeError as exc:
-        msg = f"{path.name} is not valid TOML: {exc}"
-        raise ValueError(msg) from exc
-    table = select(data)
-    if not isinstance(table, dict):
-        return {}
     unknown = [k for k in table if k.replace("-", "_") not in kinds.keys() - {"root"}]
     if unknown:
         msg = f"unknown setting(s) in {path.name}: {', '.join(unknown)}"

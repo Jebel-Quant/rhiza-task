@@ -21,6 +21,7 @@ import pytest
 from rhiza_task import cli
 from rhiza_task.config import Config
 from rhiza_task.spec import REGISTRY, Failed, Skip
+from rhiza_task.tasks.python import MINIMAL_WITHS, PYTEST_WITHS
 
 cli.load_tasks()
 KEYS = sorted(REGISTRY)
@@ -65,12 +66,16 @@ UNPINNED = {
 }
 """Tools provisioned without a version, and why each may be."""
 
+FLOORS = {*PYTEST_WITHS, *MINIMAL_WITHS}
+"""The ranges that are meant: ``test-lowest`` and ``test-minimal`` need a minimum, not a pin."""
+
 
 class Tools:
-    """A stand-in for :mod:`subprocess` that behaves in one of three ways.
+    """A stand-in for :mod:`subprocess` that behaves in one of four ways.
 
     Attributes:
-        mode: ``missing``, ``failing`` or ``silent``.
+        mode: ``missing``, ``failing``, ``silent``, or ``building``, which is ``silent`` except
+            that the site builder writes a page, so that ``book`` goes on to its badge.
         argvs: Every command asked for.
     """
 
@@ -78,13 +83,13 @@ class Tools:
         """Remember how to behave.
 
         Args:
-            mode: ``missing``, ``failing`` or ``silent``.
+            mode: One of the four above.
         """
         self.mode = mode
         self.argvs: list[list[str]] = []
 
     def run(self, argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[object]:
-        """Answer as a tool in this mode would, having written nothing.
+        """Answer as a tool in this mode would.
 
         Args:
             argv: The command.
@@ -99,6 +104,10 @@ class Tools:
         self.argvs.append([str(arg) for arg in argv])
         if self.mode == "missing":
             raise FileNotFoundError(argv[0])
+        if self.mode == "building" and any(str(arg).startswith("zensical") for arg in argv):
+            site = Path(str(kwargs["cwd"])) / Config().book_output
+            site.mkdir()
+            (site / "index.html").write_text("<p>Demo</p>", encoding="utf-8")
         nothing: object = "" if kwargs.get("text") or kwargs.get("encoding") else b""
         return subprocess.CompletedProcess(argv, int(self.mode == "failing"), nothing, nothing)
 
@@ -155,7 +164,7 @@ def broken(monkeypatch: pytest.MonkeyPatch) -> Callable[[str], Tools]:
         """Install it.
 
         Args:
-            mode: ``missing``, ``failing`` or ``silent``.
+            mode: One of the modes of :class:`Tools`.
 
         Returns:
             The stand-in, for its record of commands.
@@ -213,11 +222,15 @@ def test_a_task_never_ends_in_a_traceback(key: str, mode: str, project: Path, br
 def test_every_provisioned_tool_has_a_version(project: Path, broken: Callable[[str], Tools]) -> None:
     """A tool with no version changes under a pinned ``rhiza-task`` (#313, #370).
 
+    So does one with a range, which this accepted until #484.
+
     Args:
         project: The project to run in.
         broken: Installs the tools.
     """
-    tools = broken("silent")
+    tools = broken("building")
+    (project / "_tests").mkdir()
+    (project / "_tests" / "coverage.xml").write_text("<coverage/>", encoding="utf-8")
     for key in KEYS:
         outcome(key, project)
     asked = set()
@@ -232,5 +245,6 @@ def test_every_provisioned_tool_has_a_version(project: Path, broken: Callable[[s
         if name == "go" and argv[1:2] == ["install"]:
             asked |= {arg for arg in argv[2:] if "/" in arg and "." in arg.split("/")[0]}
     assert {"prek", "radon==6.0.1"} <= asked, "the scan no longer sees the commands"
-    bare = {name for name in asked if not re.search(r"[=<>@]", name)}
-    assert bare == set(UNPINNED), "pin it, give it a setting, or add it to UNPINNED with a reason"
+    assert any(name.startswith("genbadge") for name in asked), "book no longer reaches its badge"
+    floating = {name for name in asked - FLOORS if not re.search(r"(==|@)v?\d[\w.+-]*$", name)}
+    assert floating == set(UNPINNED), "pin it, give it a setting, or add it to UNPINNED with a reason"
