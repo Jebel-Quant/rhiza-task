@@ -19,8 +19,12 @@ GITHUB = Path(__file__).resolve().parents[1] / ".github"
 WORKFLOWS = sorted((GITHUB / "workflows").glob("*.yml"))
 FILES = [*WORKFLOWS, *sorted((GITHUB / "actions").rglob("action.y*ml"))]
 
-OUTSIDE_TEXT = re.compile(r"\$\{\{[^}]*\b(github\.(event\b|head_ref|ref\b|ref_name)|inputs\.)")
-"""An expression whose text someone outside the workflow chooses. It belongs in ``env:``."""
+OUTSIDE_TEXT = re.compile(r"\$\{\{[^}]*\b(github\.(event\b|head_ref|ref\b|ref_name)|inputs\.|secrets\b)")
+"""An expression whose text is set outside the workflow. It belongs in ``env:``.
+
+A secret counts although only an admin can set it: a ``$`` or a quote in its value would still
+be read by the shell (#466).
+"""
 
 
 def code_lines(text: str) -> list[str]:
@@ -160,8 +164,10 @@ def test_the_job_reader_finds_a_missing_timeout(job: str, caught: bool) -> None:
         ('      - run: echo "${{ github.event.release.tag_name }}"', True),
         ("        run: |\n          echo ${{ github.head_ref }}", True),
         ("        run: |\n          echo ${{ inputs.name }}", True),
+        ('        run: |\n          export TOKEN="${{ secrets.TOKEN }}"', True),
         ("        run: pytest --python ${{ matrix.python }}", False),
         ("        run: echo\n        env:\n          TAG: ${{ github.ref_name }}", False),
+        ("        env:\n          TOKEN: ${{ secrets.TOKEN }}\n        run: echo", False),
         ("        # run: echo ${{ github.head_ref }}", False),
     ],
 )
