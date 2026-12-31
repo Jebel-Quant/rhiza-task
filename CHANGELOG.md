@@ -1,3 +1,5 @@
+# Changelog
+
 ## [1.22.0] - 2026-12-31
 
 ### 🚀 Features
@@ -9,7 +11,6 @@
 - Sort the test files into folders (#496)
 - Split the mixed test files by module, and drop two obsolete tests (#497)
 - Use pytest-rhiza 0.10.0 and its workflow and documentation checks (#498)
-# Changelog
 
 ## [1.21.0] - 2026-12-30
 
