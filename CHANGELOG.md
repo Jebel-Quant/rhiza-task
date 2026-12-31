@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.22.0] - 2026-12-31
+
+### 🚀 Features
+
+- Turn on opt-in rhiza checks without repeating the default ones (#499)
+
+### 🧪 Testing
+
+- Sort the test files into folders (#496)
+- Split the mixed test files by module, and drop two obsolete tests (#497)
+- Use pytest-rhiza 0.10.0 and its workflow and documentation checks (#498)
+
 ## [1.21.0] - 2026-12-30
 
 > ⚠️ **Upgrade note.** Several gates reject what used to pass -- the check working, not a
