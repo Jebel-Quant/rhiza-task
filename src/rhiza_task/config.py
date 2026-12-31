@@ -371,7 +371,7 @@ class Config:
     # unset, and only TOML tells an empty string from an absent key. See
     # `tasks/quality.py`'s `_provider`, which also records why `"."` is not the shorthand it
     # looks like.
-    pytest_rhiza: str = "pytest-rhiza @ git+https://github.com/Jebel-Quant/pytest-rhiza@v0.10.0"
+    pytest_rhiza: str = "pytest-rhiza @ git+https://github.com/Jebel-Quant/pytest-rhiza@v0.12.0"
 
     # Both are empty by default and filled in `_validate_layers`, because both depend on
     # the repository rather than on a constant: the layers come from the manifests present,
@@ -380,6 +380,10 @@ class Config:
     # is what a repository carrying two manifests and wanting one gate set needs.
     layers: tuple[str, ...] = ()
     rhiza_checks: tuple[str, ...] = ()
+
+    # Added to `rhiza_checks`, derived or set, so that a project turning on an opt-in check
+    # keeps the ones its layers bring instead of copying a list that goes stale.
+    extra_rhiza_checks: tuple[str, ...] = ()
 
     # Turns Skip into failure. The answer to jointview's own complaint about "a green gate
     # measuring nothing": set it in CI and a missing folder is a red build rather than a
@@ -485,6 +489,7 @@ class Config:
         rather than on a constant. Setting either explicitly switches detection off for that
         field, which is what a repository carrying two manifests and wanting one gate set
         needs -- so the defaulting is conditional and the membership check is not.
+        :attr:`extra_rhiza_checks` are added either way.
 
         Raises:
             ValueError: When ``layers`` names a layer that does not exist.
@@ -495,8 +500,8 @@ class Config:
         if unknown:
             msg = f"unknown layer(s) {', '.join(unknown)}; known: {', '.join(LAYERS)}"
             raise ValueError(msg)
-        if not self.rhiza_checks:
-            object.__setattr__(self, "rhiza_checks", rhiza_checks_for(self.layers))
+        checks = self.rhiza_checks or rhiza_checks_for(self.layers)
+        object.__setattr__(self, "rhiza_checks", tuple(dict.fromkeys([*checks, *self.extra_rhiza_checks])))
 
     def _validate_typechecker(self) -> None:
         """Reject a :attr:`typechecker` outside the enumerated set.

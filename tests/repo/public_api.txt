@@ -37,6 +37,7 @@ config.Config.docker_folder
 config.Config.docker_image
 config.Config.docs_coverage_fail_under
 config.Config.docs_folder
+config.Config.extra_rhiza_checks
 config.Config.extra_source_folders
 config.Config.field_for
 config.Config.folders
@@ -118,6 +119,7 @@ setting docker_folder
 setting docker_image
 setting docs_coverage_fail_under
 setting docs_folder
+setting extra_rhiza_checks
 setting extra_source_folders
 setting go_flags
 setting go_test_flags

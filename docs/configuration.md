@@ -310,6 +310,7 @@ it is.
 |---|---|---|
 | `layers` | *(detected)* | from the manifests present |
 | `rhiza_checks` | *(derived)* | follows from `layers` |
+| `extra_rhiza_checks` | `()` | [opt-in checks](#opt-in-checks) to run besides those |
 | `strict` | `false` | turns `Skip` into failure |
 | `root` | *(cwd)* | the repository to operate on |
 
@@ -329,34 +330,29 @@ RHIZA_LAYERS=rust uvx rhiza-task@1.21.0 test
 
 ### Opt-in checks
 
-pytest-rhiza 0.10.0 added two checks that work for a project in any language and that no layer
-turns on:
+pytest-rhiza has checks that no layer turns on, because not every project wants them:
 
 | check | what it finds |
 |---|---|
 | `test_workflows` | in GitHub workflows and actions: an action not pinned to a commit, a job without a time limit, `continue-on-error: true`, and outside text pasted into a script |
 | `test_docs` | a page missing from the menu in `mkdocs.yml`, and a link to a heading that does not exist |
+| `test_imports` | Python: a private name imported from another module, modules that import each other in a circle, and an import against the project's layers |
+| `test_test_suite` | Python: a test that checks nothing, and one that is skipped or expected to fail |
+| `test_code_size` | Python: a function, class or module that has grown too long |
+| `test_public_api` | Python: a public name or parameter that differs from the recorded list |
 
-To turn them on, list them in `rhiza_checks`. The list replaces the derived one, so it has to
-name the checks you already have too. For a Python project:
+`extra_rhiza_checks` adds them to the ones the project already runs:
 
 ```toml
 [tool.rhiza-task]
-rhiza-checks = [
-    "pytest_rhiza.checks.test_readme",
-    "pytest_rhiza.checks.test_release_tags",
-    "pytest_rhiza.checks.test_readme_validation",
-    "pytest_rhiza.checks.test_pyproject",
-    "pytest_rhiza.checks.test_docstrings",
-    "pytest_rhiza.checks.test_workflows",
-    "pytest_rhiza.checks.test_docs",
-]
+extra-rhiza-checks = ["pytest_rhiza.checks.test_workflows", "pytest_rhiza.checks.test_imports"]
 ```
 
-A Rust project names `test_cargo_toml` instead of `test_pyproject` and `test_docstrings`, and a Go
-project `test_go_module`. Files that the rhiza template owns are left out, and
-[pytest-rhiza's README](https://github.com/jebel-quant/pytest-rhiza#workflow-mistakes-that-leave-a-run-green)
-says how to allow an exception.
+Limits, layers and exceptions go in `[tool.pytest-rhiza]`, which
+[pytest-rhiza's README](https://github.com/jebel-quant/pytest-rhiza#readme) describes. Files that
+the rhiza template owns are left out.
+
+To drop a check instead, list the ones to keep in `rhiza_checks`, which replaces the derived set.
 
 ## No `+=` successor, and none needed
 

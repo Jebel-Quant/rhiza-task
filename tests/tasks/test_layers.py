@@ -100,6 +100,18 @@ class TestDetection:
         cfg = Config.load(root=crate, rhiza_checks=("pytest_rhiza.checks.test_readme",))
         assert cfg.rhiza_checks == ("pytest_rhiza.checks.test_readme",)
 
+    def test_extra_checks_join_the_derived_or_the_explicit_set(self, crate: Path) -> None:
+        """Turning one on keeps the others, and one named twice runs once.
+
+        Args:
+            crate: A Rust project root.
+        """
+        (crate / "rhiza.toml").write_text('extra-rhiza-checks = ["pkg.new", "pytest_rhiza.checks.test_readme"]\n')
+
+        assert Config.load(root=crate).rhiza_checks == (*rhiza_checks_for(("rust",)), "pkg.new")
+        explicit = Config.load(root=crate, rhiza_checks=("pkg.own",)).rhiza_checks
+        assert explicit == ("pkg.own", "pkg.new", "pytest_rhiza.checks.test_readme")
+
 
 class TestResolution:
     """Which task a bare name reaches, given a repository's layers."""
