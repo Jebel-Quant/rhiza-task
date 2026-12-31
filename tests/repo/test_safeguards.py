@@ -290,7 +290,7 @@ def test_the_suite_also_runs_through_a_symlink() -> None:
 
 
 def test_this_repository_runs_every_check_a_python_project_gets_and_the_opt_in_ones() -> None:
-    """Naming the checks switches the derived list off, so a check added to it would be missed here."""
+    """Both lists count: a check that rhiza-task adds for Python projects must reach this one."""
     opted_in = ("pytest_rhiza.checks.test_workflows", "pytest_rhiza.checks.test_docs")
     assert settings().rhiza_checks == (*rhiza_checks_for(("python",)), *opted_in)
 
