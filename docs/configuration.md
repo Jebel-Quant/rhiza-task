@@ -349,7 +349,7 @@ Layers and exceptions go in `[tool.pytest-rhiza]`, which
 [pytest-rhiza's README](https://github.com/jebel-quant/pytest-rhiza#readme) describes. Files that
 the rhiza template owns are left out.
 
-pytest-rhiza drops three more checks in its next version, because a standard tool does the job.
+pytest-rhiza drops more checks in its next version, most of them because a standard tool does the job.
 Take them, and their settings, out of `pyproject.toml` before moving to it:
 
 | check | use instead |
@@ -357,6 +357,9 @@ Take them, and their settings, out of `pyproject.toml` before moving to it:
 | `test_workflows` | [arbitre](https://arbitre.jdx.dev) |
 | `test_public_api` | `griffe check`, before a release: it compares the public names with the newest tag |
 | `test_code_size` | ruff's `PLR0915`, which limits the statements of a function |
+| `test_docstrings` | nothing to do: `rhiza-test` runs these examples itself |
+| `test_readme`, `test_readme_validation` | nothing to do: `rhiza-test` checks the README itself |
+| `test_test_suite`, `test_cargo_toml`, `test_go_module` | no replacement |
 
 To drop a check instead, list the ones to keep in `rhiza_checks`, which replaces the derived set.
 

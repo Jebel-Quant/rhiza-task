@@ -281,11 +281,8 @@ is what runs them — `doctest.testmod` over every module `pkgutil` finds under
 `src/rhiza_task`, one parametrised case each, plus five cases asserting those particular
 docstrings still carry examples at all.
 
-`rhiza-test` runs them too: pytest-rhiza's `test_docstrings` calls `doctest.testmod` on
-every module under `RHIZA_DOCTEST_FOLDERS`, which the `rhiza-test` task sets to
-`source_folder` (see `tasks/quality.py`). An earlier version of this file said that check
-only asked whether a docstring exists; that was wrong, and `interrogate` is the
-presence-only gate. `tests/core/test_doctests.py` is still worth keeping alongside it. It
+`rhiza-test` runs them too, with `pytest --doctest-modules` over the source folders (see
+`tasks/docstrings.py`). `tests/core/test_doctests.py` is still worth keeping alongside it. It
 reports one parametrised case per module rather than one aggregate test, it asserts that
 the five load-bearing docstrings still *carry* examples (a module with none passes
 `testmod` vacuously), and it runs under plain `pytest`, so the examples are gated in the
@@ -296,7 +293,7 @@ Two things about the shape of that file, both deliberate. It imports every modul
 a task module only registers its tasks, but it is why the rule above is about what a test
 *runs* rather than what it imports. And the doctests are collected by a test rather than by
 `--doctest-modules`: in the `test` task's vector that flag would ship to consumer repos,
-where gating doctests is their call, and in `pytest.ini`'s `addopts` it would also apply to
+where it would also change how their suite is collected, and in `pytest.ini`'s `addopts` it would also apply to
 `rhiza-test`'s `pytest --pyargs pytest_rhiza.checks.*` — gating a dependency's doctests in
 this repo's name.
 

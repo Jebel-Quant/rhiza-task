@@ -90,7 +90,7 @@ NEUTRAL_RHIZA_CHECKS = ("pytest_rhiza.checks.test_release_tags",)
 """The checks every repository gets, whatever it is written in. ``rhiza-test`` checks the README itself."""
 
 LAYER_RHIZA_CHECKS = {
-    "python": ("pytest_rhiza.checks.test_pyproject", "pytest_rhiza.checks.test_docstrings"),
+    "python": ("pytest_rhiza.checks.test_pyproject",),
 }
 """What each layer contributes, enumerated rather than globbed.
 
@@ -805,7 +805,7 @@ class Config:
             >>> cfg.layers
             ('python',)
             >>> cfg.rhiza_checks[-1]
-            'pytest_rhiza.checks.test_docstrings'
+            'pytest_rhiza.checks.test_pyproject'
 
             An unreadable setting fails here, before any tool is provisioned -- the shell
             ``case`` that used to validate it ran after:

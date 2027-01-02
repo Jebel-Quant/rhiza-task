@@ -129,7 +129,7 @@ Not configured — derived. The neutral checks, plus:
 
 | layer | adds |
 |---|---|
-| python | `test_pyproject`, `test_docstrings` |
+| python | `test_pyproject` |
 
 Setting `rhiza_checks` explicitly switches that derivation off, exactly as with `layers`. To add
 [an opt-in check](configuration.md#opt-in-checks), use `extra_rhiza_checks`, which keeps it.

@@ -4,16 +4,13 @@ Five docstrings carry the load-bearing contracts as examples -- ``Run.exit_code`
 *are* the exit-code specification (signal collapse, BLOCKED standing alone, pytest's 2
 surviving unflattened), ``Guard.check``'s ten enumerate every way a guard goes unsatisfied
 and the exact line the runner prints, ``Config.load``'s nine document the layer-resolution
-order. Nothing ran them. ``rhiza-test`` runs pytest-rhiza's ``test_docstrings`` and
-``docs-coverage`` runs interrogate, and both ask whether a docstring *exists and is
-well-formed*; neither evaluates an example. So the examples in the places a reader goes to
-learn the contract -- and a refactor is most likely to change quietly -- could go stale at
-100% on every gate.
+order. ``rhiza-test`` runs them too, but not that they are still there: a module without an example
+passes it.
 
 This module is that gate. It is a test rather than ``--doctest-modules`` in ``pytest.ini``
 or in the ``test`` task's argument vector, for two reasons:
 
-* the task ships to consumer repositories, where whether to gate doctests is their call;
+* the task ships to consumer repositories, where it would change how their suite is collected;
 * ``addopts`` applies to every pytest this repo runs, including ``rhiza-test``'s
   ``pytest --pyargs pytest_rhiza.checks.*`` -- which would gate a *dependency's* doctests
   in this repo's name, and turn this repo red for an upstream release.
