@@ -334,7 +334,6 @@ pytest-rhiza has checks that no layer turns on, because not every project wants 
 
 | check | what it finds |
 |---|---|
-| `test_workflows` | in GitHub workflows and actions: an action not pinned to a commit, a job without a time limit, `continue-on-error: true`, and outside text pasted into a script |
 | `test_docs` | a page missing from the menu in `mkdocs.yml`, and a link to a heading that does not exist |
 | `test_imports` | Python: a private name imported from another module, modules that import each other in a circle, and an import against the project's layers |
 | `test_test_suite` | Python: a test that checks nothing, and one that is skipped or expected to fail |
@@ -345,12 +344,15 @@ pytest-rhiza has checks that no layer turns on, because not every project wants 
 
 ```toml
 [tool.rhiza-task]
-extra-rhiza-checks = ["pytest_rhiza.checks.test_workflows", "pytest_rhiza.checks.test_imports"]
+extra-rhiza-checks = ["pytest_rhiza.checks.test_docs", "pytest_rhiza.checks.test_imports"]
 ```
 
 Limits, layers and exceptions go in `[tool.pytest-rhiza]`, which
 [pytest-rhiza's README](https://github.com/jebel-quant/pytest-rhiza#readme) describes. Files that
 the rhiza template owns are left out.
+
+For GitHub workflows, use [arbitre](https://arbitre.jdx.dev). It has the rules of `test_workflows`,
+which pytest-rhiza is about to remove.
 
 To drop a check instead, list the ones to keep in `rhiza_checks`, which replaces the derived set.
 

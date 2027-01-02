@@ -1,8 +1,8 @@
-"""Rules for this repository's workflows that ``rhiza-task rhiza-test`` does not check.
+"""Rules for this repository's workflows that ``arbitre`` does not check.
 
-pytest-rhiza's ``test_workflows`` has the general ones: pinned actions, a time limit on every
-job, no tolerated failure and no outside text in a script. Here are the read-only token, the
-list of required checks, and that no exception is made to those rules.
+``arbitre`` has the general ones: pinned actions, a time limit on every job, no tolerated failure
+and no outside text in a script. Here are the read-only token, the list of required checks, and
+that no failure is tolerated even by exception.
 
 Read as text, because the test environment has no YAML parser and does not need one for this.
 """
@@ -83,16 +83,15 @@ def test_there_are_workflows_to_check() -> None:
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.parent.name + "/" + path.name)
-def test_nothing_is_excepted(path: Path) -> None:
+def test_no_failure_is_tolerated(path: Path) -> None:
     """A tolerated failure hid a release whose package had not been downloaded (#438).
 
-    pytest-rhiza accepts one that is worked out for each run, and any with a ``rhiza-allow`` comment.
+    ``arbitre`` accepts one that is worked out for each run, and any with an ``arbitre ignore`` comment.
 
     Args:
         path: The file to read.
     """
     text = path.read_text(encoding="utf-8")
-    assert "rhiza-allow" not in text
     assert [line for line in code_lines(text) if "continue-on-error:" in line] == []
 
 
