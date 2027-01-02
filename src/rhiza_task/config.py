@@ -332,6 +332,12 @@ class Config:
     # Pinned like the gates' tools above: it decides what the published book looks like, and
     # before 1.0 any release may change that or stop the build (#484).
     zensical_version: str = "==0.1.8"
+    # Off, because a warning is no reason to lose a book that builds today: zensical also warns
+    # about what mkdocstrings cannot resolve. On, a link to a page or heading that is gone fails.
+    book_strict: bool = False
+    # Off for the same reason: `book-nav` runs before a site is published, and a page outside the
+    # menu still works. Its own setting, so that a project can have either without the other.
+    book_nav_strict: bool = False
     uv_sync_args: tuple[str, ...] = ("--all-extras", "--all-groups")
     ci_os_matrix: tuple[str, ...] = DEFAULT_CI_OS_MATRIX
 

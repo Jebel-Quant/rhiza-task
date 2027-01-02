@@ -12,6 +12,7 @@ from pathlib import PurePosixPath
 
 from ..config import Config
 from ..spec import Failed, Skip
+from .menu import pages_outside
 
 _NAV_KEY = re.compile(r"^nav:\s*(?:#.*)?$")
 """The ``nav:`` mapping's own line: top-level, so no leading whitespace."""
@@ -128,7 +129,10 @@ def _built_candidates(target: str) -> tuple[str, ...]:
 
 
 def check(cfg: Config) -> None:
-    """Fail when a nav target is missing from the built site.
+    """Fail when a nav target is missing from the built site, and report the pages in no menu.
+
+    A page outside the menu works, so it is a warning unless ``book_nav_strict`` is set. rhiza's book
+    workflow runs this gate before publishing, and would otherwise hold back a sound site.
 
     Markdown targets are resolved through :func:`_built_candidates`; assets are matched
     verbatim. Why the gate exists, and why ``book`` does not depend on it, is on the task:
@@ -139,15 +143,21 @@ def check(cfg: Config) -> None:
 
     Raises:
         Skip: When the book has not been built, or ``mkdocs.yml`` declares no nav targets.
-        Failed: When at least one nav target is missing from the built site.
+        Failed: When at least one nav target is missing from the built site, or, with
+            ``book_nav_strict``, a page is missing from the menu.
     """
     output = cfg.path("book_output")
     if not output.is_dir():
         raise Skip(f"no built book at '{cfg.book_output}'; run `rhiza-task book` first")
 
-    targets = _nav_targets((cfg.root / "mkdocs.yml").read_text(encoding="utf-8", errors="replace"))
+    config = (cfg.root / "mkdocs.yml").read_text(encoding="utf-8", errors="replace")
+    targets = _nav_targets(config)
     if not targets:
         raise Skip("mkdocs.yml declares no nav targets")
+
+    outside = pages_outside(cfg, config, targets)
+    for page in outside:
+        print(f"[{'ERROR' if cfg.book_nav_strict else 'WARN'}] not in the menu, so no reader finds it: {page}")
 
     missing = [
         target
@@ -162,5 +172,10 @@ def check(cfg: Config) -> None:
             1,
             f"{len(missing)} of {len(targets)} nav target(s) missing from '{cfg.book_output}' -- "
             f"the site would publish a 404 in its own navigation",
+        )
+    if outside and cfg.book_nav_strict:
+        raise Failed(
+            1,
+            f"{len(outside)} page(s) missing from `nav` in mkdocs.yml -- add each, or list it under `not_in_nav` there",
         )
     print(f"[SUCCESS] all {len(targets)} nav target(s) resolve in {cfg.book_output}/")

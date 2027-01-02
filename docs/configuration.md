@@ -231,6 +231,8 @@ not a property of the repository:
 |---|---|---|
 | `mkdocs_extra_packages` | `("mkdocstrings[python]",)` | provisioned into the zensical build |
 | `zensical_version` | `==0.1.8` | the book builder |
+| `book_strict` | `false` | fail `book` when zensical warns, as it does about a link to a page or heading that is gone |
+| `book_nav_strict` | `false` | fail `book-nav` on a page that is missing from the menu, instead of warning |
 | `paper_folder` | `docs/paper` | the LaTeX root |
 | `presentation_file` | `PRESENTATION.md` | the Marp source, relative to the repository root; the slides are written beside it |
 | `marp_package` | `@marp-team/marp-cli` | unpinned, as `npm install -g` was; set `@marp-team/marp-cli@4.2.3` to pin |
@@ -330,26 +332,15 @@ RHIZA_LAYERS=rust uvx rhiza-task@1.22.0 test
 
 ### Opt-in checks
 
-pytest-rhiza has checks that no layer turns on, because not every project wants them:
-
-| check | what it finds |
-|---|---|
-| `test_docs` | a page missing from the menu in `mkdocs.yml`, and a link to a heading that does not exist |
-| `test_imports` | Python: a private name imported from another module, modules that import each other in a circle, and an import against the project's layers |
-| `test_test_suite` | Python: a test that checks nothing, and one that is skipped or expected to fail |
-
-`extra_rhiza_checks` adds them to the ones the project already runs:
+`extra_rhiza_checks` runs checks besides those the layers select, such as one of your own:
 
 ```toml
 [tool.rhiza-task]
-extra-rhiza-checks = ["pytest_rhiza.checks.test_docs", "pytest_rhiza.checks.test_imports"]
+extra-rhiza-checks = ["my_package.checks.test_naming"]
 ```
 
-Layers and exceptions go in `[tool.pytest-rhiza]`, which
-[pytest-rhiza's README](https://github.com/jebel-quant/pytest-rhiza#readme) describes. Files that
-the rhiza template owns are left out.
-
-pytest-rhiza drops more checks in its next version, most of them because a standard tool does the job.
+pytest-rhiza drops all its opt-in checks in its next version, and some others, mostly because a
+standard tool does the job.
 Take them, and their settings, out of `pyproject.toml` before moving to it:
 
 | check | use instead |
@@ -357,6 +348,8 @@ Take them, and their settings, out of `pyproject.toml` before moving to it:
 | `test_workflows` | [arbitre](https://arbitre.jdx.dev) |
 | `test_public_api` | `griffe check`, before a release: it compares the public names with the newest tag |
 | `test_code_size` | ruff's `PLR0915`, which limits the statements of a function |
+| `test_docs` | `book_nav_strict` for pages missing from the menu, `book_strict` for links in the docs, and [`links`](tasks.md#quality) for links in the README |
+| `test_imports` | pylint's `cyclic-import` for cycles, [import-linter](https://import-linter.readthedocs.io) for layers, and pyright's `reportPrivateUsage` for private names |
 | `test_docstrings` | nothing to do: `rhiza-test` runs these examples itself |
 | `test_readme`, `test_readme_validation` | nothing to do: `rhiza-test` checks the README itself |
 | `test_release_tags` | nothing to do: rhiza's release workflow refuses a tag that no branch contains |

@@ -122,7 +122,7 @@ Within `tasks/`, siblings may share: `python.py`, `rust.py` and `go.py` all impo
 `install_hooks` from `tasks/quality.py`, and `quality.py` imports
 `tasks/fences.py`. That is one layer, not an inversion.
 
-Four modules under `tasks/` register no task. `reports.py` holds the readers that take a count
+Some modules under `tasks/` register no task. `reports.py` holds the readers that take a count
 back out of the reports the gates' tools write, shared by the three language layers.
 `fences.py` holds the fenced-example checker that `docs-examples` and `rhiza-test` run, extracted when it had
 grown to two thirds of `quality.py`. It is also the worked example of **rule 4 deciding a design**: keeping the
@@ -132,7 +132,7 @@ point that takes the gate's whole body. It has one for each gate, `check` and `c
 helpers stayed private.
 Reach for the same shape rather than promoting a handful of privates the next time a task
 body outgrows its module. `nav.py` is that shape again: `book-nav`'s check, moved out when
-`book.py` reached the accumulation ceiling (#458). `archives.py` reads the sdists and wheels
+`book.py` reached the accumulation ceiling (#458), and `menu.py` finds the pages no menu entry leads to. `archives.py` reads the sdists and wheels
 `dist-check` builds, moved out of `dist.py` for the same reason, and its names were public
 already.
 
@@ -403,7 +403,7 @@ The rest came from asking what could get worse without a build failing (#445):
 And `tests/repo/test_quality_review.py` holds what `/rhiza:quality` otherwise finds by reading: the
 length of functions and modules, a program start that does not handle a refusal, a file or name
 in prose that is gone, a test switched off, and the public API. A page missing from the menu is
-pytest-rhiza's `test_docs`, under `rhiza-test`.
+`test_every_page_is_in_the_menu`, in `test_safeguards.py`.
 **`tests/repo/public_api.txt` records that API.** A line that has to go is a breaking change, and a new
 line is a promise.
 

@@ -264,6 +264,19 @@ class TestBook:
         assert (cfg.path("book_output") / ".nojekyll").is_file()
         assert recorder.find(f"zensical{cfg.zensical_version}").flags[0] == "build"
 
+    def test_a_warning_fails_the_build_only_when_asked_to(self, cfg: Config, recorder: Recorder) -> None:
+        """Zensical reports a dead link as a warning, and ``--strict`` is what makes it fail.
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+        """
+        (cfg.root / "mkdocs.yml").write_text("site_name: demo\n")
+        for strict in (False, True):
+            recorder.calls.clear()
+            book_tasks.book(replace(cfg, book_strict=strict))
+            assert ("--strict" in recorder.find(f"zensical{cfg.zensical_version}").flags) is strict
+
     def test_mkdocstrings_is_provisioned_by_default(self, cfg: Config, recorder: Recorder) -> None:
         """The zensical run must carry mkdocstrings without the repo configuring anything.
 

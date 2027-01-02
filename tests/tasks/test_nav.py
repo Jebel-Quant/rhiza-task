@@ -9,6 +9,8 @@ from rhiza_task.spec import Failed, Skip, lookup
 from rhiza_task.tasks import book as book_tasks
 from rhiza_task.tasks import nav as nav_checks
 
+pytestmark = pytest.mark.usefixtures("recorder")
+
 
 class TestBookNav:
     """``book-nav``: the gate on what the built site actually contains."""
