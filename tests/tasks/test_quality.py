@@ -47,9 +47,7 @@ class TestQuality:
         quality.rhiza_test(cfg)
         call = recorder.find("pytest")
         assert "--pyargs" in call.flags
-        assert call.flags[1:] == [
-            f"pytest_rhiza.checks.{name}" for name in ("test_release_tags", "test_pyproject", "test_docstrings")
-        ]
+        assert call.flags[1:] == [f"pytest_rhiza.checks.{name}" for name in ("test_release_tags", "test_pyproject")]
         assert call.kwargs["withs"] == (cfg.pytest_rhiza,)
 
     def test_rhiza_test_omits_the_with_when_the_provider_is_empty(self, cfg: Config, recorder: Recorder) -> None:
@@ -84,12 +82,11 @@ class TestQuality:
         quality.rhiza_test(replace(cfg, pytest_rhiza="  "))
         assert recorder.find("pytest").kwargs["withs"] == ()
 
-    def test_rhiza_test_tells_the_docstring_check_where_to_look(self, cfg: Config, recorder: Recorder) -> None:
+    def test_rhiza_test_tells_the_import_check_where_to_look(self, cfg: Config, recorder: Recorder) -> None:
         """``RHIZA_DOCTEST_FOLDERS`` carries ``source_folder`` into the checks.
 
-        Without it ``test_docstrings`` falls back to a literal ``src`` and reports
-        ``SKIPPED  No doctest folder found`` -- a green gate that measured nothing, which is
-        exactly the regression rhiza's doctest gate exists to prevent.
+        Without it ``test_imports`` falls back to a literal ``src``: a green gate that measured
+        nothing.
 
         Args:
             cfg: The resolved config.
@@ -100,7 +97,7 @@ class TestQuality:
         assert recorder.find("pytest").kwargs["env"] == {"RHIZA_DOCTEST_FOLDERS": cfg.source_folder}
 
     def test_rhiza_test_honours_a_relocated_source_folder(self, cfg: Config, recorder: Recorder) -> None:
-        """A repo declaring ``source-folder = "utils"`` gets its doctests checked.
+        """A repo declaring ``source-folder = "utils"`` gets that folder checked.
 
         The default would pass the assertion above by coincidence, since ``source_folder``
         already defaults to ``src``. This is the case that actually failed: rhiza itself

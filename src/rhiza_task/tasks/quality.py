@@ -32,7 +32,7 @@ from pathlib import Path
 from ..config import Config
 from ..spec import Failed, Guard, Skip, task
 from ..uv import TOOL_NOT_FOUND, not_started, tool, uv_run, uvx
-from . import fences
+from . import docstrings, fences
 
 TODO_PATTERN = re.compile(r"\b(TODO|FIXME|HACK)(\([^()]*\))?:")
 """A marker with its colon, and the name or issue Go's style puts between: ``(alice)`` (#418)."""
@@ -184,24 +184,19 @@ def links(cfg: Config) -> None:
 
 @task("rhiza-test", "run the rhiza repository checks", section="Quality", needs=("install",))
 def rhiza_test(cfg: Config) -> None:
-    """Run the ``pytest-rhiza`` checks against this repository, and check its README.
+    """Run the ``pytest-rhiza`` checks, and the examples in the docstrings and the README.
 
     The check modules are enumerated rather than globbed: pytest-rhiza ships the Rust and
     Go modules in the same distribution, so ``--pyargs pytest_rhiza.checks`` would collect
     checks that cannot pass on a Python project. See
     :data:`~rhiza_task.config.DEFAULT_RHIZA_CHECKS`.
 
-    ``install`` is a prerequisite because the docstring check imports the project's own
-    packages to run their doctests, which needs the dependencies present.
+    ``install`` is a prerequisite because :mod:`rhiza_task.tasks.docstrings` imports the project's own
+    packages, which needs the dependencies present.
 
-    ``RHIZA_DOCTEST_FOLDERS`` is what tells ``test_docstrings`` where to look, and it has
-    to be passed: the check falls back to ``SOURCE_FOLDER`` in ``.rhiza/.env`` and then to
-    a literal ``src``, so a repo whose Python lives anywhere else got
-    ``SKIPPED  No doctest folder found (looked for: src)`` and a **green** gate -- the
-    doctests went unchecked with nothing failing to say so. ``.rhiza/.env`` cannot cover
-    for it either: since rhiza stopped shipping ``.rhiza/.gitignore``, whose only content
-    was the ``!.env`` negation, that file is gitignored and a CI checkout never has one.
-    ``quality.mk`` exported the variable from ``DOCSTRING_FOLDERS``; this is that export.
+    ``RHIZA_DOCTEST_FOLDERS`` is what tells ``test_imports`` where to look. Without it the check
+    reads ``src``, so a repo whose Python lives anywhere else got a skip and a **green** gate.
+    The name is from when pytest-rhiza ran the doctests.
 
     No check is deselected while a release is in flight, and none needs to be. pytest-rhiza's
     version checks assert that the declared version is *not behind* the newest tag rather than
@@ -230,6 +225,7 @@ def rhiza_test(cfg: Config) -> None:
         # pytest-rhiza splits this on whitespace, so the extras ride along (#272).
         env={"RHIZA_DOCTEST_FOLDERS": " ".join(cfg.source_folders)},
     )
+    docstrings.check(cfg, _provider(cfg))
     fences.check_readme(cfg)
 
 
@@ -320,7 +316,7 @@ def docs_examples(cfg: Config) -> None:
     registration and the argument for the gate; that module is the implementation.
 
     ``install`` is a prerequisite because the executed half imports the project's own
-    packages, exactly as :func:`rhiza_test`'s docstring check does.
+    packages, exactly as :func:`rhiza_test` does for the docstrings.
 
     Args:
         cfg: The resolved config.

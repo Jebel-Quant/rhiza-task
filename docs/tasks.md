@@ -270,12 +270,15 @@ codebase that already argues its complex blocks in comments.
 `rhiza-test` runs the checks that used to live in a synced `.rhiza/tests/` folder, now
 provisioned as [`pytest-rhiza`](https://github.com/jebel-quant/pytest-rhiza). Which checks
 run is derived from the language layer: `test_release_tags` for all, plus
-`test_pyproject` and `test_docstrings` for Python. Others are
+`test_pyproject` for Python. Others are
 [opt-in](configuration.md#opt-in-checks).
 
 It also fails without a `README.md`, and checks the code in it the way
-`docs-examples` checks the docs pages: `pycon` fences are run, `python` and `bash` ones parsed. That
-part does not depend on `rhiza_checks`.
+`docs-examples` checks the docs pages: `pycon` fences are run, `python` and `bash` ones parsed. In a
+Python project it also runs the examples in the docstrings below the source folders, with
+`pytest --doctest-modules`. A module that needs a package which is not installed is skipped and
+named, and `RHIZA_DOCTEST_EXCLUDE` leaves out Python files that are data, such as templates. Neither
+part depends on `rhiza_checks`.
 
 *Which* pytest-rhiza runs them is configured, by
 [`pytest_rhiza`](configuration.md#environment-and-ci) — a pinned release by default, and the
