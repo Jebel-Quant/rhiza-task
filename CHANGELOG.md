@@ -1,5 +1,38 @@
 # Changelog
 
+## [2.0.0] - 2027-01-02
+
+> ⚠️ **Upgrade note.** pytest-rhiza is gone, and `rhiza-test` does its work itself. A project that
+> sets `rhiza-checks` or `extra-rhiza-checks` in `rhiza.toml` or `[tool.rhiza-task]` has to take
+> them out: they are errors now, and stop every task. `pytest-rhiza` there only causes a warning.
+> The task `test-pyproject` is now `release-state`. `docs/configuration.md` lists what replaces
+> each check; `test_test_suite`, `test_cargo_toml` and `test_go_module` have no replacement.
+>
+> Some gates can also reject what used to pass -- the check working, not a regression.
+> `rhiza-test` runs the `pycon` examples in `README.md`, parses its `python` and `bash` ones, and
+> runs the examples in docstrings with pytest. In a Python project it also fails when a version
+> has been on the default branch for more than `release_grace_days` (3) without a tag. `links`
+> follows links to a heading in `README.md` and `CONTRIBUTING.md`. `book-nav` names the pages in no
+> menu, as a warning unless `book_nav_strict` is set. To defer all of it, pin `rhiza-task<2`.
+
+### 🚀 Features
+
+- [**breaking**] Check the code in README.md in rhiza-test (#504)
+- [**breaking**] Run the examples in docstrings with pytest (#505)
+- [**breaking**] Stop running test_release_tags (#506)
+- [**breaking**] Check the links and the menu of the docs without pytest-rhiza (#507)
+- [**breaking**] Check the version against its release tags without pytest-rhiza (#508)
+- [**breaking**] Remove pytest-rhiza (#509)
+
+### 📚 Documentation
+
+- Say what replaces the checks pytest-rhiza drops (#503)
+
+### ⚙️ Miscellaneous Tasks
+
+- Check the workflows with arbitre instead of actionlint (#501)
+- Leave the workflow rules to arbitre, and drop test_workflows (#502)
+
 ## [1.22.0] - 2026-12-31
 
 ### 🚀 Features
