@@ -73,6 +73,9 @@ jobs:
           egress-policy: audit
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The step that pushes the `paper` branch needs the token.
+          persist-credentials: true
 
       - name: Detect docs/paper/*.tex
         id: check_tex
@@ -131,6 +134,7 @@ jobs:
         with:
           name: ${{ steps.pdf.outputs.pdf_file }}
           path: ${{ steps.pdf.outputs.pdf_path }}
+          if-no-files-found: error
           retention-days: 30
 
       # An orphan `paper` branch holding only the current PDF, so the latest build has a
@@ -206,7 +210,9 @@ jobs:
       # gone would pass on a `paper-clean` that deleted nothing at all.
       - name: rhiza-task paper-clean
         if: ${{ steps.check_tex.outputs.tex_present == 'true' }}
+        env:
+          PDF_PATH: ${{ steps.pdf.outputs.pdf_path }}
         run: |
           uv run rhiza-task paper-clean
-          test ! -e "${{ steps.pdf.outputs.pdf_path }}"
+          test ! -e "$PDF_PATH"
           test -z "$(find docs/paper -maxdepth 1 -name '*.log')"

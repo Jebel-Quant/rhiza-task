@@ -81,7 +81,7 @@ absent, and the yaml parser has to be fetched.
 Parsing is *not* validation, and the distinction is worth keeping: a ``toml`` fence that
 parses may still name a setting this package does not have, and a ``yaml`` fence that parses
 may still be an invalid workflow. Schema-checking either would need the schema, and for the
-workflow snippets actionlint already owns that question over the real files. What this closes
+workflow snippets arbitre already owns that question over the real files. What this closes
 is the narrower gap where a fence stopped being the language it claims.
 """
 
