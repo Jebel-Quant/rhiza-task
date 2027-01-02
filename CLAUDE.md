@@ -375,7 +375,7 @@ published CLI, so a runtime dependency is an install cost every consumer pays on
 after `bash -n` that can go *unavailable* on a working machine, and both follow the same
 rule — the fences are counted out of `checked` and named on their own `[INFO]` line, never
 assumed sound. Parsing is not validation: a fence that parses may still name a setting
-this package does not have, and for the workflow snippets actionlint already owns that
+this package does not have, and for the workflow snippets arbitre already owns that
 question over the real files.
 
 ### What a page or a workflow claims is compared with the code
@@ -580,7 +580,8 @@ Two things follow for a change to `pyproject.toml`:
   predates the resolved `pytest 8.0.0` will fail there and nowhere else.
 
 `ruff` is pinned to the same version in `ci.yml` and `.pre-commit-config.yaml`, on purpose,
-and dependabot moves neither. `.github/dependabot.yml` records at its foot which pins are
+and dependabot moves neither. So is `arbitre`, in `weekly.yml` and the hooks; it checks the
+workflows, with its rules and the accepted findings in `.github/arbitre.yaml`. `.github/dependabot.yml` records at its foot which pins are
 manual and why.
 
 ### The integration suite, and which tasks get a real run

@@ -10,6 +10,9 @@
 #
 # Monday 08:00 UTC matches weekly.yml's cron, so the dependency mail arrives together with
 # the `dep-compat` result that says whether the current ceiling still works.
+#
+# Each ecosystem waits 7 days before it proposes a release, because a compromised one is usually
+# taken down within days. Security updates do not wait.
 version: 2
 
 updates:
@@ -26,6 +29,8 @@ updates:
       interval: weekly
       day: monday
       time: "08:00"
+    cooldown:
+      default-days: 7
     # One PR for the lot rather than one per action. These bumps are read as a batch --
     # "are any of these a security fix?" -- and one PR per action is one CI run per
     # action to answer one question. A bump that then fails CI can still
@@ -51,6 +56,8 @@ updates:
       interval: weekly
       day: monday
       time: "08:00"
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
@@ -74,6 +81,8 @@ updates:
       interval: weekly
       day: monday
       time: "08:00"
+    cooldown:
+      default-days: 7
     groups:
       python:
         patterns: ["*"]
@@ -92,6 +101,8 @@ updates:
       interval: weekly
       day: monday
       time: "08:00"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 7
     commit-message:
       prefix: "build"
@@ -105,6 +116,8 @@ updates:
       interval: weekly
       day: monday
       time: "08:00"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 6
     commit-message:
       prefix: "build"
@@ -150,6 +163,8 @@ updates:
 #   * The tools a workflow starts with `uvx`, besides ruff: radon and mypy in ci.yml,
 #     git-cliff and cyclonedx-bom in rhiza_release.yml. No ecosystem reads a version out of a `run:` line.
 #     radon and mypy must equal the defaults above, which tests/repo/test_safeguards.py checks.
+#   * `arbitre` in weekly.yml and in .pre-commit-config.yaml, one pin in two places like ruff's.
+#     tests/repo/test_safeguards.py compares them.
 #   * `packaging` in rhiza_release.yml, which `uv run --with` provisions twice, for the same
 #     reason. Bump both together.
 #   * `hatchling` and `hatch-vcs`, in `build-constraint-dependencies` in pyproject.toml. They

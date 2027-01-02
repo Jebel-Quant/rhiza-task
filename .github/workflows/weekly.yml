@@ -7,8 +7,8 @@
 # Its semgrep job is not lifted: `rhiza-task semgrep` skips without .rhiza/semgrep.yml and
 # this repository ships none, exactly as pytest-rhiza does not.
 #
-# Three more jobs here are local rather than lifted, so the count does not reconcile with
-# upstream's: `advisories`, `mutation` and `link-check`. They exist because nothing else asks their
+# More jobs here are local rather than lifted, so the count does not reconcile with
+# upstream's: `advisories`, `mutation`, `actions` and `link-check` among them. They exist because nothing else asks their
 # question -- see each one's own comment.
 
 name: Weekly
@@ -40,6 +40,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.14.0"
@@ -83,6 +85,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.14.0"
@@ -125,6 +129,8 @@ jobs:
         shard: ["1/4", "2/4", "3/4", "4/4"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.14.0"
@@ -144,8 +150,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: compare the setting with the list
+        # For its pipefail, so that a failed question to GitHub is reported as one.
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           LC_ALL: C
@@ -154,6 +164,27 @@ jobs:
             | select(.type == "required_status_checks")
             | .parameters.required_status_checks[].context' | sort > "$RUNNER_TEMP/live.txt"
           grep -v '^#' .github/required-checks.txt | sort | diff - "$RUNNER_TEMP/live.txt"
+
+  # The hook runs arbitre without the network. These checks ask GitHub whether a pinned action was
+  # archived, moved or found vulnerable, and the answer can change with no commit here. Warnings
+  # fail the job, since nobody reads the log of a green one, and so does an unanswered question.
+  actions:
+    name: the pinned actions are still sound
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: true
+
+      - name: ask GitHub about the actions
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: uvx arbitre@3.3.0 --online=strict --strict-exit
 
   # The README's badges and links go to PyPI, to sibling repos and to the uv and Ruff
   # endpoints, and docs/ links outward too.
@@ -175,6 +206,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Check links in README.md and docs/
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0

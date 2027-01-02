@@ -112,6 +112,8 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # A later step fetches the branches, which needs the token in a private repository.
+          persist-credentials: true
           fetch-depth: 0
 
       - name: Set Tag Variable
@@ -191,6 +193,8 @@ jobs:
           version: "0.14.0"
 
       - name: Ensure release version is newer than latest published
+        # For its pipefail: without it, a failing `git tag` looks like a first release.
+        shell: bash
         env:
           TAG: ${{ steps.set_tag.outputs.tag }}
         run: |
@@ -251,6 +255,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install uv
@@ -310,7 +315,7 @@ jobs:
           # A glob rather than `ls` so shellcheck's SC2012 is satisfied and a surprising
           # filename cannot be word-split into a passing comparison.
           WHEELS=(dist/*.whl)
-          BUILT_VERSION=$(basename "${WHEELS[0]}" | cut -d- -f2)
+          BUILT_VERSION=$(cut -d- -f2 <<< "${WHEELS[0]##*/}")
 
           if [[ "$BUILT_VERSION" != "$NORMALIZED_TAG" ]]; then
             echo "::error::Version mismatch: built '$BUILT_VERSION' but tag is '$NORMALIZED_TAG' (from tag '$TAG_VERSION')"
@@ -359,13 +364,16 @@ jobs:
         # leaving a consumer unable to tell the published inventory from one
         # edited after the fact.
         if: hashFiles('pyproject.toml') != '' && github.event.repository.private == false
-        run: cp "${{ steps.attest-sbom.outputs.bundle-path }}" sbom.cdx.json.sigstore.json
+        env:
+          BUNDLE: ${{ steps.attest-sbom.outputs.bundle-path }}
+        run: cp "$BUNDLE" sbom.cdx.json.sigstore.json
 
       - name: Upload SBOM artifacts
         if: hashFiles('pyproject.toml') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom
+          if-no-files-found: error
           path: |
             sbom.cdx.json
             sbom.cdx.xml
@@ -383,7 +391,9 @@ jobs:
         # signature asset (*.intoto.jsonl) so a consumer can verify which
         # workflow run, on which commit, produced these artifacts.
         if: steps.buildable.outputs.buildable == 'true' && github.event.repository.private == false
-        run: cp "${{ steps.provenance.outputs.bundle-path }}" dist/provenance.intoto.jsonl
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: cp "$BUNDLE" dist/provenance.intoto.jsonl
 
       - name: Upload dist artifact
         if: steps.buildable.outputs.buildable == 'true'
@@ -391,6 +401,7 @@ jobs:
         with:
           name: dist
           path: dist
+          if-no-files-found: error
 
   # Don't try to upload artifacts to GitHub Release at all
   draft-release:
@@ -410,6 +421,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install uv
@@ -438,6 +450,8 @@ jobs:
           name: dist
           path: dist
 
+      # It also updates a draft that an earlier attempt left, which `gh release create` does not.
+      # arbitre ignore=superfluous-actions
       - name: Create GitHub Release with artifacts
         uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1.21.0
         with:
@@ -447,6 +461,7 @@ jobs:
           draft: true
           allowUpdates: true
           artifacts: "sbom/*,dist/provenance.intoto.jsonl"
+          artifactErrorsFailBuild: true
 
   # Decide at step-level whether to publish
   pypi:
@@ -470,6 +485,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Download dist artifact
@@ -534,6 +550,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install uv

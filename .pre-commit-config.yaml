@@ -90,10 +90,17 @@ repos:
       - id: check-dependabot
         args: ["--verbose"]
 
-  - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.12
+  # arbitre began as a fork of actionlint and has its checks, and adds those for security. Its
+  # settings are in .github/arbitre.yaml. It publishes no hook, so this one is local. weekly.yml
+  # names the same version, and tests/repo/test_safeguards.py compares the two.
+  - repo: local
     hooks:
-      - id: actionlint
+      - id: arbitre
+        name: arbitre
+        language: system
+        entry: uvx arbitre@3.3.0
+        files: ^\.github/(workflows/.*\.ya?ml|actions/.*/action\.ya?ml|dependabot\.yml|arbitre\.yaml)$
+        pass_filenames: false
 
   - repo: https://github.com/abravalheri/validate-pyproject
     rev: v0.25

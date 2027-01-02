@@ -183,6 +183,9 @@ def test_a_tool_pinned_in_two_places_has_one_version() -> None:
     revisions = dict(re.findall(r"repo: \S+/([\w-]+)\n(?:\s*#.*\n)*\s*rev: '?v?([\d.]+)'?", HOOKS))
     assert set(re.findall(r"uvx ruff@([\d.]+)", CI)) == {revisions["ruff-pre-commit"]}
     assert cfg.bandit_version == f"=={revisions['bandit']}"
+    weekly = (ROOT / ".github" / "workflows" / "weekly.yml").read_text(encoding="utf-8")
+    [hook] = re.findall(r"entry: uvx arbitre@([\d.]+)", HOOKS)
+    assert re.findall(r"uvx arbitre@([\d.]+)", weekly) == [hook]
     assert set(re.findall(r"uvx radon@([\d.]+)", CI)) == {cfg.radon_version.removeprefix("==")}
     assert set(re.findall(r" mypy@([\d.]+)", CI)) == {cfg.mypy_version.removeprefix("==")}
     release = (ROOT / ".github" / "workflows" / "rhiza_release.yml").read_text(encoding="utf-8")

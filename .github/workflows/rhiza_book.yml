@@ -30,7 +30,8 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Not where the book is published: cancelling could leave the site half deployed.
+  cancel-in-progress: ${{ github.ref_name != github.event.repository.default_branch }}
 
 permissions:
   contents: read
@@ -55,6 +56,8 @@ jobs:
           egress-policy: audit
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # The same action SHA and the same uv version as ci.yml, deliberately: a book that
       # builds on one uv and gates that pass on another is a resolver difference nothing
@@ -128,6 +131,7 @@ jobs:
         with:
           name: book
           path: _book/
+          if-no-files-found: error
           retention-days: 30
 
       - name: Upload the book as a Pages artifact
