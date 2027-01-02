@@ -228,9 +228,9 @@ fence it can check. None is a defect — see [Skip is an outcome](#skip-is-an-ou
 
 `docs-examples` doctests every `pycon` fence — all of one file's joined into a single
 session with `ELLIPSIS`, so a stale output is reported at the line of the example that
-printed it, and a fence flagged `+RHIZA_SKIP` is left out and counted as unchecked. It
-parses every `python` fence with `compile`, every `bash` fence with `bash -n` — parsed,
-never executed — every `toml` fence with `tomllib` and every `yaml` fence with a real
+printed it. A fence of any kind flagged `+RHIZA_SKIP` is left out and counted as unchecked. It
+parses every `python` fence with `compile`, every `bash`, `sh` or `shell` fence with `bash -n` —
+parsed, never executed, and not if it draws a directory tree — every `toml` fence with `tomllib` and every `yaml` fence with a real
 parser. Fences in lists and block quotes count too. A fence that is never closed fails, in any language. The legacy ```result``` block is no longer run or diffed — write `pycon`, where the
 expected output sits under the statement that produced it — and is named on the unchecked
 line instead. Fences in any other language are reported as unchecked with a count, because silence there would read as full coverage. It answers the
@@ -238,9 +238,8 @@ question no other gate does: not "is there a docstring?" but "is what the docume
 claims still true?"
 
 Its subject is the docs folder, plus the **data fences** — `toml` and `yaml` — in
-`README.md`. That split exists so no fence is checked twice: `README.md` belongs to
-pytest-rhiza's `test_readme_validation` under `rhiza-test`, which parses its code fences and
-does not look at data ones. The two gates therefore divide by language rather than by file,
+`README.md`. That split exists so no fence is checked twice: the code in `README.md` belongs to
+`rhiza-test`, which every project runs. The two gates therefore divide by language rather than by file,
 and README's contribution is reported on its own line so a partial look at a file is never
 mistaken for a full one.
 
@@ -270,10 +269,13 @@ codebase that already argues its complex blocks in comments.
 
 `rhiza-test` runs the checks that used to live in a synced `.rhiza/tests/` folder, now
 provisioned as [`pytest-rhiza`](https://github.com/jebel-quant/pytest-rhiza). Which checks
-run is derived from the language layer: the neutral ones, plus
-`test_pyproject` and `test_docstrings` for Python, `test_cargo_toml` for Rust,
-`test_go_module` for Go. Two more, for workflows and documentation, are
+run is derived from the language layer: `test_release_tags` for all, plus
+`test_pyproject` and `test_docstrings` for Python. Others are
 [opt-in](configuration.md#opt-in-checks).
+
+It also fails without a `README.md`, and checks the code in it the way
+`docs-examples` checks the docs pages: `pycon` fences are run, `python` and `bash` ones parsed. That
+part does not depend on `rhiza_checks`.
 
 *Which* pytest-rhiza runs them is configured, by
 [`pytest_rhiza`](configuration.md#environment-and-ci) — a pinned release by default, and the

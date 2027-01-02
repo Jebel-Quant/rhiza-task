@@ -184,7 +184,7 @@ def links(cfg: Config) -> None:
 
 @task("rhiza-test", "run the rhiza repository checks", section="Quality", needs=("install",))
 def rhiza_test(cfg: Config) -> None:
-    """Run the ``pytest-rhiza`` checks against this repository.
+    """Run the ``pytest-rhiza`` checks against this repository, and check its README.
 
     The check modules are enumerated rather than globbed: pytest-rhiza ships the Rust and
     Go modules in the same distribution, so ``--pyargs pytest_rhiza.checks`` would collect
@@ -212,6 +212,9 @@ def rhiza_test(cfg: Config) -> None:
     pytest-rhiza v0.4.0, so the deselection had excluded nothing for every default pin since,
     and it went in #256.
 
+    The README's examples are checked here and not by pytest-rhiza, since
+    :mod:`rhiza_task.tasks.fences` already does the same for the docs tree.
+
     The pin the checks are provisioned from is :func:`_provider`'s answer rather than the
     setting itself, so a repository can spell "resolve them from my own environment".
 
@@ -227,6 +230,7 @@ def rhiza_test(cfg: Config) -> None:
         # pytest-rhiza splits this on whitespace, so the extras ride along (#272).
         env={"RHIZA_DOCTEST_FOLDERS": " ".join(cfg.source_folders)},
     )
+    fences.check_readme(cfg)
 
 
 @task(
@@ -308,12 +312,8 @@ def docs_examples(cfg: Config) -> None:
     The gap this closes: ``docs-coverage`` asks whether a docstring *exists* and
     markdownlint asks whether the markdown is *well-formed*. Neither asks whether what the
     documentation **claims** is still true, and a stale command keeps rendering perfectly --
-    so the reader who finds out is a newcomer, at the worst moment. ``README.md`` was already
-    covered, by pytest-rhiza's ``test_readme_validation`` under :func:`rhiza_test`; the docs
-    tree had nothing, and it is the larger half.
-
-    Not a second check of ``README.md``, deliberately: that file is pytest-rhiza's subject,
-    and counting one verdict twice would make two gates report one fact.
+    so the reader who finds out is a newcomer, at the worst moment. The code in ``README.md`` is
+    checked by :func:`rhiza_test`, and not here a second time.
 
     Which languages are checked, how, and why two of them can go unavailable on a working
     machine all live in :mod:`rhiza_task.tasks.fences`, which holds the checker. This is the

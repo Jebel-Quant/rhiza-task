@@ -86,23 +86,17 @@ carries all three, so the question moves to runtime, and the manifest is the hon
 answer: it is what the toolchain itself looks for.
 """
 
-NEUTRAL_RHIZA_CHECKS = (
-    "pytest_rhiza.checks.test_readme",
-    "pytest_rhiza.checks.test_release_tags",
-    "pytest_rhiza.checks.test_readme_validation",
-)
-"""The checks every repository gets, whatever it is written in."""
+NEUTRAL_RHIZA_CHECKS = ("pytest_rhiza.checks.test_release_tags",)
+"""The checks every repository gets, whatever it is written in. ``rhiza-test`` checks the README itself."""
 
 LAYER_RHIZA_CHECKS = {
     "python": ("pytest_rhiza.checks.test_pyproject", "pytest_rhiza.checks.test_docstrings"),
-    "rust": ("pytest_rhiza.checks.test_cargo_toml",),
-    "go": ("pytest_rhiza.checks.test_go_module",),
 }
 """What each layer contributes, enumerated rather than globbed.
 
-pytest-rhiza ships all three layers' modules in one distribution, so
-``--pyargs pytest_rhiza.checks`` would collect checks that cannot pass -- ``test_go_module``
-against a Python project asserts a ``go.mod`` that is not there. In the make layer each
+``--pyargs pytest_rhiza.checks`` would collect checks that cannot pass -- ``test_pyproject``
+against a crate asserts a ``pyproject.toml`` that is not there. Rust and Go have none of their
+own: pytest-rhiza is dropping them, as no project used them. In the make layer each
 language fragment appended its own with ``RHIZA_CHECKS +=``; here the accumulator is
 replaced by the same derivation the ``+=`` was standing in for, from the layer set rather
 than from include order.

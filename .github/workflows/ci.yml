@@ -331,7 +331,7 @@ jobs:
       # What it adds that no other gate here reaches: `docs-coverage` asks whether a docstring
       # exists and markdownlint asks whether the markdown is well-formed, so the question
       # "is what the documentation *claims* still true?" had one answer for `README.md` --
-      # pytest-rhiza's `test_readme_validation`, via `rhiza-test` -- and none at all for
+      # `rhiza-test`, which checks the code in it -- and none at all for
       # `docs/`, which holds the larger share of the fences and `getting_started.md` among
       # them. That is the newcomer's first contact, and a stale command there renders
       # perfectly right up to the moment it is run.

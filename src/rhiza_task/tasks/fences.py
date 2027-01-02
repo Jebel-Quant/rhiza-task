@@ -1,4 +1,4 @@
-"""The fenced-example checker behind ``docs-examples``.
+"""The fenced-example checker behind ``docs-examples``, and ``rhiza-test``'s look at the README.
 
 Extracted from :mod:`rhiza_task.tasks.quality`, which had grown to 904 lines holding this
 alongside seven unrelated task bodies -- and a module docstring describing only the latter.
@@ -6,11 +6,11 @@ Nothing here breached the complexity ceiling; the maintainability index falling 
 36.52 over the two changes that built this up was the signal, and cohesion was the actual
 problem. See issue #113.
 
-**One name crosses the boundary: :func:`check`.** That is deliberate and not merely tidy.
+**Two names cross the boundary: :func:`check` and :func:`check_readme`.** That is deliberate and not merely tidy.
 ``CLAUDE.md``'s layering invariant forbids an underscore-prefixed name from crossing a
 module boundary, so keeping the ``@task`` in ``quality.py`` while moving the helpers here
 would have meant making seven private functions public -- turning an internal decomposition
-into an API. A single entry point taking the gate's whole body instead leaves the helpers
+into an API. An entry point for each gate, taking its whole body, instead leaves the helpers
 private, where they belong.
 
 What the gate is *for* stays on the task in ``quality.py``, because that is where a reader
@@ -55,10 +55,10 @@ Five kinds of fence are checked and the rest are counted:
   in document order, into a single doctest with one shared namespace and ``ELLIPSIS``, and
   run in the project environment -- so a stale output is reported at the file and line of
   the example that printed it. A fence flagged ``+RHIZA_SKIP`` in its info string is left
-  out and counted as unchecked, the flag pytest-rhiza reads in ``README.md``.
+  out and counted as unchecked. The flag does the same for every other kind.
 * ``python`` -- :func:`compile`, so a fence that is a *fragment* still passes. Names need not
   resolve; only the syntax is asserted.
-* ``bash``/``sh`` -- ``bash -n``, which parses without executing. Never executed, because a
+* ``bash``/``sh``/``shell`` -- ``bash -n``, which parses without executing. Never executed, because a
   README's shell is routinely ``rm -rf`` and ``git push``, and an unparseable fence is a
   documentation bug without running it.
 * ``toml`` -- :func:`tomllib.loads`, in this process. Stdlib at this package's Python floor,
@@ -150,7 +150,7 @@ class Scan:
 def check(cfg: Config) -> None:
     """Run the gate: parse every checkable fence, doctest the pycon ones, print the inventory.
 
-    The body of the ``docs-examples`` task, and the only public name in this module. The task
+    The body of the ``docs-examples`` task. The task
     itself is registered in :mod:`rhiza_task.tasks.quality` and carries the argument for why
     the gate exists.
 
@@ -178,13 +178,91 @@ def check(cfg: Config) -> None:
 
     broken = [
         *_unclosed_violations(scan.data),
-        *_syntax_violations(scan.fences),
-        *(_shell_violations(scan.fences, scan.bash, scratch) if scan.bash else []),
         *_toml_violations(scan.data),
         *(yaml_broken or []),
-        *_pycon_violations(scan.per_file, cfg, scratch),
+        *_code_violations(scan.per_file, scan.bash, cfg, scratch),
     ]
     _verdict(cfg, scan, broken, yaml_broken is not None)
+
+
+def check_readme(cfg: Config) -> None:
+    """Check that there is a ``README.md``, and that its code examples hold.
+
+    Part of ``rhiza-test``, which every repository runs, and not of ``docs-examples``, which is
+    opt-in and skips without a docs folder. pytest-rhiza did this with a parser of its own, until
+    the two were the same job done twice. The data fences stay with :func:`check`.
+
+    Args:
+        cfg: The resolved config.
+
+    Raises:
+        Failed: When there is no README, it is empty, or an example in it is broken or stale.
+    """
+    fences = _readme_code(cfg)
+    scratch = cfg.root / "_tests" / "readme-examples"
+    scratch.mkdir(parents=True, exist_ok=True)
+    bash = _working_bash(scratch) if _tally(fences).shell else None
+    broken = _code_violations([fences], bash, cfg, scratch)
+    for violation in broken:
+        print(violation)
+    _report(fences, bash, True, 1)
+    if broken:
+        raise Failed(1, f"{len(broken)} broken example(s) in README.md")
+
+
+def _readme_code(cfg: Config) -> list[Fence]:
+    """Return every fence of ``README.md`` but the data fences, which :func:`_readme_fences` has.
+
+    Args:
+        cfg: The resolved config.
+
+    Returns:
+        The fences, in document order.
+
+    Raises:
+        Failed: When there is no README, or it is empty.
+    """
+    readme = cfg.root / "README.md"
+    text = readme.read_text(encoding="utf-8", errors="replace") if readme.is_file() else ""
+    if not text.strip():
+        raise Failed(1, "README.md is missing or empty")
+    return [fence for fence in _fences("README.md", text) if fence.language not in DATA_FENCE_LANGUAGES]
+
+
+def _working_bash(scratch: Path) -> str | None:
+    """Return a bash that can parse, or None.
+
+    On Windows the first one on the PATH may be the WSL launcher, which fails on any script when
+    no distribution is installed. ``rhiza-test`` would then report every fence as broken.
+
+    Args:
+        scratch: Directory for the throwaway script.
+
+    Returns:
+        Its path, or None when there is none or it rejects a script that does nothing.
+    """
+    bash = shutil.which("bash")
+    return bash if bash and _shell_problem(":\n", bash, scratch / "fence.sh") is None else None
+
+
+def _code_violations(per_file: list[list[Fence]], bash: str | None, cfg: Config, scratch: Path) -> list[str]:
+    """Return what is wrong with the python, shell and pycon fences of some files.
+
+    Args:
+        per_file: Fences grouped by file.
+        bash: Absolute path to bash, or None to leave the shell fences unchecked.
+        cfg: The resolved config.
+        scratch: Directory for the throwaway files.
+
+    Returns:
+        Violation messages, one per broken fence or example.
+    """
+    fences = [fence for one_file in per_file for fence in one_file if not fence.skip]
+    return [
+        *_syntax_violations(fences),
+        *(_shell_violations(fences, bash, scratch) if bash else []),
+        *_pycon_violations(per_file, cfg, scratch),
+    ]
 
 
 def _scan(cfg: Config) -> Scan:
@@ -233,7 +311,7 @@ def _verdict(cfg: Config, scan: Scan, broken: list[str], yaml_ran: bool) -> None
         # Its own line, and outside the inventory above, because README contributes only its
         # data fences: folding two of its ten into "12 file(s), 64 fence(s)" would read as
         # full coverage of a file this gate deliberately only half-looks at.
-        print(f"[INFO] README.md: {len(scan.readme)} data fence(s) checked; its code fences are pytest-rhiza's")
+        print(f"[INFO] README.md: {len(scan.readme)} data fence(s) checked; its code fences are rhiza-test's")
     # `broken` is asked first: a fence in a language nobody checks can still be left open.
     if not broken and not measured and not scan.readme:
         raise Skip(f"no checkable fence under {cfg.docs_folder}")
@@ -262,21 +340,22 @@ DOC_FENCE_OPEN = re.compile(
     r"[ \t]*(?P<marker>`{3,}(?=[^`]*$)|~{3,})[ \t]*(?P<language>\S*)(?P<flags>.*)"
 )
 
-# `bash` and `sh` only. `console` and `shell-session` are excluded on purpose: their content
+# `console` and `shell-session` are excluded on purpose: their content
 # is a transcript -- prompts, output and all -- so `bash -n` would reject the very thing that
 # makes them correct. A language this set does not name is counted as unchecked and reported
 # rather than guessed at.
-SHELL_FENCE_LANGUAGES = frozenset({"bash", "sh"})
+SHELL_FENCE_LANGUAGES = frozenset({"bash", "sh", "shell"})
+
+# A line that starts with one of these is drawn, not typed: the fence is a directory tree.
+# Anchored, because a command may print such a character.
+TREE_LINE = re.compile(r"^[ \t]*(?:├──|└──|│)", re.MULTILINE)
 
 PYTHON_FENCE_LANGUAGE = "python"
 
-# The convention for a runnable example across the fleet: a standard doctest transcript. The
-# same spelling pytest-rhiza doctests in README.md, so one example reads the same way in the
-# README and in the book.
+# The convention for a runnable example across the fleet: a standard doctest transcript.
 PYCON_FENCE_LANGUAGE = "pycon"
 
-# The info-string flag that takes one fence out of execution, spelled as pytest-rhiza spells
-# it so a fence copied between README.md and the docs tree keeps its meaning.
+# The info-string flag that takes one fence out of every check but the one for its closing line.
 SKIP_FLAG = "+RHIZA_SKIP"
 
 # `tomllib` is stdlib at the floor this package declares (`requires-python = ">=3.11"`), so
@@ -325,17 +404,9 @@ for number, where in enumerate((here / "index.txt").read_text(encoding="utf-8").
 (here / "report.txt").write_text("\\n".join(broken), encoding="utf-8")
 """
 
-# The languages this gate checks in ``README.md`` as well as under the docs folder, and the
-# reason is a gap rather than a preference. ``README.md`` is pytest-rhiza's subject -- its
-# ``test_readme_validation`` runs under `rhiza-test` -- so this gate has always left the file
-# alone to keep one verdict per fact. But that module contains no reference to `toml` or
-# `yaml` at all, so README's data fences were checked by *nothing*: both of this repository's
-# are `[tool.rhiza-task]` and `rhiza.toml` examples naming real settings, which is exactly the
-# class that goes stale when a setting is renamed. See issue #112.
-#
-# So the two gates divide by *language* rather than by file, which keeps the no-double-verdict
-# rule intact and statable: pytest-rhiza owns README's code fences, this owns data fences
-# everywhere. Should pytest-rhiza ever learn toml, this set is the one place to narrow.
+# The languages `docs-examples` checks in ``README.md`` as well as under the docs folder (#112).
+# README's code fences belong to `rhiza-test`, which every repository runs: see
+# :func:`check_readme`. Dividing by language keeps one verdict per fact.
 DATA_FENCE_LANGUAGES = YAML_FENCE_LANGUAGES | {TOML_FENCE_LANGUAGE}
 CHECKED_FENCE_LANGUAGES = (
     SHELL_FENCE_LANGUAGES | YAML_FENCE_LANGUAGES | {PYCON_FENCE_LANGUAGE, PYTHON_FENCE_LANGUAGE, TOML_FENCE_LANGUAGE}
@@ -407,9 +478,8 @@ class Fence:
         line: 1-based line number of the opening fence.
         language: The info string's first word, lowercased; empty when the fence carries none.
         code: The block's content, dedented.
-        skip: Whether the info string carries :data:`SKIP_FLAG`. Honoured by the pycon check
-            alone, which is the one that executes; defaulted so a fence built by hand is an
-            ordinary one.
+        skip: Whether the info string carries :data:`SKIP_FLAG`. Defaulted so a fence built by
+            hand is an ordinary one.
         closed: Whether a closing marker, or the end of its block quote, ended it.
     """
 
@@ -434,13 +504,13 @@ class Tally:
     Attributes:
         pycon: ``pycon`` fences not flagged ``+RHIZA_SKIP``, doctested per file.
         python: ``python`` fences, checked by :func:`compile`.
-        shell: ``bash``/``sh`` fences, checked by ``bash -n`` when bash is present.
+        shell: ``bash``/``sh``/``shell`` fences, checked by ``bash -n`` when bash is present.
         toml: ``toml`` fences, checked in-process by :mod:`tomllib`.
         yaml: ``yaml``/``yml`` fences, checked by a provisioned parser in a subprocess.
         unchecked: Each remaining language paired with its count, commonest first and then
             alphabetically so the report line is diffable between runs. A fence with no
-            language at all is counted under ``(none)``, and a skipped pycon fence under
-            ``pycon +RHIZA_SKIP`` -- named, because a skip is a fence nothing ran.
+            language at all is counted under ``(none)``, and a skipped one under its language and
+            the flag, such as ``pycon +RHIZA_SKIP`` -- named, because a skip is a fence nothing ran.
     """
 
     pycon: int
@@ -578,12 +648,8 @@ def _closes(line: str, marker: str) -> bool:
 def _readme_fences(cfg: Config) -> list[Fence]:
     """Return ``README.md``'s data fences, and none of its code fences.
 
-    The filter is the whole function. ``README.md`` belongs to pytest-rhiza's
-    ``test_readme_validation``, which doctests its pycon fences and parses its python and
-    shell ones, so taking the whole
-    file would make two gates report one fact -- the thing this gate has always refused to do.
-    Taking only the languages that module does not know about closes the gap without creating
-    the overlap: see :data:`DATA_FENCE_LANGUAGES` for why those are toml and yaml.
+    The filter is the whole function. :func:`check_readme` checks the others under
+    ``rhiza-test``, and two gates should not report one fact.
 
     Absent rather than required: a repository need not have a README, and this gate's subject
     is the docs tree.
@@ -598,7 +664,7 @@ def _readme_fences(cfg: Config) -> list[Fence]:
     if not readme.is_file():
         return []
     found = _fences("README.md", readme.read_text(encoding="utf-8", errors="replace"))
-    return [fence for fence in found if fence.language in DATA_FENCE_LANGUAGES]
+    return [fence for fence in found if fence.language in DATA_FENCE_LANGUAGES and not fence.skip]
 
 
 def _syntax_violations(fences: list[Fence]) -> list[str]:
@@ -652,10 +718,15 @@ def _shell_violations(fences: list[Fence], bash: str, scratch: Path) -> list[str
     """
     script = scratch / "fence.sh"
     broken: list[str] = []
-    for fence in fences:
-        if fence.language in SHELL_FENCE_LANGUAGES and (why := _shell_problem(fence.code, bash, script)):
+    for fence in filter(_is_script, fences):
+        if why := _shell_problem(fence.code, bash, script):
             broken.append(f"{fence.path}:{fence.line}: shell fence does not parse: {why}")
     return broken
+
+
+def _is_script(fence: Fence) -> bool:
+    """Return whether a fence is shell to be parsed, and not a directory tree labelled as shell."""
+    return fence.language in SHELL_FENCE_LANGUAGES and not TREE_LINE.search(fence.code)
 
 
 def _shell_problem(code: str, bash: str, script: Path) -> str | None:
@@ -713,7 +784,7 @@ def _toml_violations(fences: list[Fence]) -> list[str]:
     """
     broken: list[str] = []
     for fence in fences:
-        if fence.language != TOML_FENCE_LANGUAGE:
+        if fence.language != TOML_FENCE_LANGUAGE or fence.skip:
             continue
         try:
             tomllib.loads(fence.code)
@@ -761,7 +832,7 @@ def _yaml_violations(fences: list[Fence], cfg: Config, scratch: Path) -> list[st
         and did not finish, which fails the gate; or None when the parser could not be
         provisioned at all, so the caller can report the fences as unchecked rather than sound.
     """
-    targets = [fence for fence in fences if fence.language in YAML_FENCE_LANGUAGES]
+    targets = [fence for fence in fences if fence.language in YAML_FENCE_LANGUAGES and not fence.skip]
     if not targets:
         return []
 
@@ -821,8 +892,7 @@ def _pycon_violations(per_file: list[list[Fence]], cfg: Config, scratch: Path) -
 
     ``ELLIPSIS`` is on, so ``...`` in an expected output matches anything -- a path, an
     address, a timing. That is the one loosening, and it is opt-in *per example*: an output
-    that does not write ``...`` is compared exactly. It is the same flag pytest-rhiza doctests
-    ``README.md`` with, so one example has one meaning in both places.
+    that does not write ``...`` is compared exactly.
 
     A subprocess through :func:`~rhiza_task.uv.uv_run`, in the project environment, and not
     :func:`exec` in this process, which would be shorter: the examples in
@@ -937,9 +1007,9 @@ def _kind(fence: Fence) -> str:
     """Return the key a fence is counted under.
 
     Its language, except in two cases. A fence with none is ``(none)``, so the unchecked line
-    has something to print. A skipped pycon fence is ``pycon +RHIZA_SKIP``, which is not in
+    has something to print. A skipped one has the flag added, which is not in
     :data:`CHECKED_FENCE_LANGUAGES` -- so it lands in the unchecked count by construction,
-    rather than being tallied as doctested when nothing ran it.
+    rather than being tallied as checked when nothing looked at it.
 
     Args:
         fence: One fence.
@@ -947,9 +1017,8 @@ def _kind(fence: Fence) -> str:
     Returns:
         The tally key.
     """
-    if fence.language == PYCON_FENCE_LANGUAGE and fence.skip:
-        return f"{PYCON_FENCE_LANGUAGE} {SKIP_FLAG}"
-    return fence.language or "(none)"
+    language = fence.language or "(none)"
+    return f"{language} {SKIP_FLAG}" if fence.skip else language
 
 
 def _report(fences: list[Fence], bash: str | None, yaml_ran: bool, files: int) -> bool:
@@ -989,7 +1058,7 @@ def _report(fences: list[Fence], bash: str | None, yaml_ran: bool, files: int) -
         f"[INFO] {tally.pycon} pycon, {tally.python} python, {tally.shell} shell, {tally.toml} toml, {tally.yaml} yaml"
     )
     if bash is None and tally.shell:
-        print(f"[INFO] bash not found: {tally.shell} shell fence(s) went unchecked")
+        print(f"[INFO] no working bash: {tally.shell} shell fence(s) went unchecked")
     if not yaml_ran and tally.yaml:
         print(f"[INFO] yaml parser unavailable: {tally.yaml} yaml fence(s) went unchecked")
     if tally.unchecked:
