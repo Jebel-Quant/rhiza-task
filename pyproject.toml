@@ -274,7 +274,7 @@ typechecker = "both"
 extra-source-folders = [".github/scripts"]
 
 # Opt-in checks, run besides those every Python project gets.
-extra-rhiza-checks = ["pytest_rhiza.checks.test_workflows", "pytest_rhiza.checks.test_docs"]
+extra-rhiza-checks = ["pytest_rhiza.checks.test_docs"]
 
 # The folders under `tests/` follow `src/`, and most files one module of it, but the suite is
 # not a 1:1 mirror: `test_layers.py`, `test_bundles.py` and `test_every_task.py` cover what

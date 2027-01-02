@@ -388,9 +388,8 @@ the next drift is a failing test rather than a finding:
   every settings example loads, every registered module is on `docs/api.md`, and every link to
   a heading finds it. Wherever a dependency's minimum or the number of outcomes is quoted, in
   `src/`, the workflows and this file too, it is the real one. **Raising a pinned tool version therefore means editing its row too.**
-- `tests/repo/test_workflows.py`: a read-only default token, no `continue-on-error` and no
-  `rhiza-allow` comment. The general rules are pytest-rhiza's `test_workflows`, which
-  `rhiza-test` runs: a time limit on every job, every third-party action pinned to a commit, and
+- `tests/repo/test_workflows.py`: a read-only default token and no `continue-on-error`. The
+  general rules are `arbitre`'s, which `fmt` runs: a time limit on every job, every third-party action pinned to a commit, and
   no tag name, branch name or event text inside a `run:` script, where it would be executed. Pass
   such text through `env:`. **A new CI job goes in `.github/required-checks.txt`**, which this compares
   with `ci.yml`, and in the `main` ruleset, which `weekly.yml` compares with that file.

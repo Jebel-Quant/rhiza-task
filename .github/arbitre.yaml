@@ -5,11 +5,18 @@
 # `uvx arbitre --explain <rule>` says what a rule is for.
 profile: default
 
+# The header of rhiza_release.yml has a line that reads "Generated using", so arbitre would take the
+# file for a tool's output and leave out the rules on pins and time limits there.
+generated-files: report
+
 # From the pedantic profile, the rules about a token within reach of a step that does not need it,
 # and about a green run that produced nothing.
 rules:
   persisted-credentials: error
   fail-fast-action-inputs: error
+  continue-on-error:
+    level: error
+    steps: true
   template-injection:
     level: error
     pedantic: true
