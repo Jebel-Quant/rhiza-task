@@ -269,9 +269,8 @@ codebase that already argues its complex blocks in comments.
 
 `rhiza-test` runs the checks that used to live in a synced `.rhiza/tests/` folder, now
 provisioned as [`pytest-rhiza`](https://github.com/jebel-quant/pytest-rhiza). Which checks
-run is derived from the language layer: `test_release_tags` for all, plus
-`test_pyproject` for Python. Others are
-[opt-in](configuration.md#opt-in-checks).
+run is derived from the language layer: `test_pyproject` for Python, and none for Rust and Go.
+Others are [opt-in](configuration.md#opt-in-checks).
 
 It also fails without a `README.md`, and checks the code in it the way
 `docs-examples` checks the docs pages: `pycon` fences are run, `python` and `bash` ones parsed. In a

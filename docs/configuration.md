@@ -359,6 +359,7 @@ Take them, and their settings, out of `pyproject.toml` before moving to it:
 | `test_code_size` | ruff's `PLR0915`, which limits the statements of a function |
 | `test_docstrings` | nothing to do: `rhiza-test` runs these examples itself |
 | `test_readme`, `test_readme_validation` | nothing to do: `rhiza-test` checks the README itself |
+| `test_release_tags` | nothing to do: rhiza's release workflow refuses a tag that no branch contains |
 | `test_test_suite`, `test_cargo_toml`, `test_go_module` | no replacement |
 
 To drop a check instead, list the ones to keep in `rhiza_checks`, which replaces the derived set.
