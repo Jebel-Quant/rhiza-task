@@ -29,17 +29,17 @@ class TestDocstrings:
             monkeypatch: pytest's patcher.
         """
         (cfg.root / "README.md").write_text("# Demo\n")
-        for name in ("lib/demo/a.py", "lib/demo/templates/b.py"):
+        for name in ("lib/demo/a.py", "lib/demo/deep/templates/b.py"):
             (cfg.root / name).parent.mkdir(parents=True, exist_ok=True)
             (cfg.root / name).touch()
         cfg = replace(cfg, source_folder="lib")
         for inherited in ("", "elsewhere"):
             monkeypatch.setenv("PYTHONPATH", inherited)
-            monkeypatch.setenv("RHIZA_DOCTEST_EXCLUDE", "lib/*/templates /nowhere")
+            monkeypatch.setenv("RHIZA_DOCTEST_EXCLUDE", "lib/**/templates /nowhere")
             recorder.calls.clear()
             quality.rhiza_test(cfg)
             call = recorder.calls[1]
-            ignored = f"--ignore={Path('lib/demo/templates')}"
+            ignored = f"--ignore={Path('lib/demo/deep/templates')}"
             assert call.flags == [*docstrings.DOCTEST_ARGS, ignored, "lib"]
             assert call.kwargs["withs"] == (cfg.pytest_rhiza,)
             paths = [str(cfg.root / "lib"), *([inherited] if inherited else [])]
