@@ -227,7 +227,7 @@ class Config:
     # tasks/extras.py: both are places where the tool's *output* is the gate's meaning, so
     # what version produced it is part of the gate. A consumer wanting a different ty sets
     # this rather than forking the task; one wanting the newest sets it empty, which is a
-    # manifest-only spelling for the reason `pytest_rhiza` above documents -- `_from_environ`
+    # manifest-only spelling: `_from_environ`
     # and `_from_env_file` in settings.py drop an empty value as unset, and only TOML tells an
     # empty string from an absent key.
     #
@@ -331,27 +331,10 @@ class Config:
     # deploys exactly as before.
     deploy_pages: bool = True
 
-    # Pinned to a tag rather than a branch: a gate that moves under you is not a gate.
-    #
-    # Set it **empty** and `rhiza-test` passes no `--with` at all, resolving pytest-rhiza
-    # from the project environment instead -- the way to try an unreleased check against a
-    # real subject without publishing one first. Like `mkdocs_extra_packages` above, that is
-    # a manifest-only spelling: `_from_environ` and `_from_env_file` drop an empty value as
-    # unset, and only TOML tells an empty string from an absent key. See
-    # `tasks/quality.py`'s `_provider`, which also records why `"."` is not the shorthand it
-    # looks like.
-    pytest_rhiza: str = "pytest-rhiza @ git+https://github.com/Jebel-Quant/pytest-rhiza@v0.12.0"
-
     # Empty by default and filled in `_validate_layers` from the manifests present. Setting it
     # explicitly -- in pyproject.toml, or RHIZA_LAYERS=rust -- switches detection off, which
     # is what a repository carrying two manifests and wanting one gate set needs.
     layers: tuple[str, ...] = ()
-
-    # Test modules for `rhiza-test` to run with pytest. None by default, now that pytest-rhiza's
-    # are here or in a standard tool. The two are one list: the second was the way to add to
-    # a default that no longer exists, and projects still set it.
-    rhiza_checks: tuple[str, ...] = ()
-    extra_rhiza_checks: tuple[str, ...] = ()
 
     # Turns Skip into failure. The answer to jointview's own complaint about "a green gate
     # measuring nothing": set it in CI and a missing folder is a red build rather than a
@@ -452,7 +435,7 @@ class Config:
                 raise ValueError(msg)
 
     def _validate_layers(self) -> None:
-        """Default :attr:`layers` from the repository, then check it, and join the two check lists.
+        """Default :attr:`layers` from the repository, then check it.
 
         Setting ``layers`` explicitly switches detection off, which is what a repository
         carrying two manifests and wanting one gate set needs -- so the defaulting is
@@ -467,8 +450,6 @@ class Config:
         if unknown:
             msg = f"unknown layer(s) {', '.join(unknown)}; known: {', '.join(LAYERS)}"
             raise ValueError(msg)
-        checks = dict.fromkeys([*self.rhiza_checks, *self.extra_rhiza_checks])
-        object.__setattr__(self, "rhiza_checks", tuple(checks))
 
     def _validate_typechecker(self) -> None:
         """Reject a :attr:`typechecker` outside the enumerated set.
@@ -710,29 +691,19 @@ class Config:
         keep in step. A caller outside this module asking "which field is this?" is asking
         :class:`Config`, so it is spelled as a question :class:`Config` can be asked.
 
-        The ``RHIZA_`` prefix is optional, so it is stripped -- but only when what remains
-        is actually a field. Stripping unconditionally made ``RHIZA_CHECKS`` resolve to
-        the unknown field ``checks``, so the setting was silently dropped and
-        ``rhiza_checks`` was reachable from the environment only as ``RHIZA_RHIZA_CHECKS``.
-        Trying the whole name as a fallback fixes that without disturbing the fields whose
-        prefix *is* redundant: ``RHIZA_CI_OS_MATRIX`` still resolves to ``ci_os_matrix``,
-        and the doubled spelling keeps working for anyone who found it.
+        The ``RHIZA_`` prefix is optional, so no field's own name may begin with it.
 
         Args:
-            name: e.g. ``RHIZA_CI_OS_MATRIX``, ``SOURCE_FOLDER`` or ``rhiza-checks``.
+            name: e.g. ``RHIZA_CI_OS_MATRIX``, ``SOURCE_FOLDER`` or ``complexity-max``.
 
         Returns:
-            e.g. ``ci_os_matrix``, ``source_folder``, ``rhiza_checks``.
+            e.g. ``ci_os_matrix``, ``source_folder``, ``complexity_max``.
 
         Examples:
-            >>> Config.field_for("SOURCE_FOLDER"), Config.field_for("rhiza-checks")
-            ('source_folder', 'rhiza_checks')
+            >>> Config.field_for("SOURCE_FOLDER"), Config.field_for("RHIZA_COMPLEXITY_MAX")
+            ('source_folder', 'complexity_max')
         """
-        lowered = name.lower().replace("-", "_")
-        stripped = lowered.removeprefix("rhiza_")
-        if stripped in _FIELD_NAMES or lowered not in _FIELD_NAMES:
-            return stripped
-        return lowered
+        return name.lower().replace("-", "_").removeprefix("rhiza_")
 
     @classmethod
     def load(cls, root: Path | None = None, **overrides: Any) -> Config:

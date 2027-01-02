@@ -11,9 +11,8 @@ This module is that gate. It is a test rather than ``--doctest-modules`` in ``py
 or in the ``test`` task's argument vector, for two reasons:
 
 * the task ships to consumer repositories, where it would change how their suite is collected;
-* ``addopts`` applies to every pytest this repo runs, including ``rhiza-test``'s
-  ``pytest --pyargs pytest_rhiza.checks.*`` -- which would gate a *dependency's* doctests
-  in this repo's name, and turn this repo red for an upstream release.
+* ``addopts`` applies to every pytest this repo runs, including the one of ``rhiza-test``, which
+  runs these examples already.
 
 It is also the one place the suite's hermeticism bends: importing every module under
 ``src/`` is not patching anything. That is harmless here -- importing a task module only
@@ -50,8 +49,7 @@ LOAD_BEARING = (
 
 Named explicitly, because the test above is otherwise satisfied by a repository with no
 examples at all: a module with nothing to run reports ``0 of 0`` and passes. That is the
-same "green gate that measured nothing" failure the ``RHIZA_DOCTEST_FOLDERS`` tests in
-``test_quality.py`` exist to prevent.
+"green gate that measured nothing" failure once more.
 """
 
 

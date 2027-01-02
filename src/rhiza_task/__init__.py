@@ -6,8 +6,6 @@ shadowed or patched wherever a project disagreed with them. Here they are a depe
 pin -- ``uvx rhiza-task@1.6.0 test`` -- so there is nothing to copy, nothing to exclude in
 ``template.yml``, and nothing to drift.
 
-Sibling to ``pytest-rhiza``, which did the same for ``.rhiza/tests``.
-
 Layout:
 
 * :mod:`rhiza_task.spec` -- the task model: ``Task``, ``Guard``, ``Skip``/``Failed``, and

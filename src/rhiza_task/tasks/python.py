@@ -19,22 +19,9 @@ from pathlib import Path
 from ..config import Config
 from ..spec import REGISTRY, Failed, Guard, Measured, Skip, task
 from ..uv import uv, uv_run, uvx
+from .pins import PYTEST_PINS
 from .quality import PYTHON_SOURCE, TEST_FILES, install_hooks
 from .reports import cobertura_files, cyclonedx_documents, junit_tests
-
-TEST_TOOLS_FILE = Path(__file__).parent / "testtools" / "requirements.txt"
-"""Where the versions ``test`` and ``coverage`` run at are written.
-
-A requirements file and not a tuple here, because dependabot can raise it (#467).
-"""
-
-PYTEST_PINS = tuple(TEST_TOOLS_FILE.read_text(encoding="utf-8").split())
-"""What ``test`` and ``coverage`` inject: pytest and its plugins, each at an exact version.
-
-Exact for the reason ``ty_version`` in :mod:`rhiza_task.config` gives: a release of any of
-them must not change a gate's verdict on an unchanged repository. They win over the version a
-project locks, because uv puts ``--with`` packages in front of the project's environment.
-"""
 
 PYTEST_WITHS = (
     "pytest>=9.1.0",

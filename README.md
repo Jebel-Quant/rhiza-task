@@ -39,9 +39,6 @@ uvx rhiza-task@1.22.0 test
 📖 **[Documentation](https://jebel-quant.github.io/rhiza-task/)** — the task catalogue,
 the six configuration layers, and how to add a task of your own.
 
-Sibling to [`pytest-rhiza`](https://github.com/jebel-quant/pytest-rhiza), whose checks are now
-here, in the `rhiza-test` task, or in a standard tool.
-
 > **Coming from the rhiza make layer?** Task names are unchanged.
 > [Migrating from make](https://jebel-quant.github.io/rhiza-task/migration/) has the three
 > steps, and the fragment-relocation trap that silently drops targets.

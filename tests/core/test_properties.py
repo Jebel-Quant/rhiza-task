@@ -7,7 +7,7 @@ writing it down. Config parsing is the exception. ``Config.field_for`` and
 file, ``rhiza.toml``, a manifest, the environment -- and both have already shipped a bug
 that a fixture list did not catch and could not have:
 
-* ``RHIZA_CHECKS`` resolved to the unknown field ``checks`` and was silently dropped,
+* A former setting, ``RHIZA_CHECKS``, resolved to the unknown field ``checks`` and was silently dropped,
   because the prefix was stripped unconditionally. The field whose own name starts with
   ``rhiza_`` was the one case nobody enumerated.
 * ``UV_SYNC_ARGS="--group test"`` reached a ``tuple[str, ...]`` field as a ``str`` and was

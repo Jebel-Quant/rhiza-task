@@ -18,7 +18,7 @@ hide:
 
 ---
 
-**Quick links:** [📦 PyPI](https://pypi.org/project/rhiza-task/) • [📚 Repository](https://github.com/jebel-quant/rhiza-task) • [🐛 Issues](https://github.com/jebel-quant/rhiza-task/issues) • [🌱 rhiza](https://github.com/jebel-quant/rhiza) • [🧪 pytest-rhiza](https://github.com/jebel-quant/pytest-rhiza)
+**Quick links:** [📦 PyPI](https://pypi.org/project/rhiza-task/) • [📚 Repository](https://github.com/jebel-quant/rhiza-task) • [🐛 Issues](https://github.com/jebel-quant/rhiza-task/issues) • [🌱 rhiza](https://github.com/jebel-quant/rhiza)
 
 ---
 
@@ -31,9 +31,6 @@ uvx rhiza-task@1.22.0 test
 There is nothing to install and nothing to sync. One command runs a project's gates, and
 which gates those are is decided by the manifest in the repository — `pyproject.toml`,
 `Cargo.toml` or `go.mod`.
-
-`rhiza-task` is the sibling of [`pytest-rhiza`](https://github.com/jebel-quant/pytest-rhiza),
-which did the same thing for `.rhiza/tests`.
 
 ## 🎯 The problem it deletes
 

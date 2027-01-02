@@ -39,7 +39,6 @@ config.Config.docker_folder
 config.Config.docker_image
 config.Config.docs_coverage_fail_under
 config.Config.docs_folder
-config.Config.extra_rhiza_checks
 config.Config.extra_source_folders
 config.Config.field_for
 config.Config.folders
@@ -58,12 +57,10 @@ config.Config.paper_folder
 config.Config.path
 config.Config.pip_licenses_version
 config.Config.presentation_file
-config.Config.pytest_rhiza
 config.Config.python_version
 config.Config.radon_version
 config.Config.release_flow
 config.Config.release_grace_days
-config.Config.rhiza_checks
 config.Config.root
 config.Config.semgrep_version
 config.Config.source_folder
@@ -120,7 +117,6 @@ setting docker_folder
 setting docker_image
 setting docs_coverage_fail_under
 setting docs_folder
-setting extra_rhiza_checks
 setting extra_source_folders
 setting go_flags
 setting go_test_flags
@@ -135,12 +131,10 @@ setting mypy_version
 setting paper_folder
 setting pip_licenses_version
 setting presentation_file
-setting pytest_rhiza
 setting python_version
 setting radon_version
 setting release_flow
 setting release_grace_days
-setting rhiza_checks
 setting root
 setting semgrep_version
 setting source_folder

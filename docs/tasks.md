@@ -287,7 +287,6 @@ give `actions/checkout` `fetch-depth: 0`.
 Python project it also runs the examples in the docstrings below the source folders, with
 `pytest --doctest-modules`. A module that needs a package which is not installed is skipped and
 named, and `RHIZA_DOCTEST_EXCLUDE` leaves out Python files that are data, such as templates.
-It also runs the test modules you name in [`rhiza_checks`](configuration.md#opt-in-checks).
 
 ## Testing extras
 

@@ -253,8 +253,8 @@ jobs:
       #   * `semgrep` is not an `all` prerequisite anywhere -- upstream rhiza runs it on
       #     the weekly cadence, not per PR, and this repository's weekly.yml records why
       #     that job is not lifted either: `rhiza-task semgrep` skips without
-      #     .rhiza/semgrep.yml, and this repository ships none, exactly as pytest-rhiza
-      #     does not. So there is nothing for CI to invoke until a rule file exists.
+      #     .rhiza/semgrep.yml, and this repository
+      #     ships none. So there is nothing for CI to invoke until a rule file exists.
       #   * `fmt` is a prerequisite and *runs*, over the `.pre-commit-config.yaml` this
       #     repository now ships. It used to skip for want of that file, and this note used
       #     to say so; the file arrived in 00aaa44, so the dogfood run covers one more gate
