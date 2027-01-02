@@ -58,10 +58,10 @@ class TestDocstrings:
         (cfg.root / "README.md").write_text("# Demo\n")
         (cfg.root / "src").mkdir(exist_ok=True)
         (cfg.root / "src" / "a.py").touch()
-        recorder.codes = [0, 5]
+        recorder.codes = [5]
         quality.rhiza_test(cfg)
         assert "no docstring has an example" in capsys.readouterr().out
-        recorder.codes = [0, 1]
+        recorder.codes = [1]
         with pytest.raises(Failed, match="an example in a docstring failed"):
             quality.rhiza_test(cfg)
 
@@ -80,4 +80,4 @@ class TestDocstrings:
         assert "no *.py below 'nowhere'" in capsys.readouterr().out
         quality.rhiza_test(replace(cfg, layers=("go",)))
         assert "no *.py" not in capsys.readouterr().out
-        assert len(recorder.calls) == 2
+        assert "pytest" not in recorder.tools()

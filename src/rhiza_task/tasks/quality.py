@@ -32,7 +32,7 @@ from pathlib import Path
 from ..config import Config
 from ..spec import Failed, Guard, Skip, task
 from ..uv import TOOL_NOT_FOUND, not_started, tool, uv_run, uvx
-from . import docstrings, fences
+from . import docstrings, fences, versions
 
 TODO_PATTERN = re.compile(r"\b(TODO|FIXME|HACK)(\([^()]*\))?:")
 """A marker with its colon, and the name or issue Go's style puts between: ``(alice)`` (#418)."""
@@ -203,38 +203,28 @@ def links(cfg: Config) -> None:
 
 @task("rhiza-test", "run the rhiza repository checks", section="Quality", needs=("install",))
 def rhiza_test(cfg: Config) -> None:
-    """Run the ``pytest-rhiza`` checks, and the examples in the docstrings and the README.
+    """Check the version and its release tags, and run the examples in the docstrings and the README.
 
-    The check modules are enumerated rather than globbed: ``--pyargs pytest_rhiza.checks`` would
-    collect the opt-in ones too. A Rust or Go project has none of its own, and then only its
-    README is checked. See
-    :data:`~rhiza_task.config.DEFAULT_RHIZA_CHECKS`.
+    The first is ``release-state`` and, like the docstrings, only for a Python project. What git
+    cannot answer is a warning here, even under ``--strict``: rhiza's CI runs this task in a
+    checkout without tags.
 
     ``install`` is a prerequisite because :mod:`rhiza_task.tasks.docstrings` imports the project's own
     packages, which needs the dependencies present.
 
-    ``RHIZA_DOCTEST_FOLDERS`` is what tells ``test_imports`` where to look. Without it the check
-    reads ``src``, so a repo whose Python lives anywhere else got a skip and a **green** gate.
-    The name is from when pytest-rhiza ran the doctests.
-
-    No check is deselected while a release is in flight, and none needs to be. pytest-rhiza's
-    version checks assert that the declared version is *not behind* the newest tag rather than
-    *equal* to it (pytest-rhiza#62), so a release PR, whose bump leads every tag, already
-    passes. A release that stalled after its bump is caught by pytest-rhiza itself
-    (``test_the_bump_that_produced_this_version_was_tagged``, #85 and #117). This task used to
-    deselect the equality check by name during a release. That name stopped existing before
-    pytest-rhiza v0.4.0, so the deselection had excluded nothing for every default pin since,
-    and it went in #256.
-
-    The README's examples are checked here and not by pytest-rhiza, since
-    :mod:`rhiza_task.tasks.fences` already does the same for the docs tree.
-
-    The pin the checks are provisioned from is :func:`_provider`'s answer rather than the
-    setting itself, so a repository can spell "resolve them from my own environment".
+    The checks that :attr:`~rhiza_task.config.Config.rhiza_checks` names run as well. There are none
+    by default: pytest-rhiza's moved here or to a standard tool. They are provisioned from
+    :func:`_provider`'s answer rather than the setting itself, so a repository can spell "resolve
+    them from my own environment". ``RHIZA_DOCTEST_FOLDERS`` tells them where the Python is.
 
     Args:
         cfg: The resolved config.
     """
+    if "python" in cfg.layers:
+        try:
+            versions.check(cfg)
+        except Skip as gap:
+            print(f"[WARN] release-state: {gap}")
     # Without a name pytest would collect the project's own suite.
     if cfg.rhiza_checks:
         uv_run(
@@ -246,43 +236,20 @@ def rhiza_test(cfg: Config) -> None:
             # pytest-rhiza splits this on whitespace, so the extras ride along (#272).
             env={"RHIZA_DOCTEST_FOLDERS": " ".join(cfg.source_folders)},
         )
-    else:
-        print("[INFO] no pytest-rhiza check is for this project's layers")
     docstrings.check(cfg, _provider(cfg))
     fences.check_readme(cfg)
 
 
-@task(
-    "test-pyproject",
-    "run the pyproject.toml structure checks, verbosely",
-    section="Quality",
-    layer="python",
-    needs=("install",),
-)
-def test_pyproject(cfg: Config) -> None:
-    """Run just the pyproject check, with full reporting.
+@task("release-state", "check the version against its release tags", section="Quality", layer="python")
+def release_state(cfg: Config) -> None:
+    """Run just the version checks of ``rhiza-test``, without installing the project.
 
-    A narrower, louder view of one module that ``rhiza-test`` also runs -- kept because it
-    is what you want when that check is the thing you are fixing. The reporting flags are
-    python.mk's verbatim, and the provider is :func:`_provider`'s, so the two gates agree on
-    where the checks come from.
+    It skips when git cannot answer, so under ``--strict`` it also says that a checkout has no tags.
 
     Args:
         cfg: The resolved config.
     """
-    uv_run(
-        "pytest",
-        "--pyargs",
-        "pytest_rhiza.checks.test_pyproject",
-        "-v",
-        "--tb=long",
-        "--showlocals",
-        "-rA",
-        "--durations=0",
-        "--no-header",
-        cwd=cfg.root,
-        withs=_provider(cfg),
-    )
+    versions.check(cfg)
 
 
 @task("todos", "list every TODO, FIXME and HACK comment", section="Quality")

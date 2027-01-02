@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from rhiza_task import runner
-from rhiza_task.config import Config, detect_layers, rhiza_checks_for
+from rhiza_task.config import Config, detect_layers
 from rhiza_task.spec import REGISTRY, Skip, lookup
 from rhiza_task.tasks import (
     extras,
@@ -70,35 +70,13 @@ class TestDetection:
         with pytest.raises(ValueError, match="unknown layer"):
             Config.load(root=tmp_path, layers=("rustt",))
 
-    def test_the_check_set_follows_the_layers(self, crate: Path, module: Path) -> None:
-        """``RHIZA_CHECKS`` is derived per layer, replacing the make accumulator.
-
-        Each language fragment appended its own check with ``RHIZA_CHECKS +=``, which
-        worked only because of include order. Here the same set falls out of the layers.
-
-        Args:
-            crate: A Rust project root.
-            module: A Go module root.
-        """
-        for root in (crate, module):
-            assert Config.load(root=root).rhiza_checks == ()
-        assert rhiza_checks_for(("rust", "python")) == ("pytest_rhiza.checks.test_pyproject",)
-
-    def test_an_explicit_check_set_still_wins(self, crate: Path) -> None:
-        """Deriving the default does not take the setting away.
+    def test_the_two_check_lists_are_one(self, crate: Path) -> None:
+        """Both settings are in use. A check named twice runs once, and by default there is none.
 
         Args:
             crate: A Rust project root.
         """
-        cfg = Config.load(root=crate, rhiza_checks=("pytest_rhiza.checks.test_readme",))
-        assert cfg.rhiza_checks == ("pytest_rhiza.checks.test_readme",)
-
-    def test_extra_checks_join_the_derived_or_the_explicit_set(self, crate: Path) -> None:
-        """Turning one on keeps the others, and one named twice runs once.
-
-        Args:
-            crate: A Rust project root.
-        """
+        assert Config.load(root=crate).rhiza_checks == ()
         (crate / "rhiza.toml").write_text('extra-rhiza-checks = ["pkg.new", "pkg.own"]\n')
 
         assert Config.load(root=crate).rhiza_checks == ("pkg.new", "pkg.own")

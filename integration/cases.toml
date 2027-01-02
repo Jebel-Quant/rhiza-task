@@ -58,6 +58,22 @@ status = "ok"
 files = ["github-output"]
 
 # ---------------------------------------------------------------------------- python
+# No `tools`, because every case needs git. The fixture is a repository without a tag.
+[[case]]
+id = "release-state-untagged"
+task = "python:release-state"
+fixture = "python/clean"
+overlay = "python/bumped"
+status = "skipped"
+output = ["no release tag to compare the version with"]
+
+[[case]]
+id = "release-state-without-a-bump-config"
+task = "python:release-state"
+fixture = "python/clean"
+status = "failed"
+output = ["bump-my-version has no config"]
+
 # The python cases are the ones `python-layer` runs on Linux, Windows and macOS (#158, #254).
 
 # `--strict`, so `python:install` and `setup` are covered too rather than allowed to skip.
@@ -458,10 +474,6 @@ runs = "all"
 task = "python:typecheck"
 workflow = "ci.yml"
 runs = "all"
-
-[[elsewhere]]
-task = "python:test-pyproject"
-workflow = "ci.yml"
 
 [[elsewhere]]
 task = "docs-examples"

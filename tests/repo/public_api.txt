@@ -61,6 +61,8 @@ config.Config.presentation_file
 config.Config.pytest_rhiza
 config.Config.python_version
 config.Config.radon_version
+config.Config.release_flow
+config.Config.release_grace_days
 config.Config.rhiza_checks
 config.Config.root
 config.Config.semgrep_version
@@ -75,15 +77,11 @@ config.Config.typechecker
 config.Config.uv_sync_args
 config.Config.zensical_version
 config.DEFAULT_CI_OS_MATRIX
-config.DEFAULT_RHIZA_CHECKS
 config.LAYERS
 config.LAYER_MANIFESTS
-config.LAYER_RHIZA_CHECKS
 config.TYPECHECKERS
 config.detect_layers()
 config.detect_layers(root)
-config.rhiza_checks_for()
-config.rhiza_checks_for(layers)
 runner.Result
 runner.Result.code
 runner.Result.detail
@@ -140,6 +138,8 @@ setting presentation_file
 setting pytest_rhiza
 setting python_version
 setting radon_version
+setting release_flow
+setting release_grace_days
 setting rhiza_checks
 setting root
 setting semgrep_version
@@ -242,13 +242,13 @@ task python:docs-coverage
 task python:hypothesis-test
 task python:install
 task python:license
+task python:release-state
 task python:sbom
 task python:security
 task python:stress
 task python:test
 task python:test-lowest
 task python:test-minimal
-task python:test-pyproject
 task python:typecheck
 task require-distributions
 task rhiza-test

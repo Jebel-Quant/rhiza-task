@@ -123,18 +123,6 @@ so a Rust or Go book needs `rhiza-task coverage book` to have a badge:
 | Rust | `cargo llvm-cov --cobertura` |
 | Go | a coverage profile piped through `gocover-cobertura`, plus the floor check `go test` has no flag for |
 
-### `rhiza_checks` derives from the layers
-
-Not configured — derived:
-
-| layer | checks |
-|---|---|
-| python | `test_pyproject` |
-| rust, go | none |
-
-Setting `rhiza_checks` explicitly switches that derivation off, exactly as with `layers`. To add
-[an opt-in check](configuration.md#opt-in-checks), use `extra_rhiza_checks`, which keeps it.
-
 ### `install-uv` is not a task, and cannot be one
 
 It would have to provision the runtime that every task already runs under. A CI runner

@@ -216,7 +216,7 @@ and checks the floor itself, against the exact share of statements covered.
 | `fmt` | — | run the pre-commit hooks over all files |
 | `semgrep` | — | run the semgrep static analysis rules |
 | `rhiza-test` | `install` | run the rhiza repository checks |
-| `test-pyproject` | `install` | run the `pyproject.toml` structure checks, verbosely |
+| `release-state` | — | check the version against its release tags |
 | `todos` | — | list every TODO, FIXME and HACK comment |
 | `links` | — | check local links in the README, CONTRIBUTING and docs with `lychee --offline`, and links to a heading in the first two; skips without lychee, outside `all` |
 | `complexity` | — | fail on a block above the cyclomatic-complexity ceiling |
@@ -267,21 +267,27 @@ name `complexity` in a workflow step to opt in, as this repository's `ci.yml` do
 whose blocks are larger should raise the ceiling rather than skip the gate; 15 suits a
 codebase that already argues its complex blocks in comments.
 
-`rhiza-test` runs the checks that used to live in a synced `.rhiza/tests/` folder, now
-provisioned as [`pytest-rhiza`](https://github.com/jebel-quant/pytest-rhiza). Which checks
-run is derived from the language layer: `test_pyproject` for Python, and none for Rust and Go.
-Others are [opt-in](configuration.md#opt-in-checks).
+`release-state` is for Python projects, and asks what no standard tool does:
 
-It also fails without a `README.md`, and checks the code in it the way
+- The version is MAJOR.MINOR.PATCH, and not behind the newest release tag.
+- A version on the default branch gets its tag within `release_grace_days`, or its release was
+  started and never finished.
+- bump-my-version has one config, which does not repeat the version. Without any it takes the
+  version from the last tag, and may release a number twice.
+- That config neither commits nor tags where `/rhiza:release` does: in a project with a
+  `.rhiza/template.yml`, or with `release_flow = true`.
+
+A version that comes from git (`dynamic = ["version"]`) cannot disagree with it, so there only the
+last rule applies. The task skips when git cannot answer, as in a checkout without tags. In CI,
+give `actions/checkout` `fetch-depth: 0`.
+
+`rhiza-test` starts with the same rules in a Python project, but only warns where
+`release-state` would skip. It fails without a `README.md`, and checks the code in it the way
 `docs-examples` checks the docs pages: `pycon` fences are run, `python` and `bash` ones parsed. In a
 Python project it also runs the examples in the docstrings below the source folders, with
 `pytest --doctest-modules`. A module that needs a package which is not installed is skipped and
-named, and `RHIZA_DOCTEST_EXCLUDE` leaves out Python files that are data, such as templates. Neither
-part depends on `rhiza_checks`.
-
-*Which* pytest-rhiza runs them is configured, by
-[`pytest_rhiza`](configuration.md#environment-and-ci) — a pinned release by default, and the
-project environment's own copy when the setting is empty.
+named, and `RHIZA_DOCTEST_EXCLUDE` leaves out Python files that are data, such as templates.
+It also runs the test modules you name in [`rhiza_checks`](configuration.md#opt-in-checks).
 
 ## Testing extras
 
@@ -660,8 +666,8 @@ reasons are here so a reader can tell "skipped deliberately" from "forgotten":
   **`dist-check`**, **`test-lowest`** and **`test-minimal`** — `all` is what every consumer's
   CI invokes, so adding any of these to it could fail builds in repositories that changed
   nothing. A repo opts in by naming the ones it wants in its own CI.
-- **`test-pyproject`** — `rhiza-test` already runs the same checks. This is the verbose form,
-  for reading a failure.
+- **`release-state`** — `rhiza-test` already asks the same. This form needs no install, and
+  skips where that one only warns.
 - **the testing extras** — a project can take the gates without also declaring an opinion on
   benchmarks, stress runs or property-based tests.
 - **the Book and Dev tasks, and `todos`** — they build, serve, report or tidy rather than

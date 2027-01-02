@@ -60,7 +60,7 @@ from __future__ import annotations
 
 import math
 import os
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
@@ -85,39 +85,6 @@ was ever synced into a repo, and `rhiza.mk`'s ``-include`` did the rest. A pinne
 carries all three, so the question moves to runtime, and the manifest is the honest
 answer: it is what the toolchain itself looks for.
 """
-
-LAYER_RHIZA_CHECKS = {
-    "python": ("pytest_rhiza.checks.test_pyproject",),
-}
-"""What each layer contributes, enumerated rather than globbed.
-
-``--pyargs pytest_rhiza.checks`` would collect checks that cannot pass -- ``test_pyproject``
-against a crate asserts a ``pyproject.toml`` that is not there. Rust and Go have none:
-pytest-rhiza is dropping them, as no project used them. In the make layer each
-language fragment appended its own with ``RHIZA_CHECKS +=``; here the accumulator is
-replaced by the same derivation the ``+=`` was standing in for, from the layer set rather
-than from include order.
-"""
-
-DEFAULT_RHIZA_CHECKS = LAYER_RHIZA_CHECKS["python"]
-"""The Python resolution, kept as a name because it is the set consumers know.
-
-This is jointview's ``RHIZA_CHECKS`` list, promoted from a shadowed make variable to a
-default: the 60-line override in its Makefile exists only because the make layer had
-nowhere else to put it.
-"""
-
-
-def rhiza_checks_for(layers: Sequence[str]) -> tuple[str, ...]:
-    """Return the check set for a repository's layers.
-
-    Args:
-        layers: The active layers.
-
-    Returns:
-        Each layer's own checks, in layer order, deduplicated. Empty without Python.
-    """
-    return tuple(dict.fromkeys(check for layer in layers for check in LAYER_RHIZA_CHECKS.get(layer, ())))
 
 
 def detect_layers(root: Path) -> tuple[str, ...]:
@@ -205,6 +172,14 @@ class Config:
     # ceiling for a codebase that already argues its C blocks in comments, and a repo that
     # does not should either raise it or not run the gate.
     complexity_max: int = 15
+
+    # How long a version may be on the default branch before `release-state` asks for its tag.
+    # Three days, so that a release merged on a Friday does not fail over the weekend.
+    release_grace_days: int = 3
+
+    # Whether the project releases with `/rhiza:release`, which commits and tags itself, so that
+    # bump-my-version must not. A project with a `.rhiza/template.yml` does, whatever this says.
+    release_flow: bool = False
 
     # The per-test timeout, in seconds, that ``test``, ``coverage`` and ``test-lowest`` pass as
     # ``--timeout``. It lived in the template's pytest.ini as ``timeout = 60`` until
@@ -367,16 +342,15 @@ class Config:
     # looks like.
     pytest_rhiza: str = "pytest-rhiza @ git+https://github.com/Jebel-Quant/pytest-rhiza@v0.12.0"
 
-    # Both are empty by default and filled in `_validate_layers`, because both depend on
-    # the repository rather than on a constant: the layers come from the manifests present,
-    # and the check set follows from the layers. Setting either explicitly -- in
-    # pyproject.toml, or RHIZA_LAYERS=rust -- switches detection off for that field, which
+    # Empty by default and filled in `_validate_layers` from the manifests present. Setting it
+    # explicitly -- in pyproject.toml, or RHIZA_LAYERS=rust -- switches detection off, which
     # is what a repository carrying two manifests and wanting one gate set needs.
     layers: tuple[str, ...] = ()
-    rhiza_checks: tuple[str, ...] = ()
 
-    # Added to `rhiza_checks`, derived or set, so that a project turning on an opt-in check
-    # keeps the ones its layers bring instead of copying a list that goes stale.
+    # Test modules for `rhiza-test` to run with pytest. None by default, now that pytest-rhiza's
+    # are here or in a standard tool. The two are one list: the second was the way to add to
+    # a default that no longer exists, and projects still set it.
+    rhiza_checks: tuple[str, ...] = ()
     extra_rhiza_checks: tuple[str, ...] = ()
 
     # Turns Skip into failure. The answer to jointview's own complaint about "a green gate
@@ -415,7 +389,8 @@ class Config:
             ValueError: When a value is not of its field's type,
                 ``typechecker`` is not one of ty, mypy, both, either of
                 ``coverage_fail_under`` and ``docs_coverage_fail_under`` is outside 0-100,
-                ``complexity_max`` is below 1, ``test_timeout`` is negative,
+                ``complexity_max`` or ``release_grace_days`` is below 1,
+                ``test_timeout`` is negative,
                 ``layers`` names a layer that does not exist, :attr:`root` is not an
                 existing directory, a ``*_folder`` escapes it, or ``book_output`` names a
                 folder ``book`` must not delete. Each helper below raises
@@ -427,7 +402,7 @@ class Config:
         self._validate_layers()
         self._validate_typechecker()
         self._validate_coverage()
-        self._validate_complexity_max()
+        self._validate_minimums()
         self._validate_test_timeout()
         # Order matters, and only between these two: `_validate_folders` asks whether a
         # setting escapes the root, which presupposes there is a root to escape.
@@ -477,13 +452,11 @@ class Config:
                 raise ValueError(msg)
 
     def _validate_layers(self) -> None:
-        """Default :attr:`layers` and :attr:`rhiza_checks` from the repository, then check them.
+        """Default :attr:`layers` from the repository, then check it, and join the two check lists.
 
-        Both are empty by default and filled here, because both depend on the repository
-        rather than on a constant. Setting either explicitly switches detection off for that
-        field, which is what a repository carrying two manifests and wanting one gate set
-        needs -- so the defaulting is conditional and the membership check is not.
-        :attr:`extra_rhiza_checks` are added either way.
+        Setting ``layers`` explicitly switches detection off, which is what a repository
+        carrying two manifests and wanting one gate set needs -- so the defaulting is
+        conditional and the membership check is not.
 
         Raises:
             ValueError: When ``layers`` names a layer that does not exist.
@@ -494,8 +467,8 @@ class Config:
         if unknown:
             msg = f"unknown layer(s) {', '.join(unknown)}; known: {', '.join(LAYERS)}"
             raise ValueError(msg)
-        checks = self.rhiza_checks or rhiza_checks_for(self.layers)
-        object.__setattr__(self, "rhiza_checks", tuple(dict.fromkeys([*checks, *self.extra_rhiza_checks])))
+        checks = dict.fromkeys([*self.rhiza_checks, *self.extra_rhiza_checks])
+        object.__setattr__(self, "rhiza_checks", tuple(checks))
 
     def _validate_typechecker(self) -> None:
         """Reject a :attr:`typechecker` outside the enumerated set.
@@ -525,18 +498,20 @@ class Config:
                 msg = f"{name} must be a percentage (got {value!r})"
                 raise ValueError(msg)
 
-    def _validate_complexity_max(self) -> None:
-        """Reject a :attr:`complexity_max` below 1.
+    def _validate_minimums(self) -> None:
+        """Reject a :attr:`complexity_max` or a :attr:`release_grace_days` below 1.
 
-        A ceiling of 0 would fail every block including the empty ones, which is a typo
-        rather than a very strict policy.
+        A ceiling of 0 would fail every block including the empty ones, and a grace period of
+        0 every release on its first day. Each is a typo rather than a very strict policy.
 
         Raises:
-            ValueError: When ``complexity_max`` is below 1.
+            ValueError: When one of them is below 1.
         """
-        if self.complexity_max < 1:
-            msg = f"complexity_max must be at least 1 (got {self.complexity_max!r})"
-            raise ValueError(msg)
+        for name in ("complexity_max", "release_grace_days"):
+            value = getattr(self, name)
+            if value < 1:
+                msg = f"{name} must be at least 1 (got {value!r})"
+                raise ValueError(msg)
 
     def _validate_test_timeout(self) -> None:
         """Reject a negative :attr:`test_timeout`.
@@ -799,13 +774,10 @@ class Config:
             ('--group', 'test')
 
             The manifest that carried the table is also what put the repository in a
-            layer, and the check set follows from the layers rather than from a list
-            anyone maintains:
+            layer:
 
             >>> cfg.layers
             ('python',)
-            >>> cfg.rhiza_checks[-1]
-            'pytest_rhiza.checks.test_pyproject'
 
             An unreadable setting fails here, before any tool is provisioned -- the shell
             ``case`` that used to validate it ran after:

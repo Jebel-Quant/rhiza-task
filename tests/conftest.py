@@ -413,7 +413,9 @@ def repo(tmp_path: Path) -> Path:
     (tmp_path / "src" / "__init__.py").touch()
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_thing.py").write_text("def test_thing():\n    assert True\n")
-    (tmp_path / "pyproject.toml").write_text('[project]\nname = "demo"\nversion = "0.1.0"\n')
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "demo"\nversion = "0.1.0"\n\n[tool.bumpversion]\ncommit = false\ntag = false\n'
+    )
     return tmp_path
 
 

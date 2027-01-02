@@ -31,7 +31,7 @@ uv run rhiza-task all --strict
 uv run rhiza-task coverage
 uv run rhiza-task complexity
 uv run rhiza-task docs-examples
-uv run rhiza-task test-pyproject
+uv run rhiza-task release-state --strict
 uv run rhiza-task test-minimal --strict
 ```
 

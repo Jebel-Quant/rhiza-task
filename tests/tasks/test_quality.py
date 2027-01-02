@@ -18,6 +18,9 @@ from rhiza_task.tasks import (
 
 from ..conftest import Recorder
 
+CHECKS = ("pkg.test_naming",)
+"""A check of the project's own. There is none by default."""
+
 
 class TestQuality:
     """quality.mk's gates."""
@@ -34,20 +37,17 @@ class TestQuality:
         assert recorder.find("prek").flags == ["run", "--all-files", "--config", ".pre-commit-config.yaml"]
 
     def test_rhiza_test_runs_the_pinned_plugin(self, cfg: Config, recorder: Recorder) -> None:
-        """The checks arrive installed and enumerated, never globbed.
-
-        Globbing would collect every opt-in check as well.
-        This is jointview's 60-line Makefile override, as a default.
+        """The checks a project names run from where they are installed, and no others do.
 
         Args:
             cfg: The resolved config.
             recorder: The uv recorder.
         """
         (cfg.root / "README.md").write_text("# Demo\n")
-        quality.rhiza_test(cfg)
+        quality.rhiza_test(replace(cfg, rhiza_checks=CHECKS))
         call = recorder.find("pytest")
         assert "--pyargs" in call.flags
-        assert call.flags[1:] == ["pytest_rhiza.checks.test_pyproject"]
+        assert call.flags[1:] == [*CHECKS]
         assert call.kwargs["withs"] == (cfg.pytest_rhiza,)
 
     def test_rhiza_test_omits_the_with_when_the_provider_is_empty(self, cfg: Config, recorder: Recorder) -> None:
@@ -64,7 +64,7 @@ class TestQuality:
             recorder: The uv recorder.
         """
         (cfg.root / "README.md").write_text("# Demo\n")
-        quality.rhiza_test(replace(cfg, pytest_rhiza=""))
+        quality.rhiza_test(replace(cfg, rhiza_checks=CHECKS, pytest_rhiza=""))
         assert recorder.find("pytest").kwargs["withs"] == ()
 
     def test_rhiza_test_reads_whitespace_as_empty(self, cfg: Config, recorder: Recorder) -> None:
@@ -79,7 +79,7 @@ class TestQuality:
             recorder: The uv recorder.
         """
         (cfg.root / "README.md").write_text("# Demo\n")
-        quality.rhiza_test(replace(cfg, pytest_rhiza="  "))
+        quality.rhiza_test(replace(cfg, rhiza_checks=CHECKS, pytest_rhiza="  "))
         assert recorder.find("pytest").kwargs["withs"] == ()
 
     def test_rhiza_test_tells_the_import_check_where_to_look(self, cfg: Config, recorder: Recorder) -> None:
@@ -93,7 +93,7 @@ class TestQuality:
             recorder: The uv recorder.
         """
         (cfg.root / "README.md").write_text("# Demo\n")
-        quality.rhiza_test(cfg)
+        quality.rhiza_test(replace(cfg, rhiza_checks=CHECKS))
         assert recorder.find("pytest").kwargs["env"] == {"RHIZA_DOCTEST_FOLDERS": cfg.source_folder}
 
     def test_rhiza_test_honours_a_relocated_source_folder(self, cfg: Config, recorder: Recorder) -> None:
@@ -107,40 +107,22 @@ class TestQuality:
             cfg: The resolved config.
             recorder: The uv recorder.
         """
-        relocated = replace(cfg, source_folder="utils")
+        relocated = replace(cfg, source_folder="utils", rhiza_checks=CHECKS)
         (cfg.root / "README.md").write_text("# Demo\n")
         quality.rhiza_test(relocated)
         assert recorder.find("pytest").kwargs["env"] == {"RHIZA_DOCTEST_FOLDERS": "utils"}
 
-    def test_rhiza_test_without_a_check_starts_no_pytest(
-        self, cfg: Config, recorder: Recorder, capsys: pytest.CaptureFixture[str]
-    ) -> None:
+    def test_rhiza_test_without_a_check_starts_no_pytest(self, cfg: Config, recorder: Recorder) -> None:
         """Given no name, pytest would run the project's own suite. The README is still checked.
 
         Args:
             cfg: The resolved config.
             recorder: The uv recorder.
-            capsys: pytest's output capture.
         """
-        cfg = replace(cfg, layers=("go",), rhiza_checks=())
+        cfg = replace(cfg, layers=("go",))
         with pytest.raises(Failed, match=r"README\.md is missing"):
             quality.rhiza_test(cfg)
         assert recorder.calls == []
-        assert "no pytest-rhiza check" in capsys.readouterr().out
-
-    def test_rhiza_test_never_deselects_a_check(self, cfg: Config, recorder: Recorder) -> None:
-        """No ``-k``: pytest-rhiza's version checks tolerate a release in flight themselves.
-
-        The deselection this replaces named a check removed before pytest-rhiza v0.4.0, so it
-        excluded nothing while announcing that it had (#256).
-
-        Args:
-            cfg: The resolved config.
-            recorder: The uv recorder.
-        """
-        (cfg.root / "README.md").write_text("# Demo\n")
-        quality.rhiza_test(cfg)
-        assert "-k" not in recorder.find("pytest").flags
 
     def test_fmt_skips_without_a_config(self, cfg: Config, recorder: Recorder) -> None:
         """No ``.pre-commit-config.yaml`` is a skip with a reason, not a failure.
@@ -263,37 +245,6 @@ class TestQuality:
         out = capsys.readouterr().out
         assert "open/a.py:1" in out
         assert "1 item(s) found" in out
-
-
-class TestPyprojectStructure:
-    """quality.mk's ``test-pyproject``: one check, reported loudly."""
-
-    def test_runs_only_the_pyproject_check_verbosely(self, cfg: Config, recorder: Recorder) -> None:
-        """A narrower, louder view of the one module ``rhiza-test`` also runs.
-
-        Args:
-            cfg: The resolved config.
-            recorder: The uv recorder.
-        """
-        quality.test_pyproject(cfg)
-        call = recorder.find("pytest")
-        assert call.flags[:3] == ["--pyargs", "pytest_rhiza.checks.test_pyproject", "-v"]
-        for loud in ("--tb=long", "--showlocals", "-rA", "--durations=0", "--no-header"):
-            assert loud in call.flags
-        assert call.kwargs["withs"] == (cfg.pytest_rhiza,)
-
-    def test_omits_the_with_when_the_provider_is_empty(self, cfg: Config, recorder: Recorder) -> None:
-        """The narrower gate honours the same opt-out as ``rhiza-test``.
-
-        Two gates disagreeing about where the checks come from would mean a repository
-        pointing at its own tree still got the pinned copy from one of them.
-
-        Args:
-            cfg: The resolved config.
-            recorder: The uv recorder.
-        """
-        quality.test_pyproject(replace(cfg, pytest_rhiza=""))
-        assert recorder.find("pytest").kwargs["withs"] == ()
 
 
 class TestLinks:
