@@ -150,6 +150,7 @@ class TestDefaultVectorsAreUnchanged:
             cfg: The resolved config.
             recorder: The uv recorder.
         """
+        (cfg.root / "README.md").write_text("# Demo\n")
         quality.rhiza_test(cfg)
         assert recorder.find("pytest").kwargs["env"] == {"RHIZA_DOCTEST_FOLDERS": "src"}
 
@@ -250,5 +251,6 @@ class TestEveryPythonGateMeasuresTheExtras:
             extra: A config with ``scripts`` listed.
             recorder: The uv recorder.
         """
+        (extra.root / "README.md").write_text("# Demo\n")
         quality.rhiza_test(extra)
         assert recorder.find("pytest").kwargs["env"] == {"RHIZA_DOCTEST_FOLDERS": "src scripts"}

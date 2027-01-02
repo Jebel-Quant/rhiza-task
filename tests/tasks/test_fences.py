@@ -708,7 +708,7 @@ class TestDocsExamples:
         self._docs(cfg, "g.md", "```bash\nls\n```\n\n```python\nx = 1\n```\n")
         quality.docs_examples(cfg)
         out = capsys.readouterr().out
-        assert "bash not found: 1 shell fence(s) went unchecked" in out
+        assert "no working bash: 1 shell fence(s) went unchecked" in out
         assert "1 file(s), 2 fence(s): 1 checked" in out
 
     def test_fails_on_a_broken_fence_and_names_it(
@@ -745,12 +745,10 @@ class TestDocsExamples:
         assert "2 file(s), 2 fence(s): 2 checked" in capsys.readouterr().out
 
     def test_checks_the_readme_data_fences_and_not_its_code_fences(self, cfg: Config) -> None:
-        """README contributes toml and yaml only, because pytest-rhiza owns its code fences.
+        """README contributes toml and yaml only, because ``rhiza-test`` owns its code fences.
 
         The division is by *language* rather than by file, which is what lets both gates cover
-        README without two of them reporting one fact. pytest-rhiza's
-        ``test_readme_validation`` parses the python and shell fences; its module has no
-        reference to toml or yaml, which is the gap this closes.
+        README without two of them reporting one fact.
 
         Args:
             cfg: The resolved config.
@@ -862,3 +860,78 @@ def test_the_fence_drivers_report_a_crash_themselves(cfg: Config, recorder: Reco
     assert fence_checker._pycon_violations([found], cfg, scratch) == [
         "pycon_fences.py: the pycon checker did not finish (exit 1)"
     ]
+
+
+class TestReadme:
+    """The code in ``README.md``, which ``rhiza-test`` checks."""
+
+    BROKEN = "```python\nx = (\n```\n\n```shell\nif\n```\n\n```toml\na = \n```\n"
+
+    @staticmethod
+    def _shell(monkeypatch: pytest.MonkeyPatch, rejects: str) -> list[str]:
+        """Stand in for bash, and return the scripts it is given.
+
+        Args:
+            monkeypatch: pytest's patcher.
+            rejects: The one script it finds fault with.
+        """
+        seen: list[str] = []
+
+        def problem(code: str, _bash: str, _script: Path) -> str | None:
+            """Record the script and judge it."""
+            seen.append(code)
+            return "syntax error" if code == rejects else None
+
+        monkeypatch.setattr(fence_checker.shutil, "which", lambda _name: "/bin/bash")
+        monkeypatch.setattr(fence_checker, "_shell_problem", problem)
+        return seen
+
+    def test_a_readme_is_required(self, cfg: Config) -> None:
+        """Neither none nor an empty one will do."""
+        for text in (None, "\n"):
+            if text is not None:
+                (cfg.root / "README.md").write_text(text)
+            with pytest.raises(Failed, match=r"README\.md is missing or empty"):
+                fence_checker.check_readme(cfg)
+
+    def test_broken_code_fails_and_broken_data_is_left_to_docs_examples(
+        self, cfg: Config, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Each at its line, and all in one run."""
+        self._shell(monkeypatch, "if")
+        (cfg.root / "README.md").write_text(self.BROKEN)
+        with pytest.raises(Failed, match=r"2 broken example\(s\) in README\.md"):
+            fence_checker.check_readme(cfg)
+        out = capsys.readouterr().out
+        assert "README.md:2: python fence does not parse" in out
+        assert "README.md:5: shell fence does not parse: syntax error" in out
+        assert "toml fence" not in out
+
+    def test_a_flagged_fence_and_a_drawn_tree_are_left_out(
+        self, cfg: Config, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """A tree is no script, but a command may print one of its characters."""
+        seen = self._shell(monkeypatch, "if")
+        tree, command = "```bash\nsrc (x)\n├── a\n```\n", "```sh\necho '│'\n```\n"
+        flagged = self.BROKEN.replace("python\n", "python +RHIZA_SKIP\n").replace("shell\n", "shell +RHIZA_SKIP\n")
+        (cfg.root / "README.md").write_text(flagged + tree + command)
+        fence_checker.check_readme(cfg)
+        assert seen == [":\n", "echo '│'"]
+        assert "1 python +RHIZA_SKIP, 1 shell +RHIZA_SKIP" in capsys.readouterr().out
+
+    def test_a_bash_that_cannot_parse_anything_is_not_believed(
+        self, cfg: Config, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """The WSL launcher of Windows, with no distribution installed."""
+        seen = self._shell(monkeypatch, ":\n")
+        (cfg.root / "README.md").write_text("```bash\nls\n```\n")
+        fence_checker.check_readme(cfg)
+        assert seen == [":\n"]
+        assert "no working bash: 1 shell fence(s) went unchecked" in capsys.readouterr().out
+
+    def test_the_transcripts_are_run(self, cfg: Config, recorder: Recorder) -> None:
+        """In the project's environment, from a folder of their own."""
+        (cfg.root / "README.md").write_text("```pycon\n>>> 1\n1\n```\n")
+        with pytest.raises(Failed):
+            fence_checker.check_readme(cfg)
+        assert recorder.find("python").flags == ["_tests/readme-examples/pycon_fences.py"]

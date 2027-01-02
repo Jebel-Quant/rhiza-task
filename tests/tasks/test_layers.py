@@ -81,15 +81,12 @@ class TestDetection:
             module: A Go module root.
         """
         rust = Config.load(root=crate).rhiza_checks
-        assert "pytest_rhiza.checks.test_cargo_toml" in rust
-        assert "pytest_rhiza.checks.test_pyproject" not in rust
-        assert "pytest_rhiza.checks.test_readme" in rust
+        assert rust == ("pytest_rhiza.checks.test_release_tags",)
+        assert Config.load(root=module).rhiza_checks == rust
 
-        assert "pytest_rhiza.checks.test_go_module" in Config.load(root=module).rhiza_checks
-
-        both = rhiza_checks_for(("python", "rust"))
-        assert both.count("pytest_rhiza.checks.test_readme") == 1
-        assert both[-1] == "pytest_rhiza.checks.test_cargo_toml"
+        both = rhiza_checks_for(("rust", "python"))
+        assert both[0] == rust[0]
+        assert "pytest_rhiza.checks.test_pyproject" in both[1:]
 
     def test_an_explicit_check_set_still_wins(self, crate: Path) -> None:
         """Deriving the default does not take the setting away.
@@ -106,11 +103,11 @@ class TestDetection:
         Args:
             crate: A Rust project root.
         """
-        (crate / "rhiza.toml").write_text('extra-rhiza-checks = ["pkg.new", "pytest_rhiza.checks.test_readme"]\n')
+        (crate / "rhiza.toml").write_text('extra-rhiza-checks = ["pkg.new", "pytest_rhiza.checks.test_release_tags"]\n')
 
         assert Config.load(root=crate).rhiza_checks == (*rhiza_checks_for(("rust",)), "pkg.new")
         explicit = Config.load(root=crate, rhiza_checks=("pkg.own",)).rhiza_checks
-        assert explicit == ("pkg.own", "pkg.new", "pytest_rhiza.checks.test_readme")
+        assert explicit == ("pkg.own", "pkg.new", "pytest_rhiza.checks.test_release_tags")
 
 
 class TestResolution:

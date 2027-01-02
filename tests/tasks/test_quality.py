@@ -36,18 +36,20 @@ class TestQuality:
     def test_rhiza_test_runs_the_pinned_plugin(self, cfg: Config, recorder: Recorder) -> None:
         """The checks arrive installed and enumerated, never globbed.
 
-        Globbing would collect pytest-rhiza's Rust and Go modules, which cannot pass here.
+        Globbing would collect every opt-in check as well.
         This is jointview's 60-line Makefile override, as a default.
 
         Args:
             cfg: The resolved config.
             recorder: The uv recorder.
         """
+        (cfg.root / "README.md").write_text("# Demo\n")
         quality.rhiza_test(cfg)
         call = recorder.find("pytest")
         assert "--pyargs" in call.flags
-        assert "pytest_rhiza.checks.test_readme" in call.flags
-        assert not [f for f in call.flags if "test_cargo_toml" in f or "test_go_module" in f]
+        assert call.flags[1:] == [
+            f"pytest_rhiza.checks.{name}" for name in ("test_release_tags", "test_pyproject", "test_docstrings")
+        ]
         assert call.kwargs["withs"] == (cfg.pytest_rhiza,)
 
     def test_rhiza_test_omits_the_with_when_the_provider_is_empty(self, cfg: Config, recorder: Recorder) -> None:
@@ -63,6 +65,7 @@ class TestQuality:
             cfg: The resolved config.
             recorder: The uv recorder.
         """
+        (cfg.root / "README.md").write_text("# Demo\n")
         quality.rhiza_test(replace(cfg, pytest_rhiza=""))
         assert recorder.find("pytest").kwargs["withs"] == ()
 
@@ -77,6 +80,7 @@ class TestQuality:
             cfg: The resolved config.
             recorder: The uv recorder.
         """
+        (cfg.root / "README.md").write_text("# Demo\n")
         quality.rhiza_test(replace(cfg, pytest_rhiza="  "))
         assert recorder.find("pytest").kwargs["withs"] == ()
 
@@ -91,6 +95,7 @@ class TestQuality:
             cfg: The resolved config.
             recorder: The uv recorder.
         """
+        (cfg.root / "README.md").write_text("# Demo\n")
         quality.rhiza_test(cfg)
         assert recorder.find("pytest").kwargs["env"] == {"RHIZA_DOCTEST_FOLDERS": cfg.source_folder}
 
@@ -106,6 +111,7 @@ class TestQuality:
             recorder: The uv recorder.
         """
         relocated = replace(cfg, source_folder="utils")
+        (cfg.root / "README.md").write_text("# Demo\n")
         quality.rhiza_test(relocated)
         assert recorder.find("pytest").kwargs["env"] == {"RHIZA_DOCTEST_FOLDERS": "utils"}
 
@@ -119,6 +125,7 @@ class TestQuality:
             cfg: The resolved config.
             recorder: The uv recorder.
         """
+        (cfg.root / "README.md").write_text("# Demo\n")
         quality.rhiza_test(cfg)
         assert "-k" not in recorder.find("pytest").flags
 
