@@ -47,7 +47,7 @@ class TestQuality:
         quality.rhiza_test(cfg)
         call = recorder.find("pytest")
         assert "--pyargs" in call.flags
-        assert call.flags[1:] == [f"pytest_rhiza.checks.{name}" for name in ("test_release_tags", "test_pyproject")]
+        assert call.flags[1:] == ["pytest_rhiza.checks.test_pyproject"]
         assert call.kwargs["withs"] == (cfg.pytest_rhiza,)
 
     def test_rhiza_test_omits_the_with_when_the_provider_is_empty(self, cfg: Config, recorder: Recorder) -> None:
@@ -111,6 +111,22 @@ class TestQuality:
         (cfg.root / "README.md").write_text("# Demo\n")
         quality.rhiza_test(relocated)
         assert recorder.find("pytest").kwargs["env"] == {"RHIZA_DOCTEST_FOLDERS": "utils"}
+
+    def test_rhiza_test_without_a_check_starts_no_pytest(
+        self, cfg: Config, recorder: Recorder, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Given no name, pytest would run the project's own suite. The README is still checked.
+
+        Args:
+            cfg: The resolved config.
+            recorder: The uv recorder.
+            capsys: pytest's output capture.
+        """
+        cfg = replace(cfg, layers=("go",), rhiza_checks=())
+        with pytest.raises(Failed, match=r"README\.md is missing"):
+            quality.rhiza_test(cfg)
+        assert recorder.calls == []
+        assert "no pytest-rhiza check" in capsys.readouterr().out
 
     def test_rhiza_test_never_deselects_a_check(self, cfg: Config, recorder: Recorder) -> None:
         """No ``-k``: pytest-rhiza's version checks tolerate a release in flight themselves.

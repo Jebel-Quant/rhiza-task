@@ -186,9 +186,9 @@ def links(cfg: Config) -> None:
 def rhiza_test(cfg: Config) -> None:
     """Run the ``pytest-rhiza`` checks, and the examples in the docstrings and the README.
 
-    The check modules are enumerated rather than globbed: pytest-rhiza ships the Rust and
-    Go modules in the same distribution, so ``--pyargs pytest_rhiza.checks`` would collect
-    checks that cannot pass on a Python project. See
+    The check modules are enumerated rather than globbed: ``--pyargs pytest_rhiza.checks`` would
+    collect the opt-in ones too. A Rust or Go project has none of its own, and then only its
+    README is checked. See
     :data:`~rhiza_task.config.DEFAULT_RHIZA_CHECKS`.
 
     ``install`` is a prerequisite because :mod:`rhiza_task.tasks.docstrings` imports the project's own
@@ -216,15 +216,19 @@ def rhiza_test(cfg: Config) -> None:
     Args:
         cfg: The resolved config.
     """
-    uv_run(
-        "pytest",
-        "--pyargs",
-        *cfg.rhiza_checks,
-        cwd=cfg.root,
-        withs=_provider(cfg),
-        # pytest-rhiza splits this on whitespace, so the extras ride along (#272).
-        env={"RHIZA_DOCTEST_FOLDERS": " ".join(cfg.source_folders)},
-    )
+    # Without a name pytest would collect the project's own suite.
+    if cfg.rhiza_checks:
+        uv_run(
+            "pytest",
+            "--pyargs",
+            *cfg.rhiza_checks,
+            cwd=cfg.root,
+            withs=_provider(cfg),
+            # pytest-rhiza splits this on whitespace, so the extras ride along (#272).
+            env={"RHIZA_DOCTEST_FOLDERS": " ".join(cfg.source_folders)},
+        )
+    else:
+        print("[INFO] no pytest-rhiza check is for this project's layers")
     docstrings.check(cfg, _provider(cfg))
     fences.check_readme(cfg)
 

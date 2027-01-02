@@ -86,23 +86,20 @@ carries all three, so the question moves to runtime, and the manifest is the hon
 answer: it is what the toolchain itself looks for.
 """
 
-NEUTRAL_RHIZA_CHECKS = ("pytest_rhiza.checks.test_release_tags",)
-"""The checks every repository gets, whatever it is written in. ``rhiza-test`` checks the README itself."""
-
 LAYER_RHIZA_CHECKS = {
     "python": ("pytest_rhiza.checks.test_pyproject",),
 }
 """What each layer contributes, enumerated rather than globbed.
 
 ``--pyargs pytest_rhiza.checks`` would collect checks that cannot pass -- ``test_pyproject``
-against a crate asserts a ``pyproject.toml`` that is not there. Rust and Go have none of their
-own: pytest-rhiza is dropping them, as no project used them. In the make layer each
+against a crate asserts a ``pyproject.toml`` that is not there. Rust and Go have none:
+pytest-rhiza is dropping them, as no project used them. In the make layer each
 language fragment appended its own with ``RHIZA_CHECKS +=``; here the accumulator is
 replaced by the same derivation the ``+=`` was standing in for, from the layer set rather
 than from include order.
 """
 
-DEFAULT_RHIZA_CHECKS = NEUTRAL_RHIZA_CHECKS + LAYER_RHIZA_CHECKS["python"]
+DEFAULT_RHIZA_CHECKS = LAYER_RHIZA_CHECKS["python"]
 """The Python resolution, kept as a name because it is the set consumers know.
 
 This is jointview's ``RHIZA_CHECKS`` list, promoted from a shadowed make variable to a
@@ -118,12 +115,9 @@ def rhiza_checks_for(layers: Sequence[str]) -> tuple[str, ...]:
         layers: The active layers.
 
     Returns:
-        The neutral checks followed by each layer's own, in layer order, deduplicated.
+        Each layer's own checks, in layer order, deduplicated. Empty without Python.
     """
-    checks = list(NEUTRAL_RHIZA_CHECKS)
-    for layer in layers:
-        checks += [c for c in LAYER_RHIZA_CHECKS.get(layer, ()) if c not in checks]
-    return tuple(checks)
+    return tuple(dict.fromkeys(check for layer in layers for check in LAYER_RHIZA_CHECKS.get(layer, ())))
 
 
 def detect_layers(root: Path) -> tuple[str, ...]:

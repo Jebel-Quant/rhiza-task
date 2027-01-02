@@ -125,11 +125,12 @@ so a Rust or Go book needs `rhiza-task coverage book` to have a badge:
 
 ### `rhiza_checks` derives from the layers
 
-Not configured — derived. The neutral checks, plus:
+Not configured — derived:
 
-| layer | adds |
+| layer | checks |
 |---|---|
 | python | `test_pyproject` |
+| rust, go | none |
 
 Setting `rhiza_checks` explicitly switches that derivation off, exactly as with `layers`. To add
 [an opt-in check](configuration.md#opt-in-checks), use `extra_rhiza_checks`, which keeps it.

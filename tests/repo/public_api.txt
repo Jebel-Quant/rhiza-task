@@ -77,7 +77,6 @@ config.DEFAULT_RHIZA_CHECKS
 config.LAYERS
 config.LAYER_MANIFESTS
 config.LAYER_RHIZA_CHECKS
-config.NEUTRAL_RHIZA_CHECKS
 config.TYPECHECKERS
 config.detect_layers()
 config.detect_layers(root)
