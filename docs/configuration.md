@@ -337,8 +337,6 @@ pytest-rhiza has checks that no layer turns on, because not every project wants 
 | `test_docs` | a page missing from the menu in `mkdocs.yml`, and a link to a heading that does not exist |
 | `test_imports` | Python: a private name imported from another module, modules that import each other in a circle, and an import against the project's layers |
 | `test_test_suite` | Python: a test that checks nothing, and one that is skipped or expected to fail |
-| `test_code_size` | Python: a function, class or module that has grown too long |
-| `test_public_api` | Python: a public name or parameter that differs from the recorded list |
 
 `extra_rhiza_checks` adds them to the ones the project already runs:
 
@@ -347,12 +345,18 @@ pytest-rhiza has checks that no layer turns on, because not every project wants 
 extra-rhiza-checks = ["pytest_rhiza.checks.test_docs", "pytest_rhiza.checks.test_imports"]
 ```
 
-Limits, layers and exceptions go in `[tool.pytest-rhiza]`, which
+Layers and exceptions go in `[tool.pytest-rhiza]`, which
 [pytest-rhiza's README](https://github.com/jebel-quant/pytest-rhiza#readme) describes. Files that
 the rhiza template owns are left out.
 
-For GitHub workflows, use [arbitre](https://arbitre.jdx.dev). It has the rules of `test_workflows`,
-which pytest-rhiza is about to remove.
+pytest-rhiza drops three more checks in its next version, because a standard tool does the job.
+Take them, and their settings, out of `pyproject.toml` before moving to it:
+
+| check | use instead |
+|---|---|
+| `test_workflows` | [arbitre](https://arbitre.jdx.dev) |
+| `test_public_api` | `griffe check`, before a release: it compares the public names with the newest tag |
+| `test_code_size` | ruff's `PLR0915`, which limits the statements of a function |
 
 To drop a check instead, list the ones to keep in `rhiza_checks`, which replaces the derived set.
 
