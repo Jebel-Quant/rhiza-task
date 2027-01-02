@@ -149,6 +149,22 @@ LINK_DOCUMENTS = ("README.md", "CONTRIBUTING.md")
 ``docs_folder``."""
 
 
+def _link_runs(cfg: Config) -> list[list[str]]:
+    """Return lychee's arguments for the top-level documents and for the docs, as far as there are any.
+
+    Args:
+        cfg: The resolved config.
+
+    Returns:
+        One list for each run.
+    """
+    documents = [name for name in LINK_DOCUMENTS if (cfg.root / name).is_file()]
+    runs = [["--include-fragments", *documents]] if documents else []
+    if cfg.path("docs_folder").is_dir():
+        runs.append([f"{cfg.docs_folder}/**/*.md"])
+    return runs
+
+
 @task("links", "check local links in the README and docs, offline", section="Quality", guards=(HAVE_LYCHEE,))
 def links(cfg: Config) -> None:
     """Resolve every *local* link in the README and the docs tree with ``lychee --offline``.
@@ -165,6 +181,10 @@ def links(cfg: Config) -> None:
     CI are one command (#246). It stays out of ``all``: adding it there would make ``all``
     reject trees it used to accept.
 
+    Links to a heading are followed from the top-level documents only. lychee names a heading as
+    GitHub does, which is where those are read. The site names some differently, so in the docs it
+    reported sound links; there, ``book`` with ``book_strict`` finds the dead ones.
+
     The docs glob is passed to lychee unexpanded, since there is no shell here to expand it,
     and lychee expands globs itself.
 
@@ -174,12 +194,11 @@ def links(cfg: Config) -> None:
     Raises:
         Skip: When there is no README, CONTRIBUTING or docs folder to check.
     """
-    inputs = [name for name in LINK_DOCUMENTS if (cfg.root / name).is_file()]
-    if cfg.path("docs_folder").is_dir():
-        inputs.append(f"{cfg.docs_folder}/**/*.md")
-    if not inputs:
+    runs = _link_runs(cfg)
+    if not runs:
         raise Skip("no README.md, CONTRIBUTING.md or docs folder to check")
-    tool("lychee", "--offline", "--no-progress", *inputs, cwd=cfg.root)
+    for run in runs:
+        tool("lychee", "--offline", "--no-progress", *run, cwd=cfg.root)
 
 
 @task("rhiza-test", "run the rhiza repository checks", section="Quality", needs=("install",))

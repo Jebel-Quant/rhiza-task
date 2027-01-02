@@ -53,7 +53,8 @@ def book(cfg: Config) -> None:
 
     Raises:
         Skip: When there is no ``mkdocs.yml`` to build.
-        Failed: When the build fails, or puts the site in another folder than ``book_output``.
+        Failed: When the build fails, warns while ``book_strict`` is set, or puts the site
+            in another folder than ``book_output``.
     """
     if not (cfg.root / "mkdocs.yml").is_file():
         raise Skip("no mkdocs.yml")
@@ -66,6 +67,7 @@ def book(cfg: Config) -> None:
     uvx(
         f"zensical{cfg.zensical_version}",
         "build",
+        *(("--strict",) if cfg.book_strict else ()),
         "-f",
         str(cfg.root / "mkdocs.yml"),
         cwd=cfg.root,
@@ -437,6 +439,9 @@ def book_nav(cfg: Config) -> None:
     on the ref it deploys, where the entries are supposed to be complete and a dangling one is
     a defect rather than a machine's shape.
 
+    It also names the pages that no menu entry leads to, as a warning, or as a failure with
+    ``book_nav_strict``.
+
     The check itself is :func:`rhiza_task.tasks.nav.check`.
 
     Args:
@@ -445,6 +450,7 @@ def book_nav(cfg: Config) -> None:
     Raises:
         Skip: When the book has not been built, or ``mkdocs.yml`` declares no nav targets.
             Both are "the question is not askable", not "the answer is wrong".
-        Failed: When at least one nav target is missing from the built site.
+        Failed: When at least one nav target is missing from the built site, or, with
+            ``book_nav_strict``, a page is missing from the menu.
     """
     nav.check(cfg)

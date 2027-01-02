@@ -20,6 +20,7 @@ import pytest
 
 from rhiza_task.config import Config, rhiza_checks_for
 from rhiza_task.tasks.doctor import TOOLS
+from rhiza_task.tasks.menu import pages_outside
 from rhiza_task.tasks.python import CYCLONEDX_PY
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -292,10 +293,19 @@ def test_the_suite_also_runs_through_a_symlink() -> None:
     assert 'PYTHONPATH="$RUNNER_TEMP/linked/src" uv run --group test pytest -q' in job(CI, "gates")
 
 
-def test_this_repository_runs_every_check_a_python_project_gets_and_the_opt_in_ones() -> None:
-    """Both lists count: a check that rhiza-task adds for Python projects must reach this one."""
-    opted_in = ("pytest_rhiza.checks.test_docs",)
-    assert settings().rhiza_checks == (*rhiza_checks_for(("python",)), *opted_in)
+def test_this_repository_runs_every_check_a_python_project_gets() -> None:
+    """A check that rhiza-task adds for Python projects must reach this one."""
+    assert settings().rhiza_checks == rhiza_checks_for(("python",))
+
+
+@pytest.mark.usefixtures("recorder")
+def test_every_page_is_in_the_menu() -> None:
+    """``book-nav`` runs only on the branch that publishes, so this asks on a pull request too."""
+    cfg = settings()
+    assert cfg.book_strict
+    assert cfg.book_nav_strict
+    config = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+    assert pages_outside(cfg, config, re.findall(r"[\w/]+\.md$", config, re.MULTILINE)) == []
 
 
 def test_ci_declares_the_release_flow() -> None:

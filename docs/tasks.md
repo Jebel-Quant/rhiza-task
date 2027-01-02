@@ -218,7 +218,7 @@ and checks the floor itself, against the exact share of statements covered.
 | `rhiza-test` | `install` | run the rhiza repository checks |
 | `test-pyproject` | `install` | run the `pyproject.toml` structure checks, verbosely |
 | `todos` | — | list every TODO, FIXME and HACK comment |
-| `links` | — | check local links in the README, CONTRIBUTING and docs with `lychee --offline`; skips without lychee, outside `all` |
+| `links` | — | check local links in the README, CONTRIBUTING and docs with `lychee --offline`, and links to a heading in the first two; skips without lychee, outside `all` |
 | `complexity` | — | fail on a block above the cyclomatic-complexity ceiling |
 | `docs-examples` | `install` | check the fenced examples in the docs tree |
 
@@ -303,7 +303,7 @@ name them, which is how their reports reach the published book.
 | task | needs | does |
 |---|---|---|
 | `book` | `test benchmark stress hypothesis-test paper` | build the companion book |
-| `book-nav` | — | check that every mkdocs nav entry resolves in the built book |
+| `book-nav` | — | check that every mkdocs nav entry resolves in the built book, and name the pages in no menu |
 | `serve` | `book` | build the book and serve it on port 8000 |
 | `marimo` | `install` | start the Marimo editor |
 | `marimo-validate` | `install` | check that every Marimo notebook runs |
@@ -340,6 +340,14 @@ Markdown targets are matched against both forms mkdocs may write (`faq.html` and
 `faq/index.html`, per `use_directory_urls`); assets are matched verbatim; external targets
 are left to a link checker. It skips before the book is built and when the config declares
 no nav, because both are questions that are not askable rather than answers that are wrong.
+
+It also names every page of the docs folder that the menu leaves out. Such a page is published and
+works, so this is a warning; `book-nav-strict = true` makes it a failure. A page that is meant to be in
+no menu goes under mkdocs's own `not_in_nav`. Files that git ignores or that the rhiza template owns
+do not count.
+
+With `book-strict = true`, `book` fails when zensical warns. That covers links to a page or heading
+that is gone, and also names that mkdocstrings cannot resolve.
 
 Its prerequisite list is also where make's no-op stubs came from: `book.mk` had to declare
 `test:: ; @:`, `benchmark:: ; @:`, `stress:: ; @:` and `hypothesis-test:: ; @:` so that

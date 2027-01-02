@@ -25,7 +25,9 @@ command run --strict
 command version
 config.Config
 config.Config.bandit_version
+config.Config.book_nav_strict
 config.Config.book_output
+config.Config.book_strict
 config.Config.cargo_flags
 config.Config.ci_os_matrix
 config.Config.complexity_max
@@ -106,7 +108,9 @@ runner.run()
 runner.run(cfg)
 runner.run(names)
 setting bandit_version
+setting book_nav_strict
 setting book_output
+setting book_strict
 setting cargo_flags
 setting ci_os_matrix
 setting complexity_max

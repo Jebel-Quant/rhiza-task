@@ -200,7 +200,7 @@ def test_every_settings_example_loads(page: Path, tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("page", DOCS, ids=page_id)
 def test_every_link_to_a_heading_finds_it(page: Path) -> None:
-    """The anchor is the one the site gives; pytest-rhiza's ``test_docs`` also accepts GitHub's.
+    """The anchor is the one the site gives, not GitHub's. ``book`` asks too, and takes longer.
 
     Args:
         page: The page to read.

@@ -273,8 +273,9 @@ typechecker = "both"
 # `mypy` step in `gates`.
 extra-source-folders = [".github/scripts"]
 
-# Opt-in checks, run besides those every Python project gets.
-extra-rhiza-checks = ["pytest_rhiza.checks.test_docs"]
+# A dead link in the docs fails the book, and so does a page that is in no menu.
+book-strict = true
+book-nav-strict = true
 
 # The folders under `tests/` follow `src/`, and most files one module of it, but the suite is
 # not a 1:1 mirror: `test_layers.py`, `test_bundles.py` and `test_every_task.py` cover what

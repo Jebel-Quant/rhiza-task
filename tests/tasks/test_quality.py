@@ -302,6 +302,9 @@ class TestLinks:
     def test_checks_the_readme_contributing_and_docs_offline(self, cfg: Config, recorder: Recorder) -> None:
         """Every present input is passed, and the docs glob is left for lychee to expand.
 
+        Headings count in the documents GitHub shows, and not in the docs, where lychee guesses
+        the site's anchors wrong.
+
         Args:
             cfg: The resolved config.
             recorder: The uv recorder.
@@ -310,9 +313,11 @@ class TestLinks:
         (cfg.root / "CONTRIBUTING.md").write_text("# contributing\n")
         (cfg.root / "docs").mkdir()
         quality.links(cfg)
-        call = recorder.find("lychee")
-        assert call.kind == "tool"
-        assert call.flags == ["--offline", "--no-progress", "README.md", "CONTRIBUTING.md", "docs/**/*.md"]
+        documents, docs = recorder.calls
+        assert (documents.kind, docs.kind) == ("tool", "tool")
+        offline = ["--offline", "--no-progress"]
+        assert documents.flags == [*offline, "--include-fragments", "README.md", "CONTRIBUTING.md"]
+        assert docs.flags == [*offline, "docs/**/*.md"]
 
     def test_passes_only_what_exists(self, cfg: Config, recorder: Recorder) -> None:
         """A missing CONTRIBUTING or docs folder is left out rather than handed to lychee.
@@ -323,7 +328,8 @@ class TestLinks:
         """
         (cfg.root / "README.md").write_text("# demo\n")
         quality.links(cfg)
-        assert recorder.find("lychee").flags == ["--offline", "--no-progress", "README.md"]
+        assert recorder.find("lychee").flags == ["--offline", "--no-progress", "--include-fragments", "README.md"]
+        assert len(recorder.calls) == 1
 
     def test_follows_the_configured_docs_folder(self, repo: Path, recorder: Recorder) -> None:
         """The glob is built from ``docs_folder``, not a hard-coded ``docs``.
