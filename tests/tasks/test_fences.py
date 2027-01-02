@@ -914,7 +914,7 @@ class TestReadme:
         seen = self._shell(monkeypatch, "if")
         tree, command = "```bash\nsrc (x)\n├── a\n```\n", "```sh\necho '│'\n```\n"
         flagged = self.BROKEN.replace("python\n", "python +RHIZA_SKIP\n").replace("shell\n", "shell +RHIZA_SKIP\n")
-        (cfg.root / "README.md").write_text(flagged + tree + command)
+        (cfg.root / "README.md").write_text(flagged + tree + command, encoding="utf-8")
         fence_checker.check_readme(cfg)
         assert seen == [":\n", "echo '│'"]
         assert "1 python +RHIZA_SKIP, 1 shell +RHIZA_SKIP" in capsys.readouterr().out

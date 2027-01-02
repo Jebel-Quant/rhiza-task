@@ -198,14 +198,9 @@ def check_readme(cfg: Config) -> None:
     Raises:
         Failed: When there is no README, it is empty, or an example in it is broken or stale.
     """
-    readme = cfg.root / "README.md"
-    text = readme.read_text(encoding="utf-8", errors="replace") if readme.is_file() else ""
-    if not text.strip():
-        raise Failed(1, "README.md is missing or empty")
-
+    fences = _readme_code(cfg)
     scratch = cfg.root / "_tests" / "readme-examples"
     scratch.mkdir(parents=True, exist_ok=True)
-    fences = [fence for fence in _fences("README.md", text) if fence.language not in DATA_FENCE_LANGUAGES]
     bash = _working_bash(scratch) if _tally(fences).shell else None
     broken = _code_violations([fences], bash, cfg, scratch)
     for violation in broken:
@@ -213,6 +208,25 @@ def check_readme(cfg: Config) -> None:
     _report(fences, bash, True, 1)
     if broken:
         raise Failed(1, f"{len(broken)} broken example(s) in README.md")
+
+
+def _readme_code(cfg: Config) -> list[Fence]:
+    """Return every fence of ``README.md`` but the data fences, which :func:`_readme_fences` has.
+
+    Args:
+        cfg: The resolved config.
+
+    Returns:
+        The fences, in document order.
+
+    Raises:
+        Failed: When there is no README, or it is empty.
+    """
+    readme = cfg.root / "README.md"
+    text = readme.read_text(encoding="utf-8", errors="replace") if readme.is_file() else ""
+    if not text.strip():
+        raise Failed(1, "README.md is missing or empty")
+    return [fence for fence in _fences("README.md", text) if fence.language not in DATA_FENCE_LANGUAGES]
 
 
 def _working_bash(scratch: Path) -> str | None:
@@ -704,11 +718,15 @@ def _shell_violations(fences: list[Fence], bash: str, scratch: Path) -> list[str
     """
     script = scratch / "fence.sh"
     broken: list[str] = []
-    shell = (fence for fence in fences if fence.language in SHELL_FENCE_LANGUAGES and not TREE_LINE.search(fence.code))
-    for fence in shell:
+    for fence in filter(_is_script, fences):
         if why := _shell_problem(fence.code, bash, script):
             broken.append(f"{fence.path}:{fence.line}: shell fence does not parse: {why}")
     return broken
+
+
+def _is_script(fence: Fence) -> bool:
+    """Return whether a fence is shell to be parsed, and not a directory tree labelled as shell."""
+    return fence.language in SHELL_FENCE_LANGUAGES and not TREE_LINE.search(fence.code)
 
 
 def _shell_problem(code: str, bash: str, script: Path) -> str | None:

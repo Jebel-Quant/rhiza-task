@@ -56,6 +56,10 @@ change = "src/rhiza_task/tasks/fences.py::Tally: dataclass frozen=True -> False"
 reason = "Stops a record from being changed after it is made; no code tries to."
 
 [[accepted]]
+change = "src/rhiza_task/tasks/fences.py::check_readme: True -> False"
+reason = "Says that yaml fences were checked, and none is left at that point."
+
+[[accepted]]
 change = "src/rhiza_task/tasks/fences.py::_yaml_violations: folder.mkdir parents=True -> False"
 reason = "The parent folder is the repository or was made just before, so nothing is missing."
 
