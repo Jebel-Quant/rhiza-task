@@ -11,6 +11,7 @@ import pytest
 from rhiza_task.config import Config
 from rhiza_task.spec import Failed
 from rhiza_task.tasks import docstrings, quality
+from rhiza_task.tasks.pins import PYTEST_PINS
 
 from ..conftest import Recorder
 
@@ -41,7 +42,7 @@ class TestDocstrings:
             call = recorder.calls[1]
             ignored = f"--ignore={Path('lib/demo/deep/templates')}"
             assert call.flags == [*docstrings.DOCTEST_ARGS, ignored, "lib"]
-            assert call.kwargs["withs"] == (cfg.pytest_rhiza,)
+            assert call.kwargs["withs"] == PYTEST_PINS
             paths = [str(cfg.root / "lib"), *([inherited] if inherited else [])]
             assert call.kwargs["env"] == {"PYTHONPATH": os.pathsep.join(paths)}
 

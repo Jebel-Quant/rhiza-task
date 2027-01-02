@@ -7,17 +7,17 @@ Registers no task, like :mod:`~rhiza_task.tasks.fences`, and has the same shape:
 from __future__ import annotations
 
 import os
-from collections.abc import Sequence
 from glob import glob
 from pathlib import Path
 
 from ..config import Config
 from ..spec import Failed
 from ..uv import uv_run
+from .pins import PYTEST_PINS
 
 DOCTEST_ARGS = (
     "--doctest-modules",
-    # The checks of pytest-rhiza are not in these folders, but a `test_*.py` might be.
+    # Otherwise a `test_*.py` in these folders would be run as a test.
     "-o",
     "python_files=",
     "-o",
@@ -36,11 +36,10 @@ PYTEST_NO_TESTS = 5
 """pytest's status when it collected nothing."""
 
 
-def check(cfg: Config, provider: Sequence[str]) -> None:
+def check(cfg: Config) -> None:
     """Run the examples in the docstrings of a Python project.
 
-    pytest does this itself. pytest-rhiza had a check for it, ``test_docstrings``, and dropped it
-    for that reason. Here and not in ``test``, where the options would change how a project's own
+    Here and not in ``test``, where the options would change how a project's own
     suite is collected.
 
     The source folders are on ``PYTHONPATH``, because a script may import the one beside it.
@@ -48,7 +47,6 @@ def check(cfg: Config, provider: Sequence[str]) -> None:
 
     Args:
         cfg: The resolved config.
-        provider: The ``--with`` packages that bring pytest, the same as for the checks.
 
     Raises:
         Failed: When an example does not give the output it shows, or a module does not compile.
@@ -66,7 +64,7 @@ def check(cfg: Config, provider: Sequence[str]) -> None:
         *_left_out(cfg.root),
         *folders,
         cwd=cfg.root,
-        withs=provider,
+        withs=PYTEST_PINS,
         check=False,
         env={"PYTHONPATH": os.pathsep.join(filter(None, paths))},
     )
@@ -77,7 +75,7 @@ def check(cfg: Config, provider: Sequence[str]) -> None:
 
 
 def _left_out(root: Path) -> list[str]:
-    """Return an option for each path ``RHIZA_DOCTEST_EXCLUDE`` names, as pytest-rhiza reads it.
+    """Return an option for each path ``RHIZA_DOCTEST_EXCLUDE`` names.
 
     Args:
         root: The repository root, which its patterns are relative to.

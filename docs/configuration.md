@@ -210,7 +210,7 @@ not a property of the repository:
     ```
 
     Set either **empty** to go back to whatever is newest. That is a manifest-only
-    spelling, for the reason `pytest_rhiza` documents below: the environment layer drops an
+    spelling: the environment layer drops an
     empty value as unset, and only TOML tells an empty string from an absent key.
 
 !!! note "`typechecker = "both"` fails if either checker does"
@@ -272,21 +272,6 @@ $(CURDIR))` cannot be spelled as a dataclass default, and keeping it empty keeps
 | `uv_sync_args` | `("--all-extras", "--all-groups")` | what `install` passes to `uv sync`. `audit` checks the extras and groups it selects |
 | `ci_os_matrix` | `("ubuntu-latest",)` | feeds `ci-os-matrix` |
 | `deploy_pages` | `true` | whether rhiza's reusable book workflow publishes to GitHub Pages |
-| `pytest_rhiza` | pinned to a tag | what `rhiza-test` installs for the checks in `rhiza_checks`, and for its doctests |
-
-**Empty means "omit `--with` entirely."** The pin is right for a consumer, and wrong for the
-one case that wants the opposite: trying an unreleased check against a real subject, which
-otherwise means publishing something first. Set it empty and `rhiza-test`
-passes no `--with` at all, so `uv run` answers from the project environment —
-where an editable path source, say, actually tracks the working tree:
-
-```toml
-[tool.rhiza-task]
-pytest-rhiza = ""
-```
-
-TOML only, for the same reason as `mkdocs-extra-packages = []` above: `RHIZA_PYTEST_RHIZA=`
-reads as unset, and only TOML tells an empty string from an absent key.
 
 **`deploy_pages` is read by a workflow, not by a task**, which `ci_os_matrix` above already
 is. It exists because the choice had nowhere else to live. rhiza's reusable `rhiza_book.yml`
@@ -303,18 +288,11 @@ deploy-pages = false
 That is the artifact-only mode rhiza's book guide describes — the generic `book` artifact is
 still uploaded, and a consumer-owned job deploys it wherever it likes.
 
-`pytest-rhiza = "."` looks like the shorthand and is a trap. `uv run --with .` resolves to a
-**cached built copy** that is not rebuilt on edit, so a broken check goes uncaught while the
-gate looks like it ran against your tree — worse than the pin, which at least declares what
-it is.
-
 ### Detected, not configured
 
 | setting | default | what |
 |---|---|---|
 | `layers` | *(detected)* | from the manifests present |
-| `rhiza_checks` | `()` | [opt-in checks](#opt-in-checks) for `rhiza-test` to run |
-| `extra_rhiza_checks` | `()` | added to `rhiza_checks` |
 | `strict` | `false` | turns `Skip` into failure |
 | `root` | *(cwd)* | the repository to operate on |
 
@@ -331,17 +309,11 @@ layers = ["rust"]
 RHIZA_LAYERS=rust uvx rhiza-task@1.22.0 test
 ```
 
-### Opt-in checks
+### Settings that are gone
 
-`rhiza-test` also runs the test modules you name, such as one of your own:
-
-```toml
-[tool.rhiza-task]
-rhiza-checks = ["my_package.checks.test_naming"]
-```
-
-None is set by default, because pytest-rhiza's checks are now here or in a standard tool.
-Take those, and their settings, out of `pyproject.toml`:
+`rhiza-task` used to run the checks of pytest-rhiza, which is retired. They are now here or in a
+standard tool. Take `pytest-rhiza` out of `[tool.rhiza-task]`, where it only causes a warning, and
+`rhiza-checks` and `extra-rhiza-checks`, which are errors. To run a check of your own, call pytest.
 
 | check | use instead |
 |---|---|

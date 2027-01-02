@@ -12,6 +12,7 @@ import pytest
 from rhiza_task.config import Config
 from rhiza_task.runner import Status, run
 from rhiza_task.spec import Failed, Measured
+from rhiza_task.tasks import pins as pins_module
 from rhiza_task.tasks import python
 
 from ..conftest import Recorder
@@ -290,7 +291,7 @@ class TestTestLowest:
         """The requirements file exists for dependabot, so a moved file must move there too."""
         root = Path(__file__).resolve().parents[2]
         config = (root / ".github" / "dependabot.yml").read_text(encoding="utf-8")
-        folder = python.TEST_TOOLS_FILE.resolve().parent.relative_to(root).as_posix()
+        folder = pins_module.TEST_TOOLS_FILE.resolve().parent.relative_to(root).as_posix()
         assert f"package-ecosystem: pip\n    directory: /{folder}\n" in config
 
     def test_every_injected_package_carries_a_floor(self) -> None:

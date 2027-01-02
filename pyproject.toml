@@ -33,7 +33,7 @@ dependencies = [
     "typer>=0.16",
     "rich>=13.0",
     "python-dotenv>=1.0",
-    # Compares the version with the release tags. pytest-rhiza did, with the same package.
+    # Compares the version with the release tags.
     "packaging>=24.0",
 ]
 

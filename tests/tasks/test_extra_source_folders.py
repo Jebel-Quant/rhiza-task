@@ -8,7 +8,6 @@ so a consumer configuring nothing must be gated exactly as before.
 from __future__ import annotations
 
 import re
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -144,17 +143,6 @@ class TestDefaultVectorsAreUnchanged:
         """
         assert [flag for flag in python.coverage_args(cfg) if flag.startswith("--cov=")] == ["--cov=src"]
 
-    def test_rhiza_test_points_the_doctests_at_source_folder(self, cfg: Config, recorder: Recorder) -> None:
-        """``RHIZA_DOCTEST_FOLDERS`` is still the bare folder name.
-
-        Args:
-            cfg: The resolved config.
-            recorder: The uv recorder.
-        """
-        (cfg.root / "README.md").write_text("# Demo\n")
-        quality.rhiza_test(replace(cfg, rhiza_checks=("pkg.test_naming",)))
-        assert recorder.find("pytest").kwargs["env"] == {"RHIZA_DOCTEST_FOLDERS": "src"}
-
 
 class TestEveryPythonGateMeasuresTheExtras:
     """Each task in #272's table carries the extra folder in its vector."""
@@ -246,12 +234,12 @@ class TestEveryPythonGateMeasuresTheExtras:
         assert recorder.find("semgrep").flags[-2:] == ["src", "scripts"]
 
     def test_rhiza_test(self, extra: Config, recorder: Recorder) -> None:
-        """The doctest folders are space-separated, which is how pytest-rhiza splits them.
+        """The docstrings of every folder have their examples run.
 
         Args:
             extra: A config with ``scripts`` listed.
             recorder: The uv recorder.
         """
         (extra.root / "README.md").write_text("# Demo\n")
-        quality.rhiza_test(replace(extra, rhiza_checks=("pkg.test_naming",)))
-        assert recorder.find("pytest").kwargs["env"] == {"RHIZA_DOCTEST_FOLDERS": "src scripts"}
+        quality.rhiza_test(extra)
+        assert recorder.find("pytest").flags[-2:] == ["src", "scripts"]

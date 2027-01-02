@@ -18,9 +18,6 @@ from rhiza_task.tasks import (
 
 from ..conftest import Recorder
 
-CHECKS = ("pkg.test_naming",)
-"""A check of the project's own. There is none by default."""
-
 
 class TestQuality:
     """quality.mk's gates."""
@@ -35,82 +32,6 @@ class TestQuality:
         (cfg.root / ".pre-commit-config.yaml").write_text("repos: []\n")
         quality.fmt(cfg)
         assert recorder.find("prek").flags == ["run", "--all-files", "--config", ".pre-commit-config.yaml"]
-
-    def test_rhiza_test_runs_the_pinned_plugin(self, cfg: Config, recorder: Recorder) -> None:
-        """The checks a project names run from where they are installed, and no others do.
-
-        Args:
-            cfg: The resolved config.
-            recorder: The uv recorder.
-        """
-        (cfg.root / "README.md").write_text("# Demo\n")
-        quality.rhiza_test(replace(cfg, rhiza_checks=CHECKS))
-        call = recorder.find("pytest")
-        assert "--pyargs" in call.flags
-        assert call.flags[1:] == [*CHECKS]
-        assert call.kwargs["withs"] == (cfg.pytest_rhiza,)
-
-    def test_rhiza_test_omits_the_with_when_the_provider_is_empty(self, cfg: Config, recorder: Recorder) -> None:
-        """An empty ``pytest_rhiza`` drops ``--with`` rather than passing an empty spec.
-
-        The pin is right for a consumer and wrong for anyone testing an unreleased check
-        against a real subject: ``--with`` overrides whatever the project environment
-        resolved, so there was no way to run the working tree's own copy. Empty says so, and
-        ``uv run`` then answers from the project environment. Passing ``("",)`` through would
-        be the other reading, and it is the broken one -- ``uv run --with ''``.
-
-        Args:
-            cfg: The resolved config.
-            recorder: The uv recorder.
-        """
-        (cfg.root / "README.md").write_text("# Demo\n")
-        quality.rhiza_test(replace(cfg, rhiza_checks=CHECKS, pytest_rhiza=""))
-        assert recorder.find("pytest").kwargs["withs"] == ()
-
-    def test_rhiza_test_reads_whitespace_as_empty(self, cfg: Config, recorder: Recorder) -> None:
-        """``pytest-rhiza = " "`` means the same thing as ``""``.
-
-        A TOML value cannot be stripped on the way in -- :func:`_coerce` only sees the
-        environment layer -- so the setting arrives as written, and a spec of pure whitespace
-        is not a spec.
-
-        Args:
-            cfg: The resolved config.
-            recorder: The uv recorder.
-        """
-        (cfg.root / "README.md").write_text("# Demo\n")
-        quality.rhiza_test(replace(cfg, rhiza_checks=CHECKS, pytest_rhiza="  "))
-        assert recorder.find("pytest").kwargs["withs"] == ()
-
-    def test_rhiza_test_tells_the_import_check_where_to_look(self, cfg: Config, recorder: Recorder) -> None:
-        """``RHIZA_DOCTEST_FOLDERS`` carries ``source_folder`` into the checks.
-
-        Without it ``test_imports`` falls back to a literal ``src``: a green gate that measured
-        nothing.
-
-        Args:
-            cfg: The resolved config.
-            recorder: The uv recorder.
-        """
-        (cfg.root / "README.md").write_text("# Demo\n")
-        quality.rhiza_test(replace(cfg, rhiza_checks=CHECKS))
-        assert recorder.find("pytest").kwargs["env"] == {"RHIZA_DOCTEST_FOLDERS": cfg.source_folder}
-
-    def test_rhiza_test_honours_a_relocated_source_folder(self, cfg: Config, recorder: Recorder) -> None:
-        """A repo declaring ``source-folder = "utils"`` gets that folder checked.
-
-        The default would pass the assertion above by coincidence, since ``source_folder``
-        already defaults to ``src``. This is the case that actually failed: rhiza itself
-        ships configuration, so its only non-test Python is ``utils/``.
-
-        Args:
-            cfg: The resolved config.
-            recorder: The uv recorder.
-        """
-        relocated = replace(cfg, source_folder="utils", rhiza_checks=CHECKS)
-        (cfg.root / "README.md").write_text("# Demo\n")
-        quality.rhiza_test(relocated)
-        assert recorder.find("pytest").kwargs["env"] == {"RHIZA_DOCTEST_FOLDERS": "utils"}
 
     def test_rhiza_test_without_a_check_starts_no_pytest(self, cfg: Config, recorder: Recorder) -> None:
         """Given no name, pytest would run the project's own suite. The README is still checked.

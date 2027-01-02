@@ -189,8 +189,7 @@ def check_readme(cfg: Config) -> None:
     """Check that there is a ``README.md``, and that its code examples hold.
 
     Part of ``rhiza-test``, which every repository runs, and not of ``docs-examples``, which is
-    opt-in and skips without a docs folder. pytest-rhiza did this with a parser of its own, until
-    the two were the same job done twice. The data fences stay with :func:`check`.
+    opt-in and skips without a docs folder. The data fences stay with :func:`check`.
 
     Args:
         cfg: The resolved config.

@@ -132,7 +132,7 @@ point that takes the gate's whole body. It has one for each gate, `check` and `c
 helpers stayed private.
 Reach for the same shape rather than promoting a handful of privates the next time a task
 body outgrows its module. `nav.py` is that shape again: `book-nav`'s check, moved out when
-`book.py` reached the accumulation ceiling (#458), and `menu.py` finds the pages no menu entry leads to. `versions.py` compares the version with the release tags, for `release-state` and `rhiza-test`. `archives.py` reads the sdists and wheels
+`book.py` reached the accumulation ceiling (#458), and `menu.py` finds the pages no menu entry leads to. `pins.py` holds the versions of pytest and its plugins, which the other modules share. `versions.py` compares the version with the release tags, for `release-state` and `rhiza-test`. `archives.py` reads the sdists and wheels
 `dist-check` builds, moved out of `dist.py` for the same reason, and its names were public
 already.
 
@@ -309,8 +309,7 @@ not an `all` prerequisite.
 single fact read as two. `rhiza-test` owns the README's **code** fences (`pycon`, `python`, `bash`),
 because every project runs it, while `docs-examples` is opt-in and skips without a docs folder.
 `docs-examples` owns **data** fences (`toml`, `yaml`) everywhere, README included, and reports those
-on a line of their own. Both use the one parser in `tasks/fences.py`; pytest-rhiza had a second one
-until the README's examples moved here.
+on a line of their own. Both use the one parser in `tasks/fences.py`.
 
 It is a **task and not a test**, and that placement is the rule in this repo rather than a
 preference: checking a shell fence means running `bash -n`, and no test here runs a tool. So
@@ -323,7 +322,7 @@ test neither.
 
 Two things a change to `docs/` should know. **A runnable example is a ```` ```pycon ````
 fence** — a doctest transcript, `>>>`/`...` prompts with the expected output inline — the
-convention across the fleet, and the one pytest-rhiza doctests in `README.md`. Every
+convention across the fleet, and the one `rhiza-test` runs in `README.md`. Every
 pycon fence in one file is joined, in document order, into **one** doctest with a shared
 namespace and `ELLIPSIS`, so `adding_a_task.md`'s pair works as written: the first fence's
 `@task` is in scope for the second's `lookup`. A stale output fails the build at the line of

@@ -87,10 +87,10 @@ def test_rhiza_toml_serves_a_repo_with_no_manifest(tmp_path: Path) -> None:
         tmp_path: The repository root.
     """
     (tmp_path / "go.mod").write_text("module example.com/demo\n\ngo 1.23\n")
-    (tmp_path / "rhiza.toml").write_text('source_folder = "cmd"\nrhiza_checks = ["a", "b"]\n')
+    (tmp_path / "rhiza.toml").write_text('source_folder = "cmd"\nlicense_ignore_packages = ["a", "b"]\n')
     cfg = Config.load(root=tmp_path)
     assert cfg.source_folder == "cmd"
-    assert cfg.rhiza_checks == ("a", "b")
+    assert cfg.license_ignore_packages == ("a", "b")
 
 
 def test_rhiza_toml_honours_the_pyproject_spelling(tmp_path: Path) -> None:
@@ -735,8 +735,6 @@ def test_folders_and_path_resolve(tmp_path: Path) -> None:
         ("LICENSE_IGNORE_PACKAGES", "license_ignore_packages", "docutils chardet", ("docutils", "chardet")),
         ("DEPTRY_IGNORE", "deptry_ignore", "--ignore DEP004", ("--ignore", "DEP004")),
         ("MKDOCS_EXTRA_PACKAGES", "mkdocs_extra_packages", "mkdocstrings[python]", ("mkdocstrings[python]",)),
-        ("RHIZA_CHECKS", "rhiza_checks", "pkg.a  pkg.b", ("pkg.a", "pkg.b")),
-        ("EXTRA_RHIZA_CHECKS", "extra_rhiza_checks", "pkg.a pkg.b", ("pkg.a", "pkg.b")),
         ("LICENSE_FAIL_ON", "license_fail_on", "GPL;LGPL;AGPL", ("GPL", "LGPL", "AGPL")),
         ("RHIZA_CI_OS_MATRIX", "ci_os_matrix", '["ubuntu-latest","macos-latest"]', ("ubuntu-latest", "macos-latest")),
     ],
@@ -790,10 +788,7 @@ def test_env_file_and_pyproject_strings_are_tupled_too(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("var", "expected"),
     [
-        ("RHIZA_CHECKS", "rhiza_checks"),
-        ("RHIZA_RHIZA_CHECKS", "rhiza_checks"),
-        ("rhiza_checks", "rhiza_checks"),
-        ("rhiza-checks", "rhiza_checks"),
+        ("rhiza-source-folder", "source_folder"),
         ("RHIZA_CI_OS_MATRIX", "ci_os_matrix"),
         ("CI_OS_MATRIX", "ci_os_matrix"),
         ("SOURCE_FOLDER", "source_folder"),
@@ -801,29 +796,14 @@ def test_env_file_and_pyproject_strings_are_tupled_too(tmp_path: Path) -> None:
         ("RHIZA_NONSENSE", "nonsense"),
     ],
 )
-def test_key_strips_the_prefix_only_when_a_field_remains(var: str, expected: str) -> None:
-    """``RHIZA_CHECKS`` names the ``rhiza_checks`` field, not the unknown ``checks``.
-
-    The prefix is optional, and stripping it unconditionally meant the one field whose own
-    name starts with ``rhiza_`` could not be set from the environment at all -- the value
-    resolved to a name no field has and was dropped without a word.
+def test_the_prefix_is_optional(var: str, expected: str) -> None:
+    """Every spelling a consumer may use, whether or not it names a setting.
 
     Args:
         var: The variable name as a consumer spells it.
         expected: The field it must resolve to.
     """
     assert Config.field_for(var) == expected
-
-
-def test_rhiza_checks_is_settable_from_the_env_file(tmp_path: Path) -> None:
-    """The short spelling reaches the field through layer 2 as well.
-
-    Args:
-        tmp_path: The repository root.
-    """
-    (tmp_path / ".rhiza").mkdir()
-    (tmp_path / ".rhiza" / ".env").write_text("RHIZA_CHECKS=pkg.a pkg.b\n")
-    assert Config.load(root=tmp_path).rhiza_checks == ("pkg.a", "pkg.b")
 
 
 def test_mkdocs_extra_packages_defaults_to_mkdocstrings(tmp_path: Path) -> None:
@@ -858,22 +838,24 @@ def test_an_empty_toml_array_overrides_the_default_away(tmp_path: Path) -> None:
     assert Config.load(root=tmp_path).mkdocs_extra_packages == ()
 
 
-def test_an_empty_string_setting_survives_the_manifest(tmp_path: Path) -> None:
-    """``pytest-rhiza = ""`` must reach the config, not be defaulted back to the pin.
-
-    The scalar counterpart of the array case above, and the layer that makes the opt-out in
-    ``tasks/quality.py``'s ``_provider`` reachable at all: the empty string is how a
-    repository says "resolve the checks from my own environment", so a reader that dropped
-    it would leave that setting unspellable. The environment cannot say it -- that is the
-    empty-is-unset rule, pinned for ``mkdocs_extra_packages`` just below.
+def test_a_retired_setting_is_a_warning(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Most projects pinned pytest-rhiza. One that named more checks has to hear that none runs.
 
     Args:
         tmp_path: The repository root.
+        capsys: pytest's output capture.
     """
     (tmp_path / "pyproject.toml").write_text(
-        '[project]\nname = "demo"\nversion = "0.0.0"\n\n[tool.rhiza-task]\npytest-rhiza = ""\n'
+        '[project]\nname = "demo"\nversion = "0.0.0"\n\n[tool.rhiza-task]\npytest-rhiza = "pytest-rhiza==0.9.0"\n'
+        'typechecker = "mypy"\n'
     )
-    assert Config.load(root=tmp_path).pytest_rhiza == ""
+    assert Config.load(root=tmp_path).typechecker == "mypy"
+    said = capsys.readouterr()
+    assert said.out == ""
+    assert said.err == "[WARN] pytest-rhiza in pyproject.toml has no effect any more: take it out\n"
+    (tmp_path / "rhiza.toml").write_text('extra-rhiza-checks = ["a"]\n')
+    with pytest.raises(ValueError, match=r"unknown setting.*extra-rhiza-checks"):
+        Config.load(root=tmp_path)
 
 
 def test_an_empty_env_value_leaves_the_default_alone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

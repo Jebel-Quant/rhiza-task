@@ -5,7 +5,7 @@
 # the working tree. So the jobs worth having are lifted and the indirection dropped.
 #
 # Its semgrep job is not lifted: `rhiza-task semgrep` skips without .rhiza/semgrep.yml and
-# this repository ships none, exactly as pytest-rhiza does not.
+# this repository ships none.
 #
 # More jobs here are local rather than lifted, so the count does not reconcile with
 # upstream's: `advisories`, `mutation`, `actions` and `link-check` among them. They exist because nothing else asks their

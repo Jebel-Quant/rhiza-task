@@ -1,8 +1,7 @@
 """Find the documentation pages that ``nav:`` in ``mkdocs.yml`` leaves out, for ``book-nav``.
 
 Registers no task, and has one public entry point, :func:`pages_outside`. Such a page is built and
-published, and no reader finds it; zensical says nothing about it. The rules come from
-pytest-rhiza's ``test_docs``, which this replaces.
+published, and no reader finds it; zensical says nothing about it.
 """
 
 from __future__ import annotations

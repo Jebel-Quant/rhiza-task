@@ -32,7 +32,7 @@ FENCE = re.compile(r"^([ ]*)```(\w*)[^\n]*\n(.*?)^\1```", re.MULTILINE | re.DOTA
 SUBCOMMANDS = {command.name for command in app.registered_commands}
 """The words after ``rhiza-task`` that are not task names."""
 
-DESCRIBED_DEFAULTS = {"docker_image", "pytest_rhiza", "layers", "rhiza_checks", "root"}
+DESCRIBED_DEFAULTS = {"docker_image", "layers", "root"}
 """Settings whose default column holds a description, because the value is derived or long."""
 
 

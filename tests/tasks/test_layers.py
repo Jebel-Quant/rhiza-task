@@ -70,19 +70,6 @@ class TestDetection:
         with pytest.raises(ValueError, match="unknown layer"):
             Config.load(root=tmp_path, layers=("rustt",))
 
-    def test_the_two_check_lists_are_one(self, crate: Path) -> None:
-        """Both settings are in use. A check named twice runs once, and by default there is none.
-
-        Args:
-            crate: A Rust project root.
-        """
-        assert Config.load(root=crate).rhiza_checks == ()
-        (crate / "rhiza.toml").write_text('extra-rhiza-checks = ["pkg.new", "pkg.own"]\n')
-
-        assert Config.load(root=crate).rhiza_checks == ("pkg.new", "pkg.own")
-        explicit = Config.load(root=crate, rhiza_checks=("pkg.own",)).rhiza_checks
-        assert explicit == ("pkg.own", "pkg.new")
-
 
 class TestResolution:
     """Which task a bare name reaches, given a repository's layers."""

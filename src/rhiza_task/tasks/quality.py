@@ -3,12 +3,9 @@
 Nothing here needs to know how the project declares its dependencies, which is why the
 template made ``core`` rather than a language layer own them.
 
-The interesting one is ``rhiza-test``. quality.mk runs ``pytest .rhiza/tests`` -- a folder
-synced from the template -- and prints a WARN and exits 0 when the folder is absent. Since
-that folder was replaced by the ``pytest-rhiza`` distribution, consumers who excluded it
-got a green gate measuring nothing, and jointview carries a 60-line Makefile override to
-fix that for itself. Here the plugin *is* the implementation, so the override is not
-needed and the silent-pass branch does not exist.
+``rhiza-test`` began as ``pytest .rhiza/tests``, on a folder synced from the template, and passed
+with a warning where the folder was absent. Its checks are code of this package now, so there is
+nothing to sync and no such pass.
 
 ``docs-examples`` is registered here and implemented in :mod:`rhiza_task.tasks.fences`.
 The split is worth knowing rather than discovering: the checker had grown to two thirds of
@@ -31,7 +28,7 @@ from pathlib import Path
 
 from ..config import Config
 from ..spec import Failed, Guard, Skip, task
-from ..uv import TOOL_NOT_FOUND, not_started, tool, uv_run, uvx
+from ..uv import TOOL_NOT_FOUND, not_started, tool, uvx
 from . import docstrings, fences, versions
 
 TODO_PATTERN = re.compile(r"\b(TODO|FIXME|HACK)(\([^()]*\))?:")
@@ -212,11 +209,6 @@ def rhiza_test(cfg: Config) -> None:
     ``install`` is a prerequisite because :mod:`rhiza_task.tasks.docstrings` imports the project's own
     packages, which needs the dependencies present.
 
-    The checks that :attr:`~rhiza_task.config.Config.rhiza_checks` names run as well. There are none
-    by default: pytest-rhiza's moved here or to a standard tool. They are provisioned from
-    :func:`_provider`'s answer rather than the setting itself, so a repository can spell "resolve
-    them from my own environment". ``RHIZA_DOCTEST_FOLDERS`` tells them where the Python is.
-
     Args:
         cfg: The resolved config.
     """
@@ -225,18 +217,7 @@ def rhiza_test(cfg: Config) -> None:
             versions.check(cfg)
         except Skip as gap:
             print(f"[WARN] release-state: {gap}")
-    # Without a name pytest would collect the project's own suite.
-    if cfg.rhiza_checks:
-        uv_run(
-            "pytest",
-            "--pyargs",
-            *cfg.rhiza_checks,
-            cwd=cfg.root,
-            withs=_provider(cfg),
-            # pytest-rhiza splits this on whitespace, so the extras ride along (#272).
-            env={"RHIZA_DOCTEST_FOLDERS": " ".join(cfg.source_folders)},
-        )
-    docstrings.check(cfg, _provider(cfg))
+    docstrings.check(cfg)
     fences.check_readme(cfg)
 
 
@@ -410,36 +391,6 @@ def _is_tracked(git: str, root: Path, *names: str) -> bool:
         Failed: When git cannot answer, which is not the same as no.
     """
     return bool(_git(git, ["ls-files", "--", *names], root, capture=True, check=True))
-
-
-def _provider(cfg: Config) -> tuple[str, ...]:
-    """Return the ``--with`` arguments that provide pytest-rhiza, or nothing at all.
-
-    :attr:`~rhiza_task.config.Config.pytest_rhiza` is pinned by default, which is right for
-    a consumer: a gate should run the assertions of a known release rather than whatever the
-    checks repository's HEAD says today. **Empty means the opposite** -- omit ``--with``
-    entirely and let ``uv run`` resolve pytest-rhiza from the project environment, which is
-    how a repository tries an unreleased check against a real subject without publishing
-    something first. It is a real choice rather than an absent one, so it is honoured rather
-    than defaulted over.
-
-    Spelling it needs TOML, for the reason :func:`~rhiza_task.settings._from_env_file` gives
-    about ``mkdocs-extra-packages``: only there does an empty value differ from an absent
-    key. ``pytest-rhiza = ""`` in ``[tool.rhiza-task]`` says it; ``RHIZA_PYTEST_RHIZA=``
-    cannot, and reads as unset.
-
-    ``pytest-rhiza = "."`` is the trap to avoid rather than the shorthand to reach for: uv
-    resolves it to a *cached built copy* which is not rebuilt on edit, so the checks pass
-    against a stale tree while looking like they ran against the working one. Empty leaves
-    the project environment to answer, which an editable install actually tracks.
-
-    Args:
-        cfg: The resolved config.
-
-    Returns:
-        The one-element pin, or an empty tuple when the setting is empty.
-    """
-    return (cfg.pytest_rhiza,) if cfg.pytest_rhiza.strip() else ()
 
 
 def _walk(root: Path, book_output: Path) -> list[Path]:

@@ -12,12 +12,20 @@ from __future__ import annotations
 
 import contextlib
 import json
+import sys
 import tomllib
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
 from dotenv import dotenv_values
+
+RETIRED = frozenset({"pytest_rhiza"})
+"""Settings that no longer exist, and that a project loses nothing by: its pin of pytest-rhiza.
+
+Most projects had it, and an error would have stopped every task in them. One whose loss
+matters, such as ``rhiza_checks``, which named more checks to run, is an error like a typo.
+"""
 
 
 def read(
@@ -196,7 +204,8 @@ def _settings(path: Path, kinds: Mapping[str, str], table: dict[str, Any]) -> di
     the only thing it can be is a mistake. It used to be dropped, so ``coverage_fail_undr =
     100`` left the floor at the shipped 90 on a green run (#287). The dotenv file and the
     environment stay lenient: both carry names that were never addressed to this package.
-    ``root`` counts as unknown, since a file cannot say which repository it is in.
+    ``root`` counts as unknown, since a file cannot say which repository it is in. One in
+    :data:`RETIRED` is only a warning.
 
     Args:
         path: The file the table came from.
@@ -209,6 +218,9 @@ def _settings(path: Path, kinds: Mapping[str, str], table: dict[str, Any]) -> di
     Raises:
         ValueError: When the table names a setting that does not exist.
     """
+    for name in [k for k in table if k.replace("-", "_") in RETIRED]:
+        print(f"[WARN] {name} in {path.name} has no effect any more: take it out", file=sys.stderr)
+        table = {k: v for k, v in table.items() if k != name}
     unknown = [k for k in table if k.replace("-", "_") not in kinds.keys() - {"root"}]
     if unknown:
         msg = f"unknown setting(s) in {path.name}: {', '.join(unknown)}"
