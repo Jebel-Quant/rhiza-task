@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from rhiza_task.config import Config, rhiza_checks_for
+from rhiza_task.config import Config
 from rhiza_task.tasks.doctor import TOOLS
 from rhiza_task.tasks.menu import pages_outside
 from rhiza_task.tasks.python import CYCLONEDX_PY
@@ -284,18 +284,13 @@ def test_ci_runs_the_documented_checks() -> None:
     assert "all --strict" in ran
     for page in ("CONTRIBUTING.md", "README.md"):
         text = (ROOT / page).read_text(encoding="utf-8")
-        block = next(b for b in re.findall(r"```bash\n(.*?)```", text, re.DOTALL) if "rhiza-task test-pyproject" in b)
+        block = next(b for b in re.findall(r"```bash\n(.*?)```", text, re.DOTALL) if "rhiza-task release-state" in b)
         assert set(re.findall(r"uv run rhiza-task (.+)", block)) == ran, page
 
 
 def test_the_suite_also_runs_through_a_symlink() -> None:
     """Two tests failed there, on a Mac only, where no job looked (#482)."""
     assert 'PYTHONPATH="$RUNNER_TEMP/linked/src" uv run --group test pytest -q' in job(CI, "gates")
-
-
-def test_this_repository_runs_every_check_a_python_project_gets() -> None:
-    """A check that rhiza-task adds for Python projects must reach this one."""
-    assert settings().rhiza_checks == rhiza_checks_for(("python",))
 
 
 @pytest.mark.usefixtures("recorder")
@@ -308,9 +303,9 @@ def test_every_page_is_in_the_menu() -> None:
     assert pages_outside(cfg, config, re.findall(r"[\w/]+\.md$", config, re.MULTILINE)) == []
 
 
-def test_ci_declares_the_release_flow() -> None:
-    """Without the declaration, pytest-rhiza skips its check that bumpversion never commits or tags."""
-    assert re.search(r'^      RHIZA_RELEASE_FLOW: "1"$', job(CI, "gates"), re.MULTILINE)
+def test_this_repository_declares_its_release_flow() -> None:
+    """It has no ``.rhiza/template.yml`` to say that ``/rhiza:release`` commits and tags."""
+    assert settings().release_flow
 
 
 def test_ci_covers_every_system_and_supported_python() -> None:

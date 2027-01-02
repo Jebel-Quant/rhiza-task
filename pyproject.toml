@@ -22,8 +22,7 @@ classifiers = [
     "Programming Language :: Python :: 3.15",
 ]
 
-# Three runtime dependencies, held down for the reason pytest-rhiza holds its four down:
-# this package is provisioned by `uvx` on every gate invocation in CI, so its resolve time
+# Four runtime dependencies, held down on purpose: this package is provisioned by `uvx` on every gate invocation in CI, so its resolve time
 # is paid per job. Everything a *task* needs -- pytest, ty, bandit, interrogate, deptry,
 # zensical, prek -- is provisioned by the task itself through `uv run --with` / `uvx`,
 # exactly as the make recipes did, and so is deliberately absent here. tomllib is stdlib
@@ -34,6 +33,8 @@ dependencies = [
     "typer>=0.16",
     "rich>=13.0",
     "python-dotenv>=1.0",
+    # Compares the version with the release tags. pytest-rhiza did, with the same package.
+    "packaging>=24.0",
 ]
 
 [project.scripts]
@@ -272,6 +273,9 @@ typechecker = "both"
 # typechecked and dependency-checked as if they were this repository's code. It keeps its own
 # `mypy` step in `gates`.
 extra-source-folders = [".github/scripts"]
+
+# Said here because there is no `.rhiza/template.yml` to say it.
+release-flow = true
 
 # A dead link in the docs fails the book, and so does a page that is in no menu.
 book-strict = true

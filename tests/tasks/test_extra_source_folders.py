@@ -8,6 +8,7 @@ so a consumer configuring nothing must be gated exactly as before.
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -151,7 +152,7 @@ class TestDefaultVectorsAreUnchanged:
             recorder: The uv recorder.
         """
         (cfg.root / "README.md").write_text("# Demo\n")
-        quality.rhiza_test(cfg)
+        quality.rhiza_test(replace(cfg, rhiza_checks=("pkg.test_naming",)))
         assert recorder.find("pytest").kwargs["env"] == {"RHIZA_DOCTEST_FOLDERS": "src"}
 
 
@@ -252,5 +253,5 @@ class TestEveryPythonGateMeasuresTheExtras:
             recorder: The uv recorder.
         """
         (extra.root / "README.md").write_text("# Demo\n")
-        quality.rhiza_test(extra)
+        quality.rhiza_test(replace(extra, rhiza_checks=("pkg.test_naming",)))
         assert recorder.find("pytest").kwargs["env"] == {"RHIZA_DOCTEST_FOLDERS": "src scripts"}

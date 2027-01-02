@@ -336,7 +336,7 @@ where whether to gate doctests is their decision.
 \section{Implementation}
 \label{sec:impl}
 
-The package declares three runtime dependencies, held down deliberately: it is provisioned by
+The package declares four runtime dependencies, held down deliberately: it is provisioned by
 \texttt{uvx} on every gate invocation in CI, so its resolve time is paid once per job.
 Everything a \emph{task} needs --- \texttt{pytest}, \texttt{ty}, \texttt{bandit},
 \texttt{interrogate} --- is provisioned by that task on demand, exactly as the recipes did.
@@ -352,7 +352,7 @@ limit & value \\
 statement coverage of \texttt{src/}, at least & 100\,\% \\
 docstring coverage of \texttt{src/} and \texttt{tests/}, at least & 100\,\% \\
 cyclomatic complexity of any one block, at most & 15 \\
-runtime dependencies & 3 \\
+runtime dependencies & 4 \\
 CI matrix (OS $\times$ Python) & $3 \times 5$ \\
 \bottomrule
 \end{tabular}

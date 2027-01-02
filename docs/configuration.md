@@ -144,6 +144,8 @@ reads it: comments are ignored, and the first version listed is the one used.
 | `coverage_fail_under` | `90` | the coverage floor. In Python `test` and `coverage` enforce it, in Rust and Go only `coverage` |
 | `docs_coverage_fail_under` | `100` | the docstring floor `docs-coverage` hands interrogate |
 | `complexity_max` | `15` | the ceiling `complexity` enforces: cyclomatic in Python (radon) and Go (gocyclo), cognitive in Rust (clippy) |
+| `release_grace_days` | `3` | how many days a version may be on the default branch before `release-state` asks for its tag |
+| `release_flow` | `false` | the project releases with `/rhiza:release`, so bump-my-version must not commit or tag. A `.rhiza/template.yml` says the same |
 | `test_timeout` | `60` | the per-test timeout `test`, `coverage` and `test-lowest` pass as `--timeout`; `0` is off |
 | `typechecker` | `ty` | `ty`, `mypy` or `both` |
 | `ty_version` | `==0.0.78` | what `typecheck` provisions `ty` as, appended to the name |
@@ -270,12 +272,12 @@ $(CURDIR))` cannot be spelled as a dataclass default, and keeping it empty keeps
 | `uv_sync_args` | `("--all-extras", "--all-groups")` | what `install` passes to `uv sync`. `audit` checks the extras and groups it selects |
 | `ci_os_matrix` | `("ubuntu-latest",)` | feeds `ci-os-matrix` |
 | `deploy_pages` | `true` | whether rhiza's reusable book workflow publishes to GitHub Pages |
-| `pytest_rhiza` | pinned to a tag | the `rhiza-test` provider — a gate that moves under you is not a gate |
+| `pytest_rhiza` | pinned to a tag | what `rhiza-test` installs for the checks in `rhiza_checks`, and for its doctests |
 
 **Empty means "omit `--with` entirely."** The pin is right for a consumer, and wrong for the
 one case that wants the opposite: trying an unreleased check against a real subject, which
-otherwise means publishing something first. Set it empty and `rhiza-test` and
-`test-pyproject` pass no `--with` at all, so `uv run` answers from the project environment —
+otherwise means publishing something first. Set it empty and `rhiza-test`
+passes no `--with` at all, so `uv run` answers from the project environment —
 where an editable path source, say, actually tracks the working tree:
 
 ```toml
@@ -311,14 +313,13 @@ it is.
 | setting | default | what |
 |---|---|---|
 | `layers` | *(detected)* | from the manifests present |
-| `rhiza_checks` | *(derived)* | follows from `layers` |
-| `extra_rhiza_checks` | `()` | [opt-in checks](#opt-in-checks) to run besides those |
+| `rhiza_checks` | `()` | [opt-in checks](#opt-in-checks) for `rhiza-test` to run |
+| `extra_rhiza_checks` | `()` | added to `rhiza_checks` |
 | `strict` | `false` | turns `Skip` into failure |
 | `root` | *(cwd)* | the repository to operate on |
 
-Both `layers` and `rhiza_checks` are empty by default and filled in afterwards, because
-both depend on the repository rather than on a constant. **Setting either explicitly
-switches detection off for that field** — which is exactly what a repository carrying two
+`layers` is empty by default and filled in afterwards, because it depends on the repository
+rather than on a constant. **Setting it explicitly switches detection off** — which is exactly what a repository carrying two
 manifests but wanting one gate set needs:
 
 ```toml
@@ -332,16 +333,15 @@ RHIZA_LAYERS=rust uvx rhiza-task@1.22.0 test
 
 ### Opt-in checks
 
-`extra_rhiza_checks` runs checks besides those the layers select, such as one of your own:
+`rhiza-test` also runs the test modules you name, such as one of your own:
 
 ```toml
 [tool.rhiza-task]
-extra-rhiza-checks = ["my_package.checks.test_naming"]
+rhiza-checks = ["my_package.checks.test_naming"]
 ```
 
-pytest-rhiza drops all its opt-in checks in its next version, and some others, mostly because a
-standard tool does the job.
-Take them, and their settings, out of `pyproject.toml` before moving to it:
+None is set by default, because pytest-rhiza's checks are now here or in a standard tool.
+Take those, and their settings, out of `pyproject.toml`:
 
 | check | use instead |
 |---|---|
@@ -350,12 +350,11 @@ Take them, and their settings, out of `pyproject.toml` before moving to it:
 | `test_code_size` | ruff's `PLR0915`, which limits the statements of a function |
 | `test_docs` | `book_nav_strict` for pages missing from the menu, `book_strict` for links in the docs, and [`links`](tasks.md#quality) for links in the README |
 | `test_imports` | pylint's `cyclic-import` for cycles, [import-linter](https://import-linter.readthedocs.io) for layers, and pyright's `reportPrivateUsage` for private names |
+| `test_pyproject` | nothing to do: `rhiza-test` checks the version itself, and [`release-state`](tasks.md#quality) only that |
 | `test_docstrings` | nothing to do: `rhiza-test` runs these examples itself |
 | `test_readme`, `test_readme_validation` | nothing to do: `rhiza-test` checks the README itself |
 | `test_release_tags` | nothing to do: rhiza's release workflow refuses a tag that no branch contains |
 | `test_test_suite`, `test_cargo_toml`, `test_go_module` | no replacement |
-
-To drop a check instead, list the ones to keep in `rhiza_checks`, which replaces the derived set.
 
 ## No `+=` successor, and none needed
 

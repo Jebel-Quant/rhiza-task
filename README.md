@@ -39,8 +39,8 @@ uvx rhiza-task@1.22.0 test
 📖 **[Documentation](https://jebel-quant.github.io/rhiza-task/)** — the task catalogue,
 the six configuration layers, and how to add a task of your own.
 
-Sibling to [`pytest-rhiza`](https://github.com/jebel-quant/pytest-rhiza), whose checks the
-`rhiza-test` task runs.
+Sibling to [`pytest-rhiza`](https://github.com/jebel-quant/pytest-rhiza), whose checks are now
+here, in the `rhiza-test` task, or in a standard tool.
 
 > **Coming from the rhiza make layer?** Task names are unchanged.
 > [Migrating from make](https://jebel-quant.github.io/rhiza-task/migration/) has the three
@@ -66,7 +66,7 @@ fresh Python clone needs uv 0.9.0 or newer and nothing else; the Rust and Go lay
 | Python | `install` `test` `test-lowest` `test-minimal` `coverage` `typecheck` `security` `audit` `deps` `license` `docs-coverage` `dist-check` `sbom` `all` |
 | Rust | `install` `cargo-tools` `test` `coverage` `typecheck` `complexity` `security` `deps` `license` `docs-coverage` `dist-check` `sbom` `all` |
 | Go | `install` `go-tools` `test` `coverage` `typecheck` `complexity` `security` `deps` `license` `docs-coverage` `dist-check` `sbom` `all` |
-| Quality | `fmt` `semgrep` `rhiza-test` `test-pyproject` `todos` `links` `complexity` `docs-examples` |
+| Quality | `fmt` `semgrep` `rhiza-test` `release-state` `todos` `links` `complexity` `docs-examples` |
 | Testing extras | `benchmark` `hypothesis-test` `stress` |
 | Book | `book` `book-nav` `serve` `marimo` `marimo-validate` |
 | Dev | `doctor` `clean` `setup` |
@@ -186,7 +186,7 @@ uv run rhiza-task all --strict
 uv run rhiza-task coverage
 uv run rhiza-task complexity
 uv run rhiza-task docs-examples
-uv run rhiza-task test-pyproject
+uv run rhiza-task release-state --strict
 uv run rhiza-task test-minimal --strict
 ```
 

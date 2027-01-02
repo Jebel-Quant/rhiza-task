@@ -27,7 +27,7 @@ is circular. Two visible consequences, both intended:
 - **`rhiza-task semgrep` skips**, because the rule file it needs is `.rhiza/semgrep.yml`.
   `weekly.yml` records why that job is not lifted from upstream.
 
-`rhiza-test` and `test-pyproject` are *this repo's own* tasks running `pytest-rhiza`, and
+`rhiza-test` and `release-state` are *this repo's own* tasks, and
 are unrelated to the absent template. Do not read them as evidence of a sync.
 
 ### The `rhiza_` filename prefix is residue, not a sync
@@ -132,7 +132,7 @@ point that takes the gate's whole body. It has one for each gate, `check` and `c
 helpers stayed private.
 Reach for the same shape rather than promoting a handful of privates the next time a task
 body outgrows its module. `nav.py` is that shape again: `book-nav`'s check, moved out when
-`book.py` reached the accumulation ceiling (#458), and `menu.py` finds the pages no menu entry leads to. `archives.py` reads the sdists and wheels
+`book.py` reached the accumulation ceiling (#458), and `menu.py` finds the pages no menu entry leads to. `versions.py` compares the version with the release tags, for `release-state` and `rhiza-test`. `archives.py` reads the sdists and wheels
 `dist-check` builds, moved out of `dist.py` for the same reason, and its names were public
 already.
 
@@ -293,9 +293,7 @@ Two things about the shape of that file, both deliberate. It imports every modul
 a task module only registers its tasks, but it is why the rule above is about what a test
 *runs* rather than what it imports. And the doctests are collected by a test rather than by
 `--doctest-modules`: in the `test` task's vector that flag would ship to consumer repos,
-where it would also change how their suite is collected, and in `pytest.ini`'s `addopts` it would also apply to
-`rhiza-test`'s `pytest --pyargs pytest_rhiza.checks.*` — gating a dependency's doctests in
-this repo's name.
+where it would also change how their suite is collected.
 
 ### The prose examples are gated too, and by a task rather than a test
 
@@ -449,11 +447,8 @@ an integer in this sentence would be one more measured figure with nothing readi
   CLI smoke step because the suite stubs every subprocess and so never starts the CLI.
 - **`lint`** — `ruff check` and `ruff format --check`, both halves always running.
 - **`gates`** — the dogfood `uv run rhiza-task all --strict`, plus the gates deliberately outside
-  `all`: `coverage`, `complexity`, `docs-examples` and `test-pyproject`. The last is outside it
-  for a different reason than the others — `rhiza-test` already runs pytest-rhiza's pyproject
-  checks, so this is the same assertions at higher verbosity — and looking redundant is how
-  it came to run nowhere at all until #152. Its `--pyargs` selection is its own, and nothing
-  else would notice it breaking. `test-minimal` runs there too, under `--strict`, as the
+  `all`: `coverage`, `complexity`, `docs-examples` and `release-state`. `rhiza-test` asks what the last
+  one does, but only warns when git cannot answer. `test-minimal` runs there too, under `--strict`, as the
   only step that imports `src/` without the `test` group installed (#268).
 - **`links`** — `rhiza-task links --strict`, which is lychee with `--offline` over
   `README.md`, `CONTRIBUTING.md` and `docs/`, so only *local* targets are resolved. The job
